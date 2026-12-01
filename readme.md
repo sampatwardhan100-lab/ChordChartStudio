@@ -12,4 +12,4 @@ A chord chart editor and score reader that runs in the browser. The app is one f
 
 Version 11.1.0
 
-Files in this folder: `index.html` (the app), `privacy.html`, `terms.html`, `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `robots.txt`.
+Files in this folder: `index.html` (the app), `privacy.html`, `terms.html`, `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `robots.txt`, `sw.js` (offline support). See `PLAY_STORE.md` for publishing on Google Play.
