@@ -1,0 +1,6 @@
+{
+  "appId": "com.ccs.chordchartstudio",
+  "appName": "Chord Chart Studio",
+  "webDir": "www",
+  "server": { "androidScheme": "https" }
+}

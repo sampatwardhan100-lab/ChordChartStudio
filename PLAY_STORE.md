@@ -95,3 +95,7 @@ Google's review usually takes a few days.
   If an update seems slow to appear, change `CACHE = 'ccs-v1'` in `sw.js` to `ccs-v2` (and so on).
 - **Name, icon, package or Android settings**: rebuild in PWABuilder with the **same package ID and your
   saved `signing.keystore`**, raise the version number, and upload the new `.aab`.
+
+
+## Just want an APK to try on your phone?
+Run the **Build Android APK** workflow (GitHub -> Actions). It builds `android-app/` and gives you an installable `app-debug.apk`. It is for testing only; use PWABuilder above for the Play Store file.
