@@ -114,6 +114,13 @@
         html.ccs-v2 [data-ui="header"] > div:first-child { padding-left: 4px !important; padding-right: 4px !important; }
         html.ccs-v2 [data-ui="header"] > div:first-child > div:first-child img { display: none !important; }
       }
+      /* v11.1.2: chord keypad fits narrow phones (wraps instead of spilling off-screen) */
+      @media (max-width: 480px) {
+        .ccs-kp-nav > button { padding-left: 8px !important; padding-right: 8px !important; }
+        .ccs-kp-nav > .flex-1 { display: none !important; }
+        .ccs-kp-right { width: 100%; justify-content: flex-start !important; }
+        .ccs-kp-right > button:last-child { margin-left: auto; }
+      }
       html.ccs-v2 [data-ui="fab-left"] > button, html.ccs-v2 [data-ui="fab-right"] { min-height: 48px; border-radius: 9999px; box-shadow: 0 6px 18px rgba(0,0,0,.22); }
       html.ccs-v2 [data-ui="fab-left"] { bottom: calc(24px + var(--ccs-dock, 0px)) !important; }
       html.ccs-v2 [data-ui="fab-right"] { bottom: calc(24px + var(--ccs-dock, 0px)) !important; right: 24px !important; }
@@ -394,7 +401,7 @@
     // ============================================================================
     // CCS v8 core: data safety + three-way merge (spreadsheet-style live editing)
     // ============================================================================
-    const CCS_APP_VERSION = "11.1.1";
+    const CCS_APP_VERSION = "11.1.2";
     const ccsRid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
     const ccsEq = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
     const ccsClamp = (n, lo, hi, d) => (Number.isFinite(Number(n)) ? Math.min(hi, Math.max(lo, Number(n))) : d);
@@ -587,6 +594,7 @@
       if (/invalid-email/.test(c)) return 'That email address does not look right.';
       if (/too-many-requests/.test(c)) return 'Too many attempts. Wait a minute and try again, or reset your password.';
       if (/requires-recent-login/.test(c)) return 'For security, please sign out, sign in again, then retry.';
+      if (/requests-from-referer|referer|api-key-not-valid|API key|app-not-authorized|invalid-api-key/i.test(c + ' ' + (e && e.message || ''))) return 'This app is not allowed to reach the sign-in service yet (the Firebase API key blocks this app\u2019s address). Ask the developer to allow it, or use the website. Details: ' + c;
       if (/network-request-failed|unavailable|offline/.test(c)) return 'No connection. Check your internet and try again.';
       if (/popup-closed|cancelled-popup|popup-blocked/.test(c)) return 'Google sign-in was cancelled or blocked by the browser.';
       if (/operation-not-allowed|configuration-not-found/.test(c)) return 'This sign-in method is not switched on in Firebase yet (Authentication > Sign-in method).';
@@ -914,6 +922,18 @@
     );
     const ROLE_LABEL = { owner: 'Owner', editor: 'Can edit', viewer: 'View only' };
     const isNativeApp = () => !!window.CCSNative;
+    const PwInput = ({ className, style, ...rest }) => {
+      const [show, setShow] = React.useState(false);
+      return (
+        <div style={{ position: 'relative', width: '100%' }}>
+          <input {...rest} type={show ? 'text' : 'password'} className={className} style={Object.assign({}, style, { paddingRight: 40 })} />
+          <button type="button" data-testid="pw-toggle" onClick={() => setShow(v => !v)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show} title={show ? 'Hide password' : 'Show password'}
+            style={{ position: 'absolute', right: 2, top: 0, bottom: 0, width: 38, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', border: 0, color: '#6b7280', cursor: 'pointer' }}>
+            <i className={'fas ' + (show ? 'fa-eye-slash' : 'fa-eye')} aria-hidden="true"></i>
+          </button>
+        </div>
+      );
+    };
     // Links must point at the hosted web app, never at file:// or the Android app's internal https://localhost.
     const CCS_SHARE_BASE = 'https://sampatwardhan100-lab.github.io/ChordChartStudio/';
     const ccsShareBase = () => {
@@ -992,7 +1012,7 @@
               {notice && <div className="text-xs bg-blue-50 border border-blue-200 text-blue-900 p-2 rounded">{notice}</div>}
               {mode === 'signup' && <input className={inp} placeholder="Your name" value={name} onChange={e => setName(e.target.value)} autoComplete="name" />}
               <input className={inp} type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} name="email" id="ccs-email" autoComplete={mode === 'signup' ? 'email' : 'username'} inputMode="email" />
-              {mode !== 'reset' && <input className={inp} type="password" placeholder="Password (6+ characters)" value={pw} onChange={e => setPw(e.target.value)} name="password" id="ccs-pw" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} />}
+              {mode !== 'reset' && <PwInput className={inp} placeholder="Password (6+ characters)" value={pw} onChange={e => setPw(e.target.value)} name="password" id="ccs-pw" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} />}
               {mode !== 'reset' && <label className="flex items-center gap-2 text-[11px] font-semibold text-gray-700 cursor-pointer select-none"><input data-testid="remember-me" type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} className="w-4 h-4" /> Remember me on this device</label>}
               {mode === 'signin' && canSaved && <button type="button" data-testid="use-saved" onClick={useSaved} className="block mx-auto text-[11px] text-blue-700 hover:underline font-semibold">Use a saved login from this browser</button>}
               {err && <div role="alert" className="text-xs bg-red-50 border border-red-300 text-red-800 p-2 rounded font-semibold">{err}</div>}
@@ -1004,6 +1024,7 @@
                 <div className="flex items-center gap-2 text-[10px] text-gray-400 uppercase font-bold"><span className="flex-1 h-px bg-gray-200"></span>or<span className="flex-1 h-px bg-gray-200"></span></div>
                 <button type="button" disabled={busy} onClick={() => run(() => auth.google(remember))} className="w-full py-2.5 border-2 border-gray-300 hover:border-black bg-white font-bold text-xs rounded flex items-center justify-center gap-2"><i className="fab fa-google"></i> Continue with Google</button>
               </>)}
+              {isNativeApp() && mode !== 'reset' && <p data-testid="native-google-note" className="text-[10px] text-gray-500 text-center leading-snug">Google sign-in isn\u2019t available in this Android test app. Use your email and password (the same account as the website).</p>}
               <button type="button" onClick={auth.continueAsGuest} className="w-full py-2 text-[11px] font-bold text-gray-600 hover:text-black underline">Continue without an account (this device only)</button>
               <p className="text-[10px] text-gray-400 text-center leading-snug">Without an account you can write and export charts, but you can’t share them or sync between devices.</p>
             <p className="text-[10px] text-gray-400 text-center leading-snug">By continuing you agree to the <a className="underline" href={ccsShareBase() + 'terms.html'} target="_blank" rel="noopener noreferrer">Terms</a> and <a className="underline" href={ccsShareBase() + 'privacy.html'} target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</p>
@@ -1084,7 +1105,7 @@
               {u.email && u.emailVerified === false && <div className="text-xs bg-amber-50 border border-amber-300 rounded-md p-2.5 mb-2">Email not verified. Verify it to accept invitations. <button className="text-blue-700 underline font-bold" onClick={() => auth.resendVerification().then(() => alert('Verification email sent.')).catch(e => alert(friendlyError(e)))}>Resend</button></div>}
               <button onClick={() => { const n = prompt('Your display name', userLabel(u)); if (n && n.trim()) auth.rename(n).catch(e => alert(friendlyError(e))); setOpen(false); }} className={item}><i className="fas fa-pen w-4 text-gray-500"></i>Change display name</button>
               <button onClick={async () => { try { const f = fbx(); const snap = await f.getDocs(f.query(f.collection(f.db, SONGS), f.where('memberUids', 'array-contains', u.uid))); const songs = []; snap.forEach(d => songs.push({ id: d.id, ...d.data() })); const blob = new Blob([JSON.stringify({ app: 'Chord Chart Studio', version: '9.11', exportedAt: new Date().toISOString(), songs }, null, 2)], { type: 'application/json' }); await ccsSaveFile('CCS_all_songs_' + new Date().toISOString().slice(0, 10) + '.json', blob); } catch (e) { alert('Could not back up: ' + friendlyError(e)); } setOpen(false); }} className={item}><i className="fas fa-box-archive w-4 text-gray-500"></i>Back up all my songs</button>
-              <button onClick={async () => { const r = ['Chord Chart Studio 11.1.1', navigator.userAgent, new Date().toString(), 'Online: ' + navigator.onLine, 'Recent errors:'].concat((window.__ccsErrs || []).slice(-8)).join('\n'); try { await navigator.clipboard.writeText(r); alert('Problem details copied. Paste them into a message to the developer.'); } catch (e) { prompt('Copy these details:', r); } setOpen(false); }} className={item}><i className="fas fa-bug w-4 text-gray-500"></i>Copy problem report</button>
+              <button onClick={async () => { const r = ['Chord Chart Studio 11.1.2', navigator.userAgent, new Date().toString(), 'Online: ' + navigator.onLine, 'Recent errors:'].concat((window.__ccsErrs || []).slice(-8)).join('\n'); try { await navigator.clipboard.writeText(r); alert('Problem details copied. Paste them into a message to the developer.'); } catch (e) { prompt('Copy these details:', r); } setOpen(false); }} className={item}><i className="fas fa-bug w-4 text-gray-500"></i>Copy problem report</button>
               <button data-testid="tour-open-menu" onClick={() => { setOpen(false); ccsOpenTour(); }} className={item + ' text-gray-700'}><i className="fas fa-circle-question w-4 text-gray-500"></i>Quick tour</button>
               <a href={ccsShareBase() + 'privacy.html'} target="_blank" rel="noopener noreferrer" className={item + ' text-gray-700'}><i className="fas fa-shield-halved w-4 text-gray-500"></i>Privacy policy</a>
               <a href={ccsShareBase() + 'terms.html'} target="_blank" rel="noopener noreferrer" className={item + ' text-gray-700'}><i className="fas fa-file-lines w-4 text-gray-500"></i>Terms of use</a>
@@ -1156,7 +1177,7 @@
           <form onSubmit={go} className="space-y-3 text-sm" noValidate>
             <p>This permanently deletes your account, <b>every song you own</b> (including their comments and history), your private notes and your invitations. Songs shared with you stay with their owners and you are removed from them.</p>
             <p className="text-xs text-gray-600">Songs saved only on this device are not touched.</p>
-            {!google && <input type="password" value={pw} onChange={e => setPw(e.target.value)} placeholder="Confirm your password" autoComplete="current-password" className="w-full border-2 border-gray-300 focus:border-black outline-none rounded px-3 py-2 text-sm" />}
+            {!google && <PwInput value={pw} onChange={e => setPw(e.target.value)} placeholder="Confirm your password" autoComplete="current-password" className="w-full border-2 border-gray-300 focus:border-black outline-none rounded px-3 py-2 text-sm" />}
             {err && <div role="alert" className="text-xs bg-red-50 border border-red-300 text-red-800 p-2 rounded font-semibold">{err}</div>}
             <div className="flex gap-2 justify-end">
               <button type="button" onClick={onClose} className="px-3 py-2 border border-gray-300 rounded font-bold text-xs">Cancel</button>
@@ -2645,7 +2666,7 @@
         <p className="text-indigo-900/80 mb-2">Fills the chords and section names, including from handwriting. This sends the page picture{pages > 1 ? 's' : ''} to Anthropic using your own API key. Typical cost is a few cents per chart.</p>
         {aiError && <div className="mb-2 text-red-700 font-bold" role="alert">{aiError}</div>}
         {edit ? <div className="space-y-2">
-          <input type="password" autoComplete="off" value={keyIn} onChange={e => setKeyIn(e.target.value)} placeholder="Paste your Anthropic API key (sk-ant-…)" aria-label="Anthropic API key" className="w-full border border-indigo-300 rounded p-2 text-xs" />
+          <PwInput autoComplete="off" value={keyIn} onChange={e => setKeyIn(e.target.value)} placeholder="Paste your Anthropic API key (sk-ant-…)" aria-label="Anthropic API key" className="w-full border border-indigo-300 rounded p-2 text-xs" />
           <div className="text-[10px] text-indigo-900/70">The key stays in this browser only and is sent to Anthropic only when you press the button. Use a key with a spending limit. Get one at console.anthropic.com.</div>
         </div> : <div className="flex items-center gap-2 text-[11px]"><span className="font-bold">Key saved on this device.</span><button className="underline" onClick={() => setEdit(true)}>Change</button><button className="underline text-red-700" onClick={() => { ccsAiSet('', null); setCfg(ccsAiGet()); setEdit(true); }}>Remove</button></div>}
         <div className="flex items-center gap-2 mt-2">
@@ -6907,7 +6928,7 @@
                     <div className="max-w-4xl mx-auto flex flex-col gap-1.5">
                         
                         {/* Keyboard Header Row */}
-                        <div className="flex justify-between items-center pb-1 border-b border-gray-200">
+                        <div className="flex flex-wrap justify-between items-center gap-y-1 pb-1 border-b border-gray-200">
                             <div className="flex items-center gap-2">
                                 <span className="text-[10px] font-black uppercase tracking-wider text-gray-700 flex items-center gap-1">
                                   <Icons.Keyboard size={12} /> Chord Keypad
@@ -6919,9 +6940,9 @@
                                 )}
                             </div>
 
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 ccs-kp-right">
                                 {/* Auto Jump Toggle with Configurable Delay */}
-                                <div className="flex items-center gap-1.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
                                   <button 
                                     onClick={() => {
                                       setKeypadAutoAdvance(prev => {
@@ -7105,7 +7126,7 @@
                         </div>
 
                         {/* Navigation and Modifiers Row */}
-                        <div className="flex gap-1 pt-0.5 border-t border-gray-200">
+                        <div className="flex flex-wrap gap-1 pt-0.5 border-t border-gray-200 ccs-kp-nav">
                             <button onClick={() => { toggleModifier('_H'); if (keypadAutoAdvance && activeBarInfoRef.current) scheduleKeypadAutoJump(activeBarInfoRef.current); }} className="px-2 py-1 bg-gray-100 hover:bg-black hover:text-white text-xs font-bold rounded border border-gray-200" title="Hold Chord">Hold (H)</button>
                             <button onClick={() => { toggleModifier('_S'); if (keypadAutoAdvance && activeBarInfoRef.current) scheduleKeypadAutoJump(activeBarInfoRef.current); }} className="px-2 py-1 bg-gray-100 hover:bg-black hover:text-white text-xs font-bold rounded border border-gray-200" title="Stop Chord">Stop (S)</button>
                             <button onClick={() => { toggleModifier('.'); if (keypadAutoAdvance && activeBarInfoRef.current) scheduleKeypadAutoJump(activeBarInfoRef.current); }} className="px-2 py-1 bg-gray-100 hover:bg-black hover:text-white text-xs font-bold rounded border border-gray-200" title="Dotted Note">Dot (.)</button>
@@ -7235,7 +7256,6 @@
           {!isExporting && !pdfView && song.pdfRef && <button data-testid="pdf-open-chip" onClick={() => setPdfView({ recId: song.pdfRef.id, from: song.pdfRef.from, to: song.pdfRef.to, title: song.title, key: 's:' + (cloudId || song.id) + ':' + song.pdfRef.id + ':' + (song.pdfRef.from || 1), fromSong: true })} className="fixed left-1/2 -translate-x-1/2 z-[120] px-4 py-2.5 rounded-full bg-black text-white text-xs font-black uppercase shadow-xl flex items-center gap-2" style={{ bottom: 'calc(80px + var(--ccs-dock, 0px))' }}><i className="fas fa-file-pdf"></i> Open PDF</button>}
           {!isExporting && <PracticePlayer song={song} setSong={setSong} readOnly={isReadOnly} open={audioOpen} setOpen={setAudioOpen} />}
           {bulk && <BulkImportModal initial={bulk.entries} user={user} fresh={getFreshSong} onClose={() => setBulk(null)} onSave={saveBulk} />}
-          <FirstRunTour />
           {pdfState && <PdfImportModal state={pdfState} onClose={() => setPdfState(null)} onImport={applyPdfImport} onAi={aiRead} />}
           {pdfRef && !isExporting && <PdfRefPanel pages={pdfRef.pages} name={pdfRef.name} onClose={() => setPdfRef(null)} />}
           {/* Text Auto-Import Modal */}
