@@ -2,5 +2,6 @@
   "appId": "com.ccs.chordchartstudio",
   "appName": "Chord Chart Studio",
   "webDir": "www",
-  "server": { "androidScheme": "https" }
+  "server": { "androidScheme": "https" },
+  "android": { "adjustMarginsForEdgeToEdge": "auto" }
 }
