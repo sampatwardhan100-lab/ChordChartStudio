@@ -13,7 +13,7 @@ The debug APK is for your own phones and testers. For Google Play, follow `PLAY_
 ## On your own computer (Android Studio)
 You need: Node 20 or newer, JDK 21 (Android Studio Ladybug or newer includes one), Android Studio.
 
-1. Copy `index.html` from the main folder into this folder as `ccs.html`, then delete the one line containing
+1. Copy `ccs-single.html` from the main folder into this folder as `ccs.html`, then delete the one line containing
    `navigator.serviceWorker.register` (the app is stored inside the Android app, so it doesn't need it).
 2. In a terminal inside this folder:
        npm install

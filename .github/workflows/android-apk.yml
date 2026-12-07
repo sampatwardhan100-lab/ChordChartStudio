@@ -25,7 +25,7 @@ jobs:
           java-version: 21
 
       - name: Copy the app into the Android project (without the website-only service worker line)
-        run: grep -v "navigator.serviceWorker.register" index.html > android-app/ccs.html
+        run: grep -v "navigator.serviceWorker.register" ccs-single.html > android-app/ccs.html
 
       - name: Build the web files and create the Android project
         working-directory: android-app
@@ -53,5 +53,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android-app/android/app/build/outputs/apk/debug/app-debug.apk ChordChartStudio-test.apk
-          V=$(grep -o 'CCS_APP_VERSION = "[0-9.]*"' index.html | grep -o '[0-9][0-9.]*')
+          V=$(grep -o 'CCS_APP_VERSION = "[0-9.]*"' ccs-single.html | grep -o '[0-9][0-9.]*')
           gh release create "android-test-v${V}-${{ github.run_number }}" ChordChartStudio-test.apk --prerelease --title "Android test build v${V} (run ${{ github.run_number }})" --notes "Test build for installing on an Android phone (debug-signed, not for Google Play). Tap ChordChartStudio-test.apk below, then allow installs from this source when Android asks."

@@ -13,3 +13,7 @@ A chord chart editor and score reader that runs in the browser. The app is one f
 Version 11.1.2
 
 Files in this folder: `index.html` (the app), `privacy.html`, `terms.html`, `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `robots.txt`, `sw.js` (offline support). See `PLAY_STORE.md` for publishing on Google Play.
+
+## Files
+- `index.html` + `app.js` + `app.css` — the live, compiled, offline-ready site (built from the single file).
+- `ccs-single.html` — the single-file source version (also used to build the Android APK).
