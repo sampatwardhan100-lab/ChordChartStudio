@@ -1,7 +1,7 @@
 // Chord Chart Studio service worker.
 // Lets the installed app (and the Google Play version) open without a connection.
 // Only same-origin files are cached; Firebase, CDNs and YouTube go straight to the network.
-const CACHE = 'ccs-v1';
+const CACHE = 'ccs-v2';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'privacy.html', 'terms.html'];
 
 self.addEventListener('install', (e) => {

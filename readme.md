@@ -10,6 +10,6 @@ A chord chart editor and score reader that runs in the browser. The app is one f
 - Sign in and share charts or setlists with your band, with live editing and private notes
 - Export to PDF, JPG, text and ChordPro
 
-Version 11.1.0
+Version 11.1.1
 
 Files in this folder: `index.html` (the app), `privacy.html`, `terms.html`, `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `robots.txt`, `sw.js` (offline support). See `PLAY_STORE.md` for publishing on Google Play.

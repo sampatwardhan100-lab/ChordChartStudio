@@ -19,7 +19,7 @@ The website is already set up for this: it has an install manifest, icons, a ser
    - **Package ID**: something permanent, e.g. `io.github.sampatwardhan100lab.chordchartstudio`.
      You can never change it after publishing.
    - **App name** `Chord Chart Studio`, **Launcher name** `Chord Chart`.
-   - **Version** `1` / version name `11.1.0`. Each new upload needs a higher version number.
+   - **Version** `1` / version name `11.1.1`. Each new upload needs a higher version number.
    - **Signing key**: "Create new".
 4. Download the zip. It contains:
    - `*.aab`: the file you upload to Play.
