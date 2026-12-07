@@ -1,9 +1,13 @@
 name: Build Android APK
 
 # Run it by hand: GitHub -> Actions -> "Build Android APK" -> Run workflow.
-# When it finishes, open the run and download "ChordChartStudio-android-apk" at the bottom of the page.
+# When it finishes, the APK is on the repository's Releases page (open it on your phone and tap the .apk).
+# It is also attached to the run as "ChordChartStudio-android-apk".
 on:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   apk:
@@ -43,3 +47,11 @@ jobs:
           name: ChordChartStudio-android-apk
           path: android-app/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Publish the APK on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android-app/android/app/build/outputs/apk/debug/app-debug.apk ChordChartStudio-test.apk
+          V=$(grep -o 'CCS_APP_VERSION = "[0-9.]*"' index.html | grep -o '[0-9][0-9.]*')
+          gh release create "android-test-v${V}-${{ github.run_number }}" ChordChartStudio-test.apk --prerelease --title "Android test build v${V} (run ${{ github.run_number }})" --notes "Test build for installing on an Android phone (debug-signed, not for Google Play). Tap ChordChartStudio-test.apk below, then allow installs from this source when Android asks."

@@ -5,7 +5,7 @@ Android Studio needs is created by the steps below. Opening this folder in Andro
 
 ## Easiest: let GitHub build it
 1. On GitHub open **Actions -> Build Android APK -> Run workflow**.
-2. Wait a few minutes. Open the finished run and download **ChordChartStudio-android-apk** (a zip holding `app-debug.apk`).
+2. Wait about 3 minutes, then open the repository **Releases** page and tap `ChordChartStudio-test.apk` (it is also attached to the run as a zip).
 3. Copy `app-debug.apk` to the phone, open it and allow "install from this source" when asked.
 
 The debug APK is for your own phones and testers. For Google Play, follow `PLAY_STORE.md` in the main folder.
