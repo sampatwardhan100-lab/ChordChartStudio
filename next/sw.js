@@ -1,5 +1,5 @@
 // Chord Chart Studio service worker: the app opens offline after the first visit; Firebase/API traffic is never cached.
-const V = 'ccs-v11-1-2';
+const V = 'ccs-v11-1-3';
 const SHELL = ['./', 'index.html', 'app.js', 'app.css', 'firebase.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'chordchartstudio_logo_concept_1790526518580.jpg', 'privacy.html', 'terms.html', 'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs'];
 const LIBHOST = /(^|\.)(cdnjs\.cloudflare\.com|unpkg\.com|www\.gstatic\.com)$/;
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
