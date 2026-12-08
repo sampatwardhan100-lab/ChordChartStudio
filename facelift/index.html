@@ -135,6 +135,22 @@
         .ccs-bartools svg { width: 16px !important; height: 16px !important; }
       }
 
+
+      /* ===== Facelift F2: bottom tab bar (phones) ===== */
+      .ccs-tabbar { display: none; }
+      @media (max-width: 699px) {
+        html.ccs-f1 .ccs-tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; background: rgba(255,255,255,.96); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-top: 1px solid var(--ac-line); padding: 4px calc(4px + var(--ac-sar)) calc(4px + var(--ac-sab)) calc(4px + var(--ac-sal)); box-shadow: 0 -6px 20px rgba(15,23,42,.08); }
+        html.ccs-f1 .ccs-tabbar button { flex: 1; min-width: 0; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 700; color: #94a3b8; border-radius: 12px; background: transparent; }
+        html.ccs-f1 .ccs-tabbar button i { font-size: 19px; }
+        html.ccs-f1 .ccs-tabbar button[aria-current="page"] { color: var(--ac-accent); }
+        html.ccs-f1 .ccs-tab-ind { position: absolute; top: 0; left: calc(4px + var(--ac-sal)); width: calc((100% - 8px - var(--ac-sal) - var(--ac-sar)) / 5); height: 3px; border-radius: 0 0 3px 3px; background: var(--ac-accent); transition: transform 260ms var(--ac-ease); pointer-events: none; }
+        html.ccs-f1.ccs-has-tabs [data-ui="fab-right"], html.ccs-f1.ccs-has-tabs [data-ui="fab-left"] { margin-bottom: calc(var(--ac-sab) + 58px); }
+        html.ccs-f1.ccs-has-tabs .ccs-chart-scroll { padding-bottom: calc(var(--ccs-dock, 0px) + 72px + var(--ac-sab)); }
+        html.ccs-f1.ccs-has-tabs .ccs-tabbar { z-index: 9600; }
+        html.ccs-f1.ccs-has-tabs .fixed.inset-0[class*="bg-black/60"] { padding-bottom: calc(58px + var(--ac-sab)) !important; }
+        html.ccs-f1.ccs-has-tabs .fixed.inset-0[class*="bg-black/60"] > div { padding-bottom: 0 !important; max-height: calc(92vh - 58px) !important; }
+        html.ccs-f1.ccs-has-tabs [data-ui="m-share"], html.ccs-f1.ccs-has-tabs .gig-controls-bar { margin-bottom: 0; }
+      }
       /* ===== Facelift F1: App Core skin (phone sheets, safe areas, touch targets, motion) ===== */
       html.ccs-f1 { --ac-bg:#eef0f4; --ac-line:#e2e8f0; --ac-accent:#2563eb; --ac-r2:16px; --ac-r3:24px; --ac-shadow:0 8px 30px rgba(15,23,42,.18); --ac-ease:cubic-bezier(.2,.8,.2,1); --ac-sat:env(safe-area-inset-top,0px); --ac-sab:env(safe-area-inset-bottom,0px); --ac-sal:env(safe-area-inset-left,0px); --ac-sar:env(safe-area-inset-right,0px); }
       html.ccs-f1 body { padding-left: var(--ac-sal); padding-right: var(--ac-sar); overscroll-behavior: none; }
@@ -439,7 +455,7 @@
     // ============================================================================
     // CCS v8 core: data safety + three-way merge (spreadsheet-style live editing)
     // ============================================================================
-    const CCS_APP_VERSION = "12.0.0-alpha.2";
+    const CCS_APP_VERSION = "12.0.0-alpha.3";
     const ccsRid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
     const ccsEq = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
     const ccsClamp = (n, lo, hi, d) => (Number.isFinite(Number(n)) ? Math.min(hi, Math.max(lo, Number(n))) : d);
@@ -1150,7 +1166,7 @@
               {u.email && u.emailVerified === false && <div className="text-xs bg-amber-50 border border-amber-300 rounded-md p-2.5 mb-2">Email not verified. Verify it to accept invitations. <button className="text-blue-700 underline font-bold" onClick={() => auth.resendVerification().then(() => alert('Verification email sent.')).catch(e => alert(friendlyError(e)))}>Resend</button></div>}
               <button onClick={() => { const n = prompt('Your display name', userLabel(u)); if (n && n.trim()) auth.rename(n).catch(e => alert(friendlyError(e))); setOpen(false); }} className={item}><i className="fas fa-pen w-4 text-gray-500"></i>Change display name</button>
               <button onClick={async () => { try { const f = fbx(); const snap = await f.getDocs(f.query(f.collection(f.db, SONGS), f.where('memberUids', 'array-contains', u.uid))); const songs = []; snap.forEach(d => songs.push({ id: d.id, ...d.data() })); const blob = new Blob([JSON.stringify({ app: 'Chord Chart Studio', version: '9.11', exportedAt: new Date().toISOString(), songs }, null, 2)], { type: 'application/json' }); await ccsSaveFile('CCS_all_songs_' + new Date().toISOString().slice(0, 10) + '.json', blob); } catch (e) { alert('Could not back up: ' + friendlyError(e)); } setOpen(false); }} className={item}><i className="fas fa-box-archive w-4 text-gray-500"></i>Back up all my songs</button>
-              <button onClick={async () => { const r = ['Chord Chart Studio 12.0.0-alpha.2 (Facelift F1)', navigator.userAgent, new Date().toString(), 'Online: ' + navigator.onLine, 'Recent errors:'].concat((window.__ccsErrs || []).slice(-8)).join('\n'); try { await navigator.clipboard.writeText(r); alert('Problem details copied. Paste them into a message to the developer.'); } catch (e) { prompt('Copy these details:', r); } setOpen(false); }} className={item}><i className="fas fa-bug w-4 text-gray-500"></i>Copy problem report</button>
+              <button onClick={async () => { const r = ['Chord Chart Studio 12.0.0-alpha.2 (Facelift F2)', navigator.userAgent, new Date().toString(), 'Online: ' + navigator.onLine, 'Recent errors:'].concat((window.__ccsErrs || []).slice(-8)).join('\n'); try { await navigator.clipboard.writeText(r); alert('Problem details copied. Paste them into a message to the developer.'); } catch (e) { prompt('Copy these details:', r); } setOpen(false); }} className={item}><i className="fas fa-bug w-4 text-gray-500"></i>Copy problem report</button>
               <button data-testid="tour-open-menu" onClick={() => { setOpen(false); ccsOpenTour(); }} className={item + ' text-gray-700'}><i className="fas fa-circle-question w-4 text-gray-500"></i>Quick tour</button>
               <a href={ccsShareBase() + 'privacy.html'} target="_blank" rel="noopener noreferrer" className={item + ' text-gray-700'}><i className="fas fa-shield-halved w-4 text-gray-500"></i>Privacy policy</a>
               <a href={ccsShareBase() + 'terms.html'} target="_blank" rel="noopener noreferrer" className={item + ' text-gray-700'}><i className="fas fa-file-lines w-4 text-gray-500"></i>Terms of use</a>
@@ -3229,6 +3245,22 @@
         let sc = el.parentElement; while (sc && sc !== document.body) { const o = getComputedStyle(sc).overflowY; if ((o === 'auto' || o === 'scroll') && sc.scrollHeight > sc.clientHeight + 4) break; sc = sc.parentElement; }
         const dy = r.top - (vis / 2 - r.height / 2); if (sc && sc !== document.body) sc.scrollBy({ top: dy, behavior: 'smooth' }); else window.scrollBy({ top: dy, behavior: 'smooth' });
       } catch (e) {}
+    }
+    function CcsTabBar({ active, hidden, onPick }) {
+      React.useEffect(() => { try { document.documentElement.classList.toggle('ccs-has-tabs', !hidden); } catch (e) {} return () => { try { document.documentElement.classList.remove('ccs-has-tabs'); } catch (e) {} }; }, [hidden]);
+      if (hidden) return null;
+      const tabs = [['lib', 'folder-open', 'Library'], ['set', 'list-ol', 'Setlist'], ['chart', 'music', 'Chart'], ['read', 'file-pdf', 'Reader'], ['you', 'user', 'You']];
+      const idx = Math.max(0, tabs.findIndex(t => t[0] === active));
+      return (
+        <nav className="no-print ccs-tabbar" aria-label="Main" data-testid="tabbar">
+          <i className="ccs-tab-ind" style={{ transform: 'translateX(' + (idx * 100) + '%)' }}></i>
+          {tabs.map(t => (
+            <button key={t[0]} type="button" data-tab={t[0]} aria-current={t[0] === active ? 'page' : undefined} onClick={() => onPick(t[0])}>
+              <i className={'fas fa-' + t[1]} aria-hidden="true"></i><span>{t[2]}</span>
+            </button>
+          ))}
+        </nav>
+      );
     }
     function ccsApplyLayout(v) { try { document.documentElement.classList.add('ccs-f1'); document.documentElement.classList.toggle('ccs-v2', v !== 'classic'); } catch (e) {} }
     ccsApplyLayout((() => { try { return localStorage.getItem('ccs_layout') || 'tidy'; } catch (e) { return 'tidy'; } })());
@@ -7295,6 +7327,9 @@
           )}
 
           {!isExporting && <CcsTour />}
+          {!isExporting && <CcsTabBar hidden={!!(isGigMode || focusMode || showChordKeyboard || pdfView)} active={pdfLibOpen ? 'read' : showSetlists ? 'set' : showSetlistModal ? 'lib' : showSettings ? 'you' : 'chart'}
+            onPick={t => { try { if (navigator.vibrate) navigator.vibrate(6); } catch (e) {}
+              setShowSetlistModal(t === 'lib'); setShowSetlists(t === 'set'); setPdfLibOpen(t === 'read'); setShowSettings(t === 'you'); }} />}
           {!isExporting && pdfChoice && <PdfChoiceModal files={pdfChoice.files} onAsIs={() => pdfAsIs(pdfChoice.files, false)} onBoth={() => pdfAsIs(pdfChoice.files, true)} onConvert={() => { const f = pdfChoice.files; setPdfChoice(null); runConvert(f); }} onCancel={() => setPdfChoice(null)} />}
           {!isExporting && pdfLibOpen && <PdfLibrary signedIn={!!user} onToast={showToast} onClose={() => setPdfLibOpen(false)} onOpen={r => { setPdfView({ recId: r.id, key: 'lib:' + r.id, title: (r.meta && r.meta.title) || r.name }); }} onCreateSong={createPdfSong} />}
           {!isExporting && pdfView && (() => { const nv = slNavRef.current || {}; const fs = pdfView.fromSong; return <PdfReader key={pdfView.key} recId={pdfView.recId} from={pdfView.from} to={pdfView.to} title={pdfView.title} onClose={() => setPdfView(null)} onPrev={fs && nv.prev && nv.go ? () => nv.go(nv.prev.songId) : null} onNext={fs && nv.next && nv.go ? () => nv.go(nv.next.songId) : null} />; })()}
