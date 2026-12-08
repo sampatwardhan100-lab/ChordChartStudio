@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.4';
+  const VERSION = '12.0.0-alpha.5';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19,7 +19,8 @@
     auth: 'loading', user: null, guest: false, authMode: 'signin', authErr: '', authInfo: '', authBusy: false,
     songs: [], invites: [], libErr: '', libLoading: false, query: '', filter: 'all',
     view: 'chart', sel: null, slot: 0, clip: null, hist: [], fut: [], flat: false, kp: { root: '', q: '', bass: '' },
-    cur: null, dark: false
+    cur: null, dark: false, dock: false, typing: false, bassMode: false,
+    ink: { on: false, seen: false, color: '#111827', size: 4, erase: false }, midi: { on: false, name: '', status: 'off' }
   };
   let libUnsubs = [], authUnsub = null;
 
@@ -129,8 +130,8 @@
   const selBar = () => { const c = S.cur; if (!c || !c.song || !S.sel) return null; const p = locate(c.song, S.sel); return p ? { ...p, bar: c.song.sections[p.si].lines[p.li][p.bi] } : null; };
   const allBids = () => { const out = []; if (S.cur && S.cur.song) S.cur.song.sections.forEach(s => s.lines.forEach(l => l.forEach(b => out.push(b.bid)))); return out; };
 
-  function setSlotText(bid, slot, text) {
-    mutate(s => { const p = locate(s, bid); if (!p) return false; const b = s.sections[p.si].lines[p.li][p.bi]; while (b.slots.length <= slot) b.slots.push(''); b.slots[slot] = text; });
+  function setSlotText(bid, slot, text, noHist) {
+    mutate(s => { const p = locate(s, bid); if (!p) return false; const b = s.sections[p.si].lines[p.li][p.bi]; while (b.slots.length <= slot) b.slots.push(''); b.slots[slot] = text; }, { noHist: !!noHist });
   }
   function barOp(op) {
     const bid = S.sel; if (!bid) { toast('Tap a bar first.'); return; }
@@ -187,7 +188,7 @@
     const c = S.cur; if (!c || !c.song) return '<div class="empty-note">' + (c && c.status === 'loading' ? 'Loading song…' : 'No song open.') + '</div>';
     const s = c.song; let n = 0; let h = '';
     if (c.mode === 'cloud' && !canEdit() && c.role !== 'loading') h += '<div class="ro">View only: you can read this song but not edit it.</div>';
-    h += '<div class="paper"><h1>' + esc(s.title || 'Untitled') + '</h1><div class="meta">' + esc((s.artist || '').toUpperCase()) + (s.key ? ' · KEY ' + esc(s.key) : '') + (s.tempo ? ' · TEMPO ' + esc(s.tempo) : '') + (s.timeSignature ? ' · ' + esc(s.timeSignature) : '') + (Number(s.capo) ? ' · CAPO ' + esc(s.capo) : '') + '</div>';
+    h += '<div class="paper' + (S.ink.on ? ' inking' : '') + '"><svg class="ink" preserveAspectRatio="none" aria-hidden="true"></svg><h1>' + esc(s.title || 'Untitled') + '</h1><div class="meta">' + esc((s.artist || '').toUpperCase()) + (s.key ? ' · KEY ' + esc(s.key) : '') + (s.tempo ? ' · TEMPO ' + esc(s.tempo) : '') + (s.timeSignature ? ' · ' + esc(s.timeSignature) : '') + (Number(s.capo) ? ' · CAPO ' + esc(s.capo) : '') + '</div>';
     s.sections.forEach((sec, si) => {
       h += '<div class="sec"><button data-sec="' + si + '">' + esc(sec.name) + ' <span class="ed"><i class="fas fa-pen"></i></span></button></div>';
       sec.lines.forEach((line, li) => {
@@ -205,8 +206,9 @@
     $('#undoBtn').disabled = !S.hist.length || !canEdit(); $('#redoBtn').disabled = !S.fut.length || !canEdit();
     $('#undoBtn').style.opacity = S.hist.length ? 1 : .35; $('#redoBtn').style.opacity = S.fut.length ? 1 : .35;
     $('#infoChip').textContent = s ? ('Key ' + (s.key || '–') + ' · ♩ ' + (s.tempo || '–')) : '';
-    paintStatus(); paintTools(); paintLists();
+    paintStatus(); paintTools(); paintKp(); paintLists();
     $('#kbBtn').style.display = (S.view === 'chart' && s && canEdit()) ? '' : 'none';
+    paintInk(); paintInkbar();
   }
   function paintStatus() {
     const c = S.cur; let t = 'Draft on this device', k = '';
@@ -224,12 +226,24 @@
   function paintTools() {
     const sb = selBar(); $('#selInfo').textContent = sb ? ('Bar ' + (allBids().indexOf(S.sel) + 1)) : 'Tap a bar';
     const r = $('#right'); if (!r) return;
-    const dis = canEdit() ? '' : ' disabled';
+    const edit = canEdit(); const dis = edit ? '' : ' disabled';
     const A = [['copy', 'Copy', '<i class="fas fa-copy"></i>'], ['cut', 'Cut', '<i class="fas fa-scissors"></i>'], ['paste-after', 'Paste after', '<i class="fas fa-paste"></i>'], ['paste-before', 'Paste before', '<i class="fas fa-paste"></i>'], ['insert-after', 'Insert after', '<i class="fas fa-plus"></i>'], ['insert-before', 'Insert before', '<i class="fas fa-plus"></i>'], ['left', 'Move left', '←'], ['right', 'Move right', '→'], ['delete', 'Delete', '<i class="fas fa-trash"></i>']];
-    const s = S.cur && S.cur.song;
-    r.innerHTML = '<div class="panel-h">Selected bar</div><div class="card" style="padding:8px">' + (sb ? '' : '<div class="legend">Click a bar to edit it.</div>') + '<div class="actions" style="grid-template-columns:repeat(3,1fr)">' +
-      A.map(a => '<button data-op="' + a[0] + '"' + (a[0] === 'delete' ? ' class="d"' : '') + (sb ? dis : ' disabled') + '>' + a[2] + '<span>' + a[1] + '</span></button>').join('') + '</div><button class="btn" id="rtKeys" style="margin:10px 0 0"' + (sb ? dis : ' disabled') + '><i class="fas fa-keyboard"></i> Chord keypad</button></div>' +
-      '<div class="panel-h">Song</div><div class="card" style="padding:4px 8px">' + (s ? ['Key|' + (s.key || '–'), 'Tempo|' + (s.tempo || '–'), 'Time|' + (s.timeSignature || '–'), 'Capo|' + (s.capo || 0)].map(x => { const [a, b] = x.split('|'); return '<div class="kv"><span>' + a + '</span><b>' + esc(b) + '</b></div>'; }).join('') + '<button class="btn alt" id="rtInfo" style="margin:10px 0 6px"' + dis + '>Edit song details</button>' : '') + '</div>';
+    const s = S.cur && S.cur.song; const wide = document.body.classList.contains('wide');
+    r.innerHTML = '<div class="saverow"><button class="btn" data-act="save">Save</button><button class="btn alt" data-act="saveas">Save as…</button></div>' +
+      '<div class="panel-h">Chords</div><div class="card" style="padding:8px">' + (wide ? '<div class="kp wide" id="kpWide"></div>' : '<button class="btn" data-act="keys" style="margin:0"' + dis + '><i class="fas fa-keyboard"></i> Open chord keypad</button><div class="legend">You can also type on a physical keyboard or play a MIDI keyboard.</div>') + '</div>' +
+      '<div class="panel-h">Selected bar</div><div class="card" style="padding:8px">' + (sb ? '' : '<div class="legend">Click a bar to edit it.</div>') + '<div class="actions" style="grid-template-columns:repeat(3,1fr)">' +
+      A.map(a => '<button data-op="' + a[0] + '"' + (a[0] === 'delete' ? ' class="d"' : '') + (sb ? dis : ' disabled') + '>' + a[2] + '<span>' + a[1] + '</span></button>').join('') + '</div></div>' +
+      '<div class="panel-h">Tools</div><div class="card" style="padding:8px"><div class="actions" style="grid-template-columns:repeat(3,1fr)">' + toolButtons() + '</div></div>' +
+      '<div class="panel-h">Song</div><div class="card" style="padding:4px 8px">' + (s ? ['Key|' + (s.key || '–'), 'Tempo|' + (s.tempo || '–'), 'Time|' + (s.timeSignature || '–'), 'Capo|' + (s.capo || 0)].map(x => { const [a, b] = x.split('|'); return '<div class="kv"><span>' + a + '</span><b>' + esc(b) + '</b></div>'; }).join('') + '<button class="btn alt" data-act="info" style="margin:10px 0 6px"' + dis + '>Edit song details</button>' : '') + '</div>';
+  }
+  function toolButtons() {
+    const edit = canEdit() ? '' : ' disabled';
+    return '<button data-act="ink"' + edit + (S.ink.on ? ' class="on"' : '') + '><i class="fas fa-pencil"></i><span>Pencil ' + (S.ink.on ? 'on' : 'off') + '</span></button>' +
+      '<button data-act="midi"' + edit + (S.midi.on ? ' class="on"' : '') + '><i class="fas fa-plug"></i><span>' + (S.midi.on ? 'MIDI ' + (S.midi.status === 'listening' ? 'on' : S.midi.status) : 'MIDI off') + '</span></button>' +
+      '<button data-act="dark"' + (S.dark ? ' class="on"' : '') + '><i class="fas fa-moon"></i><span>Gig mode</span></button>' +
+      '<button data-act="download"><i class="fas fa-download"></i><span>Download</span></button>' +
+      '<button data-act="saveas"><i class="fas fa-copy"></i><span>Save as…</span></button>' +
+      '<button data-act="info"' + edit + '><i class="fas fa-sliders"></i><span>Details</span></button>';
   }
 
   /* ------------------------------------------------------------ library */
@@ -361,26 +375,243 @@
     paintLists(); paintStatus(); $('#v-you').innerHTML = youHTML();
   }
 
-  /* ------------------------------------------------------------ keypad */
-  function kpInit() {
-    const R = S.flat ? FLAT : SHARP;
-    $('#roots').innerHTML = R.map(r => '<button data-r="' + r + '">' + pretty(r) + '</button>').join('');
-    $('#quals').innerHTML = QUALS.map(q => '<button class="q" data-q="' + q + '">' + (q || 'maj') + '</button>').join('');
-    $('#basses').innerHTML = '<button class="q" data-b="" style="grid-column:span 1">no /</button>' + R.slice(0, 11).map(r => '<button class="q" data-b="' + r + '">/' + pretty(r) + '</button>').join('');
-    $('#basses').style.gridTemplateColumns = 'repeat(6,1fr)';
-  }
-  function kpSync() {
-    const sb = selBar(); if (!sb) return;
-    const b = sb.bar; const slots = b.slots && b.slots.length ? b.slots : ['']; if (S.slot >= slots.length) S.slot = slots.length - 1;
-    S.kp = parseChord(slots[S.slot]);
-    $('#skT').textContent = 'Chord keypad · Bar ' + (allBids().indexOf(S.sel) + 1);
-    $('#chordnow').innerHTML = slots[S.slot] ? fmtChord(slots[S.slot]) : '<span style="color:var(--ink3)">empty</span>';
-    $('#slotrow').innerHTML = slots.map((x, i) => '<button data-sl="' + i + '"' + (i === S.slot ? ' class="on"' : '') + '>Slot ' + (i + 1) + '</button>').join('') + (slots.length < 8 ? '<button data-addslot="1">+ Slot</button>' : '') + (slots.length > 1 ? '<button data-delslot="1" style="color:var(--danger)">− Slot</button>' : '');
-    $$('#roots button').forEach(x => x.classList.toggle('on', x.dataset.r === S.kp.root)); $$('#quals button').forEach(x => x.classList.toggle('on', x.dataset.q === S.kp.q && !!S.kp.root)); $$('#basses button').forEach(x => x.classList.toggle('on', x.dataset.b === S.kp.bass && !!S.kp.root));
-  }
+  /* ------------------------------------------------------------ keypad (bottom dock on phones, side panel on wide landscape) */
+  const isWide = () => matchMedia('(min-width:700px) and (orientation:landscape)').matches || matchMedia('(min-width:1100px)').matches;
+  function applyWide() { const w = isWide(); document.body.classList.toggle('wide', w); if (w && S.dock) closeDock(); render(); }
   const chordStr = k => k.root ? k.root + k.q + (k.bass ? '/' + k.bass : '') : '';
-  function applyKp() { if (!S.sel) return; setSlotText(S.sel, S.slot, chordStr(S.kp)); kpSync(); buzz(6); }
-  function openKeypad() { if (!canEdit()) { toast('View only: you can’t edit this song.'); return; } if (!S.sel) { const ids = allBids(); if (!ids.length) return; S.sel = ids[0]; S.slot = 0; render(); } kpInit(); kpSync(); openSheet('#sheetKeys'); }
+  const slotsOf = b => (b.slots && b.slots.length ? b.slots : ['']);
+  function kpHTML(inline) {
+    const sb = selBar();
+    if (!sb) return '<div class="legend" style="padding:10px 4px">Tap a bar to start typing chords. On a physical keyboard just type them: C, Am7, F#m, G/B. Space or → goes to the next bar.</div>' + (inline ? '' : '<button class="btn" data-k="close" style="margin:6px 0 0">Done</button>');
+    const song = S.cur.song, sec = song.sections[sb.si], line = sec.lines[sb.li];
+    let n0 = 0; for (let a = 0; a < sb.si; a++) song.sections[a].lines.forEach(l => { n0 += l.length; }); for (let a = 0; a < sb.li; a++) n0 += sec.lines[a].length;
+    const slots = slotsOf(sb.bar); if (S.slot >= slots.length) S.slot = slots.length - 1;
+    S.kp = parseChord(slots[S.slot]);
+    let h = '';
+    h += '<div class="kphead"><b>' + esc(sec.name) + '</b><span>line ' + (sb.li + 1) + ' of ' + sec.lines.length + '</span><span class="grow"></span>' + (inline ? '' : '<button class="done" data-k="close">Done</button>') + '</div>';
+    if (!inline) h += '<div class="kpline" style="grid-template-columns:repeat(' + Math.max(1, line.length) + ',minmax(0,1fr))">' + line.map((b, i) => '<div class="mini' + (b.bid === S.sel ? ' on' : '') + '" data-sb="' + esc(b.bid) + '"><i>' + (n0 + i + 1) + '</i>' + slotsOf(b).map((x, k) => '<span class="ms' + (b.bid === S.sel && k === S.slot ? ' on' : '') + '" data-ms="' + k + '">' + (x ? fmtChord(x) : '·') + '</span>').join('') + '</div>').join('') + '</div>';
+    h += '<div class="kprow"><span class="now">' + (slots[S.slot] ? fmtChord(slots[S.slot]) : '<em>empty</em>') + '</span><div class="chips">' + slots.map((x, i) => '<button data-sl="' + i + '"' + (i === S.slot ? ' class="on"' : '') + '>' + (i + 1) + '</button>').join('') + (slots.length < 8 ? '<button data-addslot="1" aria-label="Add slot">+</button>' : '') + (slots.length > 1 ? '<button data-delslot="1" aria-label="Remove slot" style="color:var(--danger)">−</button>' : '') + '</div></div>';
+    const R = S.flat ? FLAT : SHARP;
+    h += '<div class="keys roots">' + R.map(r => '<button data-r="' + r + '"' + (r === S.kp.root ? ' class="on"' : '') + '>' + pretty(r) + '</button>').join('') + '</div>';
+    if (S.bassMode) h += '<div class="keys bass"><button class="q' + (!S.kp.bass ? ' on' : '') + '" data-b="">none</button>' + R.map(r => '<button class="q' + (r === S.kp.bass ? ' on' : '') + '" data-b="' + r + '">/' + pretty(r) + '</button>').join('') + '</div>';
+    else h += '<div class="keys quals">' + QUALS.map(q => '<button class="q' + (q === S.kp.q && S.kp.root ? ' on' : '') + '" data-q="' + q + '">' + (q || 'maj') + '</button>').join('') + '</div>';
+    h += '<div class="krow"><button data-k="prev">‹ Bar</button><button data-k="next">Bar ›</button><button data-k="bassmode"' + (S.bassMode ? ' class="on"' : '') + '>/ Bass</button><button data-k="flat">♯/♭</button><button data-k="clear" class="clr">⌫</button></div>';
+    return h;
+  }
+  function paintKp() {
+    const ok = !!(S.cur && S.cur.song && canEdit());
+    if (!ok && S.dock) closeDock();
+    const wide = document.body.classList.contains('wide');
+    if (S.dock && !wide) { $('#dockBody').innerHTML = kpHTML(false); sizeDock(); }
+    const w = $('#kpWide'); if (w) w.innerHTML = ok ? kpHTML(true) : '';
+  }
+  function sizeDock() { const d = $('#dock'); const h = d.offsetHeight; document.documentElement.style.setProperty('--dockh', h + 'px'); }
+  function ensureVisible() {
+    const el = $('.bar[data-bid="' + CSS.escape(S.sel || '') + '"]'); const v = $('#v-chart'); if (!el || !v) return;
+    const vr = v.getBoundingClientRect(), er = el.getBoundingClientRect();
+    let bottom = vr.bottom; if (S.dock) { const dr = $('#dock').getBoundingClientRect(); bottom = Math.min(bottom, dr.top); }
+    if (er.bottom > bottom - 12) v.scrollTop += er.bottom - bottom + 24; else if (er.top < vr.top + 8) v.scrollTop -= vr.top - er.top + 24;
+  }
+  function openDock() { S.dock = true; $('#dock').classList.add('on'); document.body.classList.add('dockopen'); paintKp(); ensureVisible(); }
+  function closeDock() { S.dock = false; $('#dock').classList.remove('on'); document.body.classList.remove('dockopen'); document.documentElement.style.removeProperty('--dockh'); }
+  function openKeypad() {
+    if (!canEdit()) { toast('View only: you can’t edit this song.'); return; }
+    if (S.view !== 'chart') showView('chart');
+    if (!S.sel) { const ids = allBids(); if (!ids.length) return; S.sel = ids[0]; S.slot = 0; S.typing = false; render(); }
+    if (!document.body.classList.contains('wide')) openDock(); else paintKp();
+  }
+  function applyKp() { if (!S.sel) return; S.typing = false; setSlotText(S.sel, S.slot, chordStr(S.kp)); buzz(6); }
+  function setSel(bid, slot, quiet) { S.sel = bid; S.slot = slot || 0; S.typing = false; render(); ensureVisible(); if (!quiet) buzz(5); }
+  function moveBar(dir, create) {
+    const ids = allBids(); if (!ids.length) return; let i = ids.indexOf(S.sel); if (i < 0) i = dir > 0 ? -1 : 0; let n = i + dir;
+    if (n >= ids.length) {
+      if (create && canEdit()) { mutate(s => { const sec = s.sections[s.sections.length - 1]; const last = sec.lines[sec.lines.length - 1] || []; const cnt = Math.max(1, Math.min(8, last.length || s.barsPerLine || 4)); sec.lines.push(Array.from({ length: cnt }, emptyBar)); }, { noHist: S.typing }); const ids2 = allBids(); n = Math.min(ids.length, ids2.length - 1); setSel(ids2[n], 0, true); return; }
+      n = ids.length - 1;
+    }
+    if (n < 0) n = 0; setSel(ids[n], 0, true);
+  }
+  function moveLine(dir) {
+    const song = S.cur.song, lines = []; song.sections.forEach(sec => sec.lines.forEach(l => lines.push(l)));
+    const p = locate(song, S.sel); if (!p) return; const cur = song.sections[p.si].lines[p.li]; const li = lines.indexOf(cur); const tgt = lines[li + dir]; if (!tgt) return;
+    setSel(tgt[Math.min(p.bi, tgt.length - 1)].bid, 0, true);
+  }
+  function moveSlot(dir) {
+    const sb = selBar(); if (!sb) return; const slots = slotsOf(sb.bar);
+    if (dir > 0) {
+      if (S.slot < slots.length - 1) { S.slot++; S.typing = false; render(); return; }
+      if (slots[S.slot] && slots.length < 8) { mutate(s => { const q = locate(s, S.sel); s.sections[q.si].lines[q.li][q.bi].slots.push(''); }); S.slot = slots.length; S.typing = false; render(); return; }
+      moveBar(1, true);
+    } else {
+      if (S.slot > 0) { S.slot--; S.typing = false; render(); return; }
+      const ids = allBids(), i = ids.indexOf(S.sel); if (i > 0) { setSel(ids[i - 1], 0, true); const b = selBar(); if (b) { S.slot = slotsOf(b.bar).length - 1; render(); } }
+    }
+  }
+
+  /* ---- physical keyboard typing ---- */
+  function typeChar(ch) {
+    if (!S.sel) { const ids = allBids(); if (!ids.length) return false; S.sel = ids[0]; S.slot = 0; S.typing = false; }
+    const sb = selBar(); if (!sb) return false; const slots = slotsOf(sb.bar); const cur = slots[S.slot] || '';
+    let next;
+    if (!S.typing || !cur) { if (!/^[A-Ga-g]$/.test(ch)) return false; next = ch.toUpperCase(); }
+    else {
+      if (/^[A-G]$/.test(ch) && !cur.endsWith('/')) { moveBar(1, true); S.typing = false; return typeChar(ch); }
+      if (/^[a-g]$/.test(ch) && cur.endsWith('/')) ch = ch.toUpperCase();
+      if (!/^[A-Za-z0-9#\/()+\-]$/.test(ch)) return false;
+      next = cur + ch;
+    }
+    const first = !S.typing; setSlotText(S.sel, S.slot, next, !first); S.typing = true; return true;
+  }
+  function onKey(e) {
+    const tg = e.target; if (/INPUT|TEXTAREA|SELECT/.test(tg.tagName) || tg.isContentEditable) return;
+    const mod = e.metaKey || e.ctrlKey, k = e.key;
+    if (mod) {
+      const l = k.toLowerCase();
+      if (l === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+      else if (l === 'y') { e.preventDefault(); redo(); }
+      else if (l === 's') { e.preventDefault(); e.shiftKey ? openSave() : saveNow(); }
+      else if (S.view === 'chart' && S.sel && canEdit() && (l === 'c' || l === 'x' || l === 'v')) { e.preventDefault(); barOp(l === 'c' ? 'copy' : l === 'x' ? 'cut' : 'paste-after'); if (S.sel && l !== 'c') setSel(S.sel, S.slot, true); }
+      return;
+    }
+    if (k === 'Escape') { closeSheets(); closeDock(); return; }
+    if (e.altKey || S.view !== 'chart' || !S.cur || !S.cur.song || !canEdit()) return;
+    if ($('#auth.on') || document.querySelector('.sheet.on')) return;
+    const eat = () => { e.preventDefault(); const a = document.activeElement; if (a && a.tagName === 'BUTTON') a.blur(); };
+    if (k === 'ArrowRight' || k === ' ' || k === 'Enter') { eat(); moveBar(1, true); return; }
+    if (k === 'ArrowLeft') { eat(); moveBar(-1); return; }
+    if (k === 'ArrowDown') { eat(); moveLine(1); return; }
+    if (k === 'ArrowUp') { eat(); moveLine(-1); return; }
+    if (k === 'Tab') { eat(); moveSlot(e.shiftKey ? -1 : 1); return; }
+    if (!S.sel) { if (!/^[A-Ga-g]$/.test(k)) return; }
+    if (k === 'Backspace') { eat(); const sb = selBar(); if (!sb) return; const cur = slotsOf(sb.bar)[S.slot] || ''; if (cur) { setSlotText(S.sel, S.slot, cur.slice(0, -1), S.typing); S.typing = true; } else moveBar(-1); return; }
+    if (k === 'Delete') { eat(); setSlotText(S.sel, S.slot, ''); S.typing = false; return; }
+    if (k.length === 1 && typeChar(k)) eat();
+  }
+
+  /* ---- MIDI keyboard ---- */
+  const MIDI = { access: null, notes: new Set(), deb: null, wrote: false };
+  const NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+  function detectChord(midiNotes) {
+    if (!midiNotes.length) return null;
+    const sorted = [...midiNotes].sort((a, b) => a - b), low = sorted[0], bassName = NOTE_NAMES[low % 12];
+    const pcs = Array.from(new Set(sorted.map(n => n % 12))).sort((a, b) => a - b);
+    const map = { '0,4,7': '', '0,3,7': 'm', '0,4,7,11': 'maj7', '0,3,7,10': 'm7', '0,4,7,10': '7', '0,3,6': 'dim', '0,4,8': 'aug', '0,5,7': 'sus4', '0,2,7': 'sus2', '0,3,6,9': 'dim7', '0,3,6,10': 'm7b5', '0,4,7,9': '6', '0,3,7,9': 'm6', '0,2,4,7,10': '9', '0,2,3,7,10': 'm9', '0,2,4,7,11': 'maj9', '0,4,10': '7', '0,3,10': 'm7', '0,4,11': 'maj7', '0,2,4,7': 'add9', '0,5,7,10': '7sus4', '0,4': '', '0,3': 'm' };
+    for (let i = 0; i < pcs.length; i++) { const root = pcs[i]; const iv = pcs.map(pc => (pc - root + 12) % 12).sort((a, b) => a - b).join(','); if (map[iv] !== undefined) return NOTE_NAMES[root] + map[iv] + (root === low % 12 ? '' : '/' + bassName); }
+    if (pcs.length === 1) return bassName;
+    if (pcs.length === 2) { const iv = (pcs[1] - pcs[0] + 12) % 12; if (iv === 7) return NOTE_NAMES[pcs[0]] + '5'; if (iv === 5) return NOTE_NAMES[pcs[1]] + '5'; }
+    return null;
+  }
+  function onMidi(ev) {
+    const [st, note, vel] = ev.data; const status = st & 0xf0; if (note < 21 || !canEdit() || S.view !== 'chart') return;
+    if (status === 0x90 && vel > 0) { MIDI.notes.add(note); clearTimeout(MIDI.deb); MIDI.deb = setTimeout(midiWrite, 60); }
+    else if (status === 0x80 || (status === 0x90 && vel === 0)) {
+      MIDI.notes.delete(note);
+      if (!MIDI.notes.size) { clearTimeout(MIDI.deb); if (MIDI.wrote) { MIDI.wrote = false; moveBar(1, true); } } else { clearTimeout(MIDI.deb); MIDI.deb = setTimeout(midiWrite, 60); }
+    }
+  }
+  function midiWrite() {
+    const ch = detectChord([...MIDI.notes]); if (!ch) return;
+    if (!S.sel) { const ids = allBids(); if (!ids.length) return; S.sel = ids[0]; S.slot = 0; }
+    S.typing = false; setSlotText(S.sel, S.slot, ch); MIDI.wrote = true; toast('MIDI chord: ' + ch);
+  }
+  async function midiSet(on) {
+    if (!on) { if (MIDI.access) { MIDI.access.inputs.forEach(i => { i.onmidimessage = null; }); MIDI.access.onstatechange = null; } MIDI.access = null; MIDI.notes.clear(); S.midi = { on: false, name: '', status: 'off' }; paintTools(); return; }
+    if (!navigator.requestMIDIAccess) { toast('This browser can’t do MIDI. Chrome or Edge on a computer or Android can; Safari on iPhone and iPad can’t.'); return; }
+    try { MIDI.access = await navigator.requestMIDIAccess(); } catch (e) { toast('MIDI permission was refused.'); return; }
+    const bind = () => { const names = []; MIDI.access.inputs.forEach(i => { i.onmidimessage = onMidi; names.push(i.name); }); S.midi = { on: true, name: names.join(', '), status: names.length ? 'listening' : 'no device' }; paintTools(); };
+    MIDI.access.onstatechange = bind; bind(); toast(S.midi.status === 'listening' ? 'MIDI listening: ' + S.midi.name : 'MIDI on: plug in a keyboard');
+  }
+
+  /* ---- pencil / ink ---- */
+  const INK_DARK = c => (!c || c === '#000' || c === '#000000' || c === '#111827') ? '#e5e7eb' : c;
+  function strokeSVG(st) {
+    const col = S.dark ? INK_DARK(st.color) : (st.color || '#111827'); const pts = st.points || [];
+    if (pts.length === 1) return '<circle cx="' + pts[0].x + '" cy="' + pts[0].y + '" r="' + ((st.size || 3) / 2) + '" fill="' + col + '"/>';
+    return '<polyline points="' + pts.map(p => p.x + ',' + p.y).join(' ') + '" fill="none" stroke="' + col + '" stroke-width="' + (st.size || 3) + '" stroke-linecap="round" stroke-linejoin="round"/>';
+  }
+  function paintInk() {
+    const p = $('#v-chart .paper'), svg = p && $('.ink', p); if (!svg) return; const r = p.getBoundingClientRect(); if (!r.width) return;
+    svg.setAttribute('viewBox', '0 0 800 ' + (r.height / r.width * 800).toFixed(1));
+    const strokes = (S.cur && S.cur.song && S.cur.song.strokes) || []; svg.innerHTML = strokes.map(strokeSVG).join('');
+  }
+  function paintInkbar() {
+    const b = $('#inkbar'); const show = (S.ink.on || S.ink.seen) && S.view === 'chart' && canEdit(); b.classList.toggle('on', !!show); if (!show) return;
+    const C2 = ['#111827', '#dc2626', '#2563eb', '#16a34a'];
+    b.innerHTML = '<button data-ink="size" data-v="2" class="' + (S.ink.size === 2 ? 'on' : '') + '" aria-label="Thin"><i style="width:4px;height:4px"></i></button><button data-ink="size" data-v="4" class="' + (S.ink.size === 4 ? 'on' : '') + '" aria-label="Medium"><i style="width:8px;height:8px"></i></button><button data-ink="size" data-v="8" class="' + (S.ink.size === 8 ? 'on' : '') + '" aria-label="Thick"><i style="width:13px;height:13px"></i></button><span class="sep"></span>' +
+      C2.map(c => '<button data-ink="color" data-v="' + c + '" class="' + (S.ink.color === c && !S.ink.erase ? 'on' : '') + '" aria-label="Colour"><i style="width:16px;height:16px;background:' + c + '"></i></button>').join('') + '<span class="sep"></span>' +
+      '<button data-ink="erase" class="' + (S.ink.erase ? 'on' : '') + '" aria-label="Eraser"><i class="fas fa-eraser"></i></button><button data-ink="clear" aria-label="Clear all ink"><i class="fas fa-trash"></i></button><button data-ink="finger" class="' + (S.ink.on ? 'on' : '') + '" aria-label="Draw with finger or mouse" title="Draw with finger or mouse"><i class="fas fa-hand-pointer"></i></button><button data-ink="hide" aria-label="Hide pencil bar">✕</button>';
+  }
+  let ink = null, penTapAt = 0;
+  const inPaper = e => { const p = e.target.closest && e.target.closest('.paper'); return p && !(e.target.closest('button')); };
+  function toPaper(e, p) { const r = p.getBoundingClientRect(); return { x: +((e.clientX - r.left) / r.width * 800).toFixed(1), y: +((e.clientY - r.top) / r.width * 800).toFixed(1) }; }
+  function inkDown(e) {
+    if (S.view !== 'chart' || !canEdit() || !inPaper(e)) return; const pen = e.pointerType === 'pen';
+    if (!pen && !S.ink.on) return; if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const p = $('#v-chart .paper'); const svg = $('.ink', p); if (!svg) return; clearTimeout(lp); lp = null;
+    const erase = S.ink.erase || (pen && (e.buttons & 32)); if (pen && !S.ink.seen) { S.ink.seen = true; paintInkbar(); }
+    ink = { p, svg, pts: [toPaper(e, p)], erase, x0: e.clientX, y0: e.clientY, moved: 0, pen, id: e.pointerId, erased: false, el: null };
+    if (!erase) { const el = document.createElementNS('http://www.w3.org/2000/svg', 'polyline'); el.setAttribute('fill', 'none'); el.setAttribute('stroke', S.dark ? INK_DARK(S.ink.color) : S.ink.color); el.setAttribute('stroke-width', S.ink.size); el.setAttribute('stroke-linecap', 'round'); el.setAttribute('stroke-linejoin', 'round'); svg.appendChild(el); ink.el = el; }
+  }
+  function inkMove(e) {
+    if (!ink || e.pointerId !== ink.id) return; const q = toPaper(e, ink.p); const last = ink.pts[ink.pts.length - 1];
+    ink.moved = Math.max(ink.moved, Math.hypot(e.clientX - ink.x0, e.clientY - ink.y0)); if (ink.moved < 4) return;
+    if (ink.erase) { const R = 14; const before = (S.cur.song.strokes || []).length; const keep = (S.cur.song.strokes || []).filter(st => !(st.points || []).some(pt => Math.hypot(pt.x - q.x, pt.y - q.y) < R)); if (keep.length !== before) { const fresh = !ink.erased; ink.erased = true; mutate(s => { s.strokes = keep; }, { noHist: !fresh }); } return; }
+    if (Math.hypot(q.x - last.x, q.y - last.y) < 1.2) return; ink.pts.push(q); ink.el.setAttribute('points', ink.pts.map(pt => pt.x + ',' + pt.y).join(' ')); e.preventDefault && e.cancelable && e.preventDefault();
+  }
+  function inkUp(e) {
+    if (!ink || e.pointerId !== ink.id) return; const g = ink; ink = null;
+    if (g.moved < 4) {
+      if (g.el) g.el.remove();
+      if (g.pen) { penTapAt = Date.now(); const under = document.elementFromPoint(e.clientX, e.clientY); const bar = under && under.closest('.bar'); if (bar) { const sl = under.closest('.slot'); setSel(bar.dataset.bid, sl ? +sl.dataset.slot : 0); } }
+      return;
+    }
+    if (g.erase) return;
+    if (g.pts.length < 2) g.pts.push({ x: g.pts[0].x + 0.1, y: g.pts[0].y });
+    const st = { points: g.pts, size: S.ink.size, color: S.ink.color };
+    mutate(s => { s.strokes = (s.strokes || []).concat([st]); });
+  }
+  function bindInk() {
+    document.addEventListener('pointerdown', inkDown, true); document.addEventListener('pointermove', inkMove, { passive: false }); document.addEventListener('pointerup', inkUp); document.addEventListener('pointercancel', inkUp);
+    document.addEventListener('touchstart', e => { const t = e.touches[0]; if (t && t.touchType === 'stylus' && e.target.closest && e.target.closest('.paper') && !e.target.closest('button')) e.preventDefault(); }, { passive: false });
+    document.addEventListener('pointerover', e => { if (e.pointerType === 'pen' && e.target.closest && e.target.closest('#v-chart')) $('#v-chart').classList.add('penhover'); });
+    document.addEventListener('pointerout', e => { if (e.pointerType === 'pen' && !e.relatedTarget) $('#v-chart').classList.remove('penhover'); });
+    window.addEventListener('resize', () => { applyWide(); });
+  }
+
+  /* ---- save / save as ---- */
+  async function saveNow() {
+    const c = S.cur; if (!c || !c.song) return;
+    if (c.mode === 'draft') { saveDraftNow(); toast(S.user ? 'Draft saved on this device. Use Save as… for your library.' : 'Draft saved on this device'); return; }
+    if (!canEdit()) { toast('View only: nothing to save.'); return; }
+    if (c.dirty) { clearTimeout(c.timer); await flush(); }
+    toast(c.status === 'saved' ? 'Saved to the cloud' : c.status === 'offline' ? 'Offline: will sync when you’re back' : c.dirty ? 'Couldn’t save yet, retrying…' : 'Saved to the cloud');
+  }
+  function openSave() {
+    const c = S.cur; if (!c || !c.song) return; const t = c.song.title || 'Untitled';
+    $('#saveForm').innerHTML = '<div class="legend" style="padding:0 2px 8px">' + (c.mode === 'draft' ? 'This is a draft stored on this device.' : 'Cloud song. Changes save automatically.') + '</div><button class="btn" data-act="save">Save now</button><label>Save as a new song</label><input class="fld" id="saveAsTitle" value="' + esc(c.mode === 'cloud' ? t + ' (copy)' : t) + '">' +
+      (S.user ? '<button class="btn alt" data-act="savecopy">Save to my library</button>' : '<button class="btn alt" data-goauth="1">Sign in to save to your library</button>') + '<button class="btn alt" data-act="download">Download as a file</button>';
+    openSheet('#sheetSave');
+  }
+  async function saveCopy() {
+    const c = S.cur; if (!c || !c.song || !S.user) return; const title = (($('#saveAsTitle') || {}).value || '').trim() || 'Untitled'; const song = clone(c.song); song.title = title;
+    try { const id = await createSong(song); closeSheets(); openCloud(id); toast('Saved “' + title + '” to your library'); } catch (e) { toast(C.friendlyError(e)); }
+  }
+  function download() {
+    const c = S.cur; if (!c || !c.song) return; const clean = C.ccsStrip(c.song); const name = ((clean.title || 'chart').replace(/[^\w\- ]+/g, '').trim() || 'chart') + '.json';
+    const blob = new Blob([JSON.stringify(clean, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); toast('Downloaded ' + name);
+  }
+  function openMore() { $('#moreActs').innerHTML = '<button data-act="save"><i class="fas fa-floppy-disk"></i><span>Save</span></button><button data-act="saveas"><i class="fas fa-copy"></i><span>Save as…</span></button>' + toolButtons().replace('<button data-act="saveas"><i class="fas fa-copy"></i><span>Save as…</span></button>', '') + '<button data-act="keys"><i class="fas fa-keyboard"></i><span>Chords</span></button>'; openSheet('#sheetMore'); }
+  async function doAct(a) {
+    if (a === 'save') { closeSheets(); saveNow(); }
+    else if (a === 'saveas') { closeSheets(); setTimeout(openSave, 60); }
+    else if (a === 'savecopy') saveCopy();
+    else if (a === 'download') { closeSheets(); download(); }
+    else if (a === 'more') openMore();
+    else if (a === 'keys') { closeSheets(); openKeypad(); }
+    else if (a === 'info') { closeSheets(); setTimeout(openInfo, 60); }
+    else if (a === 'dark') { S.dark = !S.dark; document.body.classList.toggle('dark', S.dark); closeSheets(); render(); if (S.view === 'you') $('#v-you').innerHTML = youHTML(); toast(S.dark ? 'Gig mode on' : 'Gig mode off'); }
+    else if (a === 'ink') { S.ink.on = !S.ink.on; if (S.ink.on) S.ink.seen = true; closeSheets(); render(); toast(S.ink.on ? 'Pencil: draw with finger or mouse too. Pencil always draws.' : 'Finger drawing off. Pencil still draws.'); }
+    else if (a === 'midi') { closeSheets(); await midiSet(!S.midi.on); }
+  }
 
   /* ------------------------------------------------------------ views + events */
   function showView(v) {
@@ -393,10 +624,11 @@
     $('#kbBtn').style.display = (v === 'chart' && S.cur && S.cur.song && canEdit()) ? '' : 'none';
   }
   function selectBar(bid, slot) {
-    S.sel = bid; S.slot = slot || 0; render();
+    S.sel = bid; S.slot = slot || 0; S.typing = false; render();
     const el = $('.bar[data-bid="' + CSS.escape(bid) + '"]'); if (!el) return;
     $$('.bartools').forEach(x => x.remove());
-    if (!canEdit()) return;
+    ensureVisible();
+    if (!canEdit() || S.dock || document.body.classList.contains('wide')) return;
     const bt = document.createElement('div'); bt.className = 'bartools';
     bt.innerHTML = '<button data-op="left" aria-label="Move left">←</button><button data-op="right" aria-label="Move right">→</button><button data-op="copy" aria-label="Copy"><i class="fas fa-copy"></i></button><button data-op="cut" aria-label="Cut"><i class="fas fa-scissors"></i></button><button data-op="more" aria-label="More">⋯</button>';
     const row = el.parentElement, idx = [...row.children].indexOf(el);
@@ -435,26 +667,35 @@
     const d = t.dataset;
     if (d.v) { showView(d.v); buzz(6); return; }
     if (t.id === 'undoBtn') { undo(); return; } if (t.id === 'redoBtn') { redo(); return; }
-    if (t.id === 'darkBtn' || t.id === 'darkBtn2') { S.dark = !S.dark; document.body.classList.toggle('dark', S.dark); if (S.view === 'you') $('#v-you').innerHTML = youHTML(); toast(S.dark ? 'Gig mode on' : 'Gig mode off'); return; }
-    if (t.id === 'kbBtn' || t.id === 'rtKeys') { openKeypad(); return; }
-    if (t.id === 'rtInfo') { openInfo(); return; }
+    if (d.act) { doAct(d.act); return; }
+    if (t.id === 'darkBtn2') { doAct('dark'); return; }
+    if (t.id === 'kbBtn') { openKeypad(); return; }
+    if (d.ink) {
+      if (d.ink === 'size') S.ink.size = +d.v; else if (d.ink === 'color') { S.ink.color = d.v; S.ink.erase = false; } else if (d.ink === 'erase') S.ink.erase = !S.ink.erase;
+      else if (d.ink === 'clear') { mutate(s => { if (!(s.strokes || []).length) return false; s.strokes = []; }); }
+      else if (d.ink === 'finger') { S.ink.on = !S.ink.on; render(); toast(S.ink.on ? 'Drawing with finger or mouse on' : 'Finger drawing off'); }
+      else if (d.ink === 'hide') { S.ink.on = false; S.ink.seen = false; render(); }
+      paintInkbar(); return;
+    }
+    if (d.sb) { const ms = e.target.closest('[data-ms]'); setSel(d.sb, ms ? +ms.dataset.ms : 0, true); return; }
     if (t.id === 'hTitle' || t.closest('#hTitle')) return;
     if (d.sec != null) { openSecSheet(+d.sec); return; }
     if (d.addline != null) { addLine(+d.addline); return; }
     if (d.addsec) { addSection(); return; }
-    if (t.classList.contains('bar')) { const sl = e.target.closest('.slot'); selectBar(t.dataset.bid, sl ? +sl.dataset.slot : 0); return; }
+    if (t.classList.contains('bar')) { if (Date.now() - penTapAt < 600) return; const sl = e.target.closest('.slot'); selectBar(t.dataset.bid, sl ? +sl.dataset.slot : 0); return; }
     if (d.op) { if (d.op === 'more') { openBarSheet(); return; } if (d.op === 'keys') { closeSheets(); setTimeout(openKeypad, 120); return; } const was = $('#sheetBar').classList.contains('on'); barOp(d.op); if (was) closeSheets(); if (S.sel) selectBar(S.sel, S.slot); return; }
-    if (d.r != null && t.closest('#sheetKeys')) { S.kp = { root: d.r, q: S.kp.q && S.kp.root ? S.kp.q : '', bass: '' }; if (!S.kp.root) return; applyKp(); return; }
-    if (d.q != null && t.classList.contains('q') && t.closest('#sheetKeys')) { if (!S.kp.root) { toast('Pick a root note first.'); return; } S.kp.q = d.q; applyKp(); return; }
-    if (d.b != null && t.closest('#sheetKeys')) { if (!S.kp.root) { toast('Pick a root note first.'); return; } S.kp.bass = d.b; applyKp(); return; }
-    if (d.sl != null) { S.slot = +d.sl; render(); kpSync(); return; }
-    if (d.addslot) { const p = selBar(); if (p) { mutate(s => { const q = locate(s, S.sel); s.sections[q.si].lines[q.li][q.bi].slots.push(''); }); S.slot = (selBar().bar.slots.length - 1); render(); kpSync(); } return; }
-    if (d.delslot) { const p = selBar(); if (p && p.bar.slots.length > 1) { mutate(s => { const q = locate(s, S.sel); s.sections[q.si].lines[q.li][q.bi].slots.splice(S.slot, 1); }); S.slot = Math.max(0, Math.min(S.slot, selBar().bar.slots.length - 1)); render(); kpSync(); } return; }
+    if (d.r != null && t.closest('.kp')) { S.kp = { root: d.r, q: S.kp.q && S.kp.root ? S.kp.q : '', bass: '' }; applyKp(); return; }
+    if (d.q != null && t.classList.contains('q') && t.closest('.kp')) { if (!S.kp.root) { toast('Pick a root note first.'); return; } S.kp.q = d.q; applyKp(); return; }
+    if (d.b != null && t.closest('.kp')) { if (!S.kp.root) { toast('Pick a root note first.'); return; } S.kp.bass = d.b; applyKp(); return; }
+    if (d.sl != null) { S.slot = +d.sl; S.typing = false; render(); return; }
+    if (d.addslot) { const p = selBar(); if (p) { mutate(s => { const q = locate(s, S.sel); s.sections[q.si].lines[q.li][q.bi].slots.push(''); }); S.slot = (selBar().bar.slots.length - 1); S.typing = false; render(); } return; }
+    if (d.delslot) { const p = selBar(); if (p && p.bar.slots.length > 1) { mutate(s => { const q = locate(s, S.sel); s.sections[q.si].lines[q.li][q.bi].slots.splice(S.slot, 1); }); S.slot = Math.max(0, Math.min(S.slot, selBar().bar.slots.length - 1)); S.typing = false; render(); } return; }
     if (d.k) {
-      if (d.k === 'close') closeSheets();
-      else if (d.k === 'clear') { if (S.sel) { setSlotText(S.sel, S.slot, ''); kpSync(); } }
-      else if (d.k === 'flat') { S.flat = !S.flat; kpInit(); kpSync(); toast(S.flat ? 'Showing flats' : 'Showing sharps'); }
-      else if (d.k === 'next' || d.k === 'prev') { const ids = allBids(); const i = ids.indexOf(S.sel); const n = ids[Math.max(0, Math.min(ids.length - 1, i + (d.k === 'next' ? 1 : -1)))]; if (n) { S.sel = n; S.slot = 0; render(); kpSync(); const el = $('.bar[data-bid="' + CSS.escape(n) + '"]'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
+      if (d.k === 'close') { closeSheets(); closeDock(); }
+      else if (d.k === 'clear') { if (S.sel) { S.typing = false; setSlotText(S.sel, S.slot, ''); } }
+      else if (d.k === 'flat') { S.flat = !S.flat; paintKp(); toast(S.flat ? 'Showing flats' : 'Showing sharps'); }
+      else if (d.k === 'bassmode') { S.bassMode = !S.bassMode; paintKp(); }
+      else if (d.k === 'next') moveBar(1, true); else if (d.k === 'prev') moveBar(-1);
       return;
     }
     if (d.secop) { const si = +d.si; if (d.secop === 'del') { if ((S.cur.song.sections.length) <= 1) { toast('A song needs at least one section.'); return; } mutate(s => { s.sections.splice(si, 1); }); }
@@ -489,18 +730,16 @@
   document.addEventListener('pointermove', e => { if (lp && (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10)) { clearTimeout(lp); lp = null; } });
   ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => { clearTimeout(lp); lp = null; }));
   document.addEventListener('contextmenu', e => { const b = e.target.closest('.bar'), it = e.target.closest('.item[data-song]'); if (b) { e.preventDefault(); selectBar(b.dataset.bid, 0); openBarSheet(); } else if (it) { e.preventDefault(); openLibSheet(it.dataset.song); } });
-  document.addEventListener('keydown', e => {
-    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
-    else if (e.key === 'Escape') closeSheets();
-  });
+  document.addEventListener('keydown', onKey);
   window.addEventListener('beforeunload', () => saveDraftNow());
+  bindInk();
   window.addEventListener('online', () => { const c = S.cur; if (c && c.dirty) flush(); });
 
   /* ------------------------------------------------------------ boot */
   function boot() {
     try { S.guest = localStorage.getItem('ccs_guest') === '1'; } catch (e) {}
-    openDraft(); showView('chart'); paintAuth();
+    document.body.classList.toggle('wide', isWide()); openDraft(); showView('chart'); paintAuth();
+    try { matchMedia('(orientation:landscape)').addEventListener('change', applyWide); } catch (e) {}
     let started = false;
     const start = () => {
       if (started) return; started = true;

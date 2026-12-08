@@ -54,3 +54,6 @@ The facelift is the new design from `index.html`, with Classic's real features w
 
 ## Status: 12.0.0-alpha.4 (8 Dec 2026)
 Built and tested against an in-memory Firebase mock only: sign-in/up/reset, show password, guest, Google (web), cloud library with search/filters/invites/delete/leave, open real songs with live sync and the same merge-on-save as Classic, keypad, bar copy/cut/paste/insert/move/delete, add line/section, song details, undo/redo, viewer read-only, local draft. Setlist and Reader tabs are honest placeholders. NOT yet tried on a real phone or against the real Firebase project.
+
+## alpha.5 (9 Dec 2026)
+Compact chord dock showing only the line being edited (follows you to the next line), split screen on wide landscape (chart left, keypad right), physical-keyboard typing, MIDI keyboard input, direct Apple Pencil/stylus drawing with ink bar, Save and Save as (copy to library, download file). Mock/desktop-browser tested only: pencil pressure/hover, MIDI hardware and iPad Safari still need a real-device try. Pencil ink is stored in the song as `strokes` but positioned for the facelift layout, so it will not line up in Classic.

@@ -13,9 +13,9 @@
   <header>
     <div class="logo">C</div>
     <div class="ttl"><b id="hTitle">Chord Chart Studio</b><small id="hSub"></small></div>
-    <button class="tap" id="undoBtn" aria-label="Undo" title="Undo"><i class="fas fa-rotate-left"></i></button>
-    <button class="tap" id="redoBtn" aria-label="Redo" title="Redo"><i class="fas fa-rotate-right"></i></button>
-    <button class="tap" id="darkBtn" aria-label="Gig mode (dark)" title="Gig mode (dark)"><i class="fas fa-moon"></i></button>
+    <button class="tap" id="undoBtn" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+    <button class="tap" id="redoBtn" aria-label="Redo" title="Redo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+    <button class="tap" data-act="save" aria-label="Save" title="Save (Ctrl+S)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg></button><button class="tap" data-act="more" aria-label="More" title="More"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
   </header>
 
   <main>
@@ -26,6 +26,7 @@
       <div class="view" id="v-set"></div>
       <div class="view" id="v-read"></div>
       <div class="view" id="v-you"></div>
+      <div id="inkbar" role="toolbar" aria-label="Pencil"></div>
       <button class="fab tap" id="kbBtn" aria-label="Chord keypad"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
     </section>
     <aside id="right" class="pane" aria-label="Tools"></aside>
@@ -52,14 +53,12 @@
 
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheetBar" role="dialog" aria-label="Bar actions"><div class="grab"></div><h2 id="sbT">Bar</h2><div class="actions" id="barActions"></div></div>
-<div class="sheet" id="sheetKeys" role="dialog" aria-label="Chord keypad"><div class="grab"></div><h2 id="skT">Chord keypad</h2><div id="chordnow">–</div>
-  <div class="slotrow" id="slotrow"></div>
-  <div class="keys" id="roots"></div><div class="keys row2" id="quals"></div><div class="keys row2" id="basses"></div>
-  <div class="krow"><button data-k="flat" id="flatBtn">♯ / ♭</button><button data-k="prev">← Bar</button><button data-k="next">Bar →</button><button data-k="clear" class="clr">⌫ Clear</button><button data-k="close">Done</button></div>
-</div>
+<div id="dock" role="dialog" aria-label="Chord keypad"><div class="grab"></div><div class="kp" id="dockBody"></div></div>
 <div class="sheet" id="sheetInfo" role="dialog" aria-label="Song details"><div class="grab"></div><h2>Song details</h2><div class="form" id="infoForm"></div></div>
 <div class="sheet" id="sheetSec" role="dialog" aria-label="Section"><div class="grab"></div><h2 id="ssT">Section</h2><div class="form" id="secForm"></div></div>
 <div class="sheet" id="sheetLib" role="dialog" aria-label="Song options"><div class="grab"></div><h2 id="slT">Song</h2><div class="actions" id="libActions" style="grid-template-columns:repeat(3,1fr)"></div></div>
+<div class="sheet" id="sheetSave" role="dialog" aria-label="Save"><div class="grab"></div><h2>Save</h2><div class="form" id="saveForm"></div></div>
+<div class="sheet" id="sheetMore" role="dialog" aria-label="More"><div class="grab"></div><h2>More</h2><div class="actions" id="moreActs" style="grid-template-columns:repeat(3,1fr)"></div></div>
 <div class="toast" id="toast"></div>
 
 <script src="ccs-core.js"></script>
