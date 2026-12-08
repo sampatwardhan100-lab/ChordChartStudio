@@ -1,9 +1,8 @@
 # Chord Chart Studio · Facelift project
 
-The facelift is a separate project from the main app. The main app (the repo root, "Classic") stays complete and keeps receiving fixes. The facelift re-skins and re-organises the same app with the Mobile Core / App Core design system, and **must keep every existing feature** before it can replace anything.
+Separate from the main app (repo root = Classic, which stays complete and keeps getting fixes).
 
-- `index.html` is the working copy of the app (starts at Classic v11.1.4, labelled 12.0.0-alpha.1). It uses the same Firebase project, so the same account, songs and setlists appear in both.
-- `design-sample/` is the clickable design reference (made-up songs). It is a picture of the goal, not the app.
-- `FACELIFT_PLAN.md` holds the feature checklist and the phases.
+- `index.html` : the **new design** (App Core / Mobile Core): phone tab bar, bar and keypad sheets, swipe between songs, Gig mode, three panes on wide screens. Features from Classic are being **wired in stage by stage** (see FACELIFT_PLAN.md). Until a stage is wired it uses made-up data.
+- `retrofit/` : an earlier attempt that re-skinned the old screens. Kept only for reference; not the direction.
 
 Live: `/ChordChartStudio/facelift/` (Classic is at `/ChordChartStudio/`).

@@ -7,16 +7,18 @@
 4. Phone first (360, 390, 412 px), then tablet, then desktop. Margins on all sides, 44 px touch targets, nothing under system bars.
 5. Each phase runs the existing regression tests plus an overflow scan at the three phone widths before it is published.
 
-## Phases
-| Phase | What | Done when |
+## Direction (changed 8 Dec 2026)
+The facelift is the new design from `index.html`, with Classic's real features wired into it one stage at a time. Re-skinning the old screens (`retrofit/`) was tried and dropped because it still looked and behaved like Classic.
+
+## Stages
+| Stage | What gets real | Done when |
 | --- | --- | --- |
-| F0 | Project folder, working copy, design sample, this plan | Done |
-| F1 | Skin: App Core colours, type, spacing, safe areas; every pop-up becomes a bottom sheet on phones | **Started (alpha.2):** pop-ups are bottom sheets on phones, chord keypad wraps and has safe-area margins, touch and motion polish. Still to do: full colour pass and checklist run on a real phone |
-| F2 | Navigation: bottom tab bar on phones (Library, Setlist, Chart, Reader, You); side rail on tablets | **Phone tab bar done (alpha.3).** Tablet side rail moves into F4 with the three-pane layout |
-| F3 | Bar and keypad sheets: the real bar menu, chord keypad and More menu in sheet form | Every bar action and keypad key present |
-| F4 | Wide screens: three panes (setlist/library, chart, tools) with a bottom play bar | Works on 1024 and 1440 px |
-| F5 | Library, Setlist, Reader and Account screens rebuilt on the new layout | Checklist sections 5 to 8 pass |
-| F6 | Polish: animations, haptics, offline build, Android and Play packaging | Beta with band testers |
+| S1 | Sign-in (email, Google, guest, show password) and your real library from the cloud | Your own songs appear in the new Library tab |
+| S2 | Open and edit a real chart: bars, chords, sections, save, live sync | An edit made in the facelift appears in Classic and the reverse |
+| S3 | Real chord keypad and bar menu (tempo, time signature, key, copy, cut, paste, move, delete), undo and redo | Every keypad key and bar action works |
+| S4 | Real setlists, Gig mode, pedal keys, notes, sharing and roles | A full gig can be run from the facelift |
+| S5 | Real PDF reader (single, pairs, book), imports (PDF, picture, MusicXML, MIDI, Guitar Pro, ChordPro) and export | Checklist sections 3, 4 and 7 pass |
+| S6 | Practice audio, metronome, waveform, loops; offline build; Android and Google Play | Beta with band testers |
 
 ## Feature checklist (from the real app)
 ### 1. Account and sync
