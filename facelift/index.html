@@ -5,176 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <title>Chord Chart Studio · Facelift (new design)</title>
-<meta name="claude:search" content="A tappable sample of a chord chart app redesigned with a shared mobile and desktop design system. On a phone it has a bottom tab bar, bar long-press action sheet, chord keypad sheet and swipe between songs; on wide screens it becomes three panes. Uses made-up songs. Similar to a lead sheet, forScore or Ultimate Guitar style chart editor.">
-<style>
-/* ===== App Core tokens (one set for phone, tablet, desktop) ===== */
-:root{
-  --bg:#eef0f4; --surface:#fff; --ink:#0f172a; --ink2:#475569; --ink3:#94a3b8; --line:#e2e8f0;
-  --accent:#2563eb; --accent-ink:#fff; --accent-soft:#dbeafe; --warn:#f59e0b; --danger:#dc2626;
-  --r1:10px; --r2:16px; --r3:24px; --tap:44px; --gap:12px;
-  --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px); --sal:env(safe-area-inset-left,0px); --sar:env(safe-area-inset-right,0px);
-  --ease:cubic-bezier(.2,.8,.2,1); --dur:260ms; --shadow:0 8px 30px rgba(15,23,42,.14);
-}
-body.dark{ --bg:#05070b; --surface:#0f172a; --ink:#f8fafc; --ink2:#cbd5e1; --ink3:#64748b; --line:#1e293b; --accent-soft:#1e3a8a; }
-@media (prefers-reduced-motion:reduce){ :root{--dur:1ms} *{animation-duration:1ms!important;transition-duration:1ms!important} }
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;margin:0;overflow:hidden}
-body{position:fixed;inset:0;width:100%}
-body{font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
-button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
-button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.tap{min-width:var(--tap);min-height:var(--tap);display:inline-flex;align-items:center;justify-content:center;border-radius:var(--r1);transition:background var(--dur) var(--ease),transform 120ms var(--ease)}
-.tap:active{transform:scale(.94);background:var(--accent-soft)}
-
-/* ===== shell: phone first ===== */
-#app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);padding-left:var(--sal);padding-right:var(--sar)}
-header{display:flex;align-items:center;gap:8px;padding:calc(var(--sat) + 8px) 12px 8px;background:var(--surface);border-bottom:1px solid var(--line)}
-header .logo{width:34px;height:34px;border-radius:9px;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:800}
-header .ttl{flex:1;min-width:0}
-header .ttl b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-header .ttl small{color:var(--ink2);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chip{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 10px;border-radius:99px;background:var(--bg);color:var(--ink2);font-weight:600;font-size:13px}
-.sync{width:9px;height:9px;border-radius:50%;background:#16a34a;box-shadow:0 0 0 0 rgba(22,163,74,.5);animation:pulse 2.4s infinite}
-@keyframes pulse{70%{box-shadow:0 0 0 8px rgba(22,163,74,0)}100%{box-shadow:0 0 0 0 rgba(22,163,74,0)}}
-
-main{position:relative;min-height:0;display:grid;grid-template-columns:minmax(0,1fr)}
-.pane{min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
-#left,#right{display:none;background:var(--surface)}
-#center{position:relative;overflow:hidden}
-.view{position:absolute;inset:0;overflow:auto;padding:12px 12px calc(88px + var(--sab));opacity:0;pointer-events:none;transform:translateY(8px);transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease)}
-.view.on{opacity:1;pointer-events:auto;transform:none}
-
-/* bottom tab bar (phone) */
-nav.tabs{display:flex;background:var(--surface);border-top:1px solid var(--line);padding:4px 4px calc(4px + var(--sab));position:relative}
-nav.tabs button{flex:1;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600;color:var(--ink3);border-radius:12px;transition:color var(--dur)}
-nav.tabs button svg{width:22px;height:22px}
-nav.tabs button[aria-current=page]{color:var(--accent)}
-nav.tabs i{position:absolute;top:0;left:0;height:3px;width:20%;background:var(--accent);border-radius:0 0 3px 3px;transition:transform var(--dur) var(--ease)}
-
-/* ===== paper / chart ===== */
-.paper{background:#fff;color:#0f172a;border-radius:var(--r2);box-shadow:0 2px 10px rgba(15,23,42,.08);padding:18px 14px 8px;max-width:820px;margin:0 auto}
-body.dark .paper{background:#000;color:#fff;box-shadow:none;border:1px solid #1e293b}
-.paper h1{margin:0;text-align:center;font-size:24px;letter-spacing:-.02em}
-.paper .meta{text-align:center;color:#64748b;font-size:12px;margin:2px 0 10px;font-weight:600;letter-spacing:.04em}
-.sec{font-weight:800;margin:14px 0 6px;font-size:15px}
-.row{border-right:3px double currentColor;display:grid;grid-template-columns:repeat(4,1fr);border-top:2px solid #0f172a;border-bottom:2px solid #0f172a;margin-bottom:6px;position:relative}
-body.dark .row{border-color:#fff}
-.bar{position:relative;min-height:54px;padding:8px 6px;border-left:2px solid currentColor;display:flex;align-items:center;font-weight:800;font-size:19px;letter-spacing:-.01em;transition:background 140ms,box-shadow 140ms;touch-action:pan-y}
-.bar:first-child{border-left:3px double currentColor}
-.bar small{font-size:.6em;font-weight:700;vertical-align:baseline}
-.bar .n{position:absolute;left:3px;bottom:1px;font-size:9px;color:#94a3b8;font-weight:600}
-.bar.sel{background:var(--accent-soft);box-shadow:inset 0 0 0 2px var(--accent)}
-body.dark .bar.sel{background:#1e3a8a}
-.bar.play{background:rgba(245,158,11,.35);box-shadow:inset 0 0 0 3px var(--warn)}
-.bar.press{animation:press 450ms linear}
-@keyframes press{from{box-shadow:inset 0 0 0 0 var(--accent)}to{box-shadow:inset 0 0 0 4px var(--accent)}}
-
-/* bar floating tools: always inside the screen */
-.bartools{position:absolute;z-index:5;top:-44px;display:flex;gap:2px;padding:3px;background:#0f172a;border-radius:12px;box-shadow:var(--shadow);animation:pop var(--dur) var(--ease)}
-.bartools button{width:38px;height:38px;color:#fff;border-radius:9px;display:grid;place-items:center;font-size:16px}
-.bartools button:active{background:#334155}
-@keyframes pop{from{opacity:0;transform:translateY(6px) scale(.96)}to{opacity:1;transform:none}}
-
-/* FAB + transport */
-.fab{position:absolute;right:calc(14px + var(--sar));bottom:calc(14px);width:56px;height:56px;border-radius:50%;background:var(--accent);color:#fff;box-shadow:var(--shadow);display:grid;place-items:center;z-index:6;transition:transform var(--dur) var(--ease)}
-.fab:active{transform:scale(.92)}
-.fab.left{right:auto;left:calc(14px + var(--sal));background:#0f172a}
-.transport{display:none}
-
-/* lists */
-.card{background:var(--surface);border-radius:var(--r2);padding:4px;margin-bottom:12px;box-shadow:0 1px 4px rgba(15,23,42,.06)}
-.card h3{margin:10px 12px 4px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink3)}
-.item{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:8px 12px;text-align:left;border-radius:12px;transition:background var(--dur)}
-.item:active,.item.cur{background:var(--accent-soft)}
-.item .art{width:40px;height:40px;border-radius:10px;background:var(--bg);display:grid;place-items:center;font-weight:800;color:var(--accent)}
-.item .t{flex:1;min-width:0}.item b{display:block}.item small{color:var(--ink2)}
-.item .k{font-weight:800;color:var(--ink2)}
-.search{display:flex;align-items:center;gap:8px;background:var(--surface);border-radius:14px;padding:0 12px;height:48px;margin-bottom:12px;color:var(--ink3)}
-.search input{flex:1;border:0;background:none;font:inherit;color:var(--ink);outline:none;user-select:text;-webkit-user-select:text}
-.pill-row{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px;scrollbar-width:none}
-.pill-row::-webkit-scrollbar{display:none}
-.pill{flex:0 0 auto;height:36px;padding:0 14px;border-radius:99px;background:var(--surface);font-weight:600;color:var(--ink2)}
-.pill.on{background:var(--accent);color:#fff}
-
-/* reader (PDF) mock */
-.spread{display:flex;gap:8px;justify-content:center;align-items:stretch}
-.page{flex:1;max-width:340px;aspect-ratio:.72;background:#fff;color:#0f172a;border-radius:6px;box-shadow:0 2px 12px rgba(15,23,42,.15);padding:14px;font-size:9px;overflow:hidden;position:relative}
-.page i{display:block;height:5px;background:#e2e8f0;border-radius:3px;margin:7px 0}
-.page b{font-size:12px}
-.seg{display:flex;background:var(--surface);border-radius:12px;padding:3px;margin:0 auto 12px;max-width:340px}
-.seg button{flex:1;height:38px;border-radius:9px;font-weight:700;color:var(--ink2);transition:background var(--dur),color var(--dur)}
-.seg button.on{background:var(--accent);color:#fff}
-
-/* bottom sheet (phone) / side panel (wide) */
-.scrim{position:fixed;inset:0;background:rgba(15,23,42,.45);opacity:0;pointer-events:none;transition:opacity var(--dur);z-index:20}
-.scrim.on{opacity:1;pointer-events:auto}
-.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:var(--surface);border-radius:var(--r3) var(--r3) 0 0;box-shadow:var(--shadow);padding:8px 12px calc(12px + var(--sab));transform:translateY(105%);visibility:hidden;transition:transform var(--dur) var(--ease),visibility 0s linear var(--dur);max-height:78vh;overflow-y:auto;overflow-x:hidden;max-width:640px;margin:0 auto}
-.sheet.on{transform:none;visibility:visible;transition:transform var(--dur) var(--ease),visibility 0s}
-.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:2px auto 10px}
-.sheet h2{margin:0 4px 8px;font-size:16px}
-.actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.actions button{min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 2px;border-radius:14px;background:var(--bg);font-size:12px;font-weight:600;min-height:64px}
-.actions button:active{background:var(--accent-soft)}
-.actions .d{color:var(--danger)}
-.keys{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:8px}
-.keys button{min-width:0;min-height:44px;border-radius:10px;background:var(--bg);font-weight:800}
-.keys button.q{font-weight:600;font-size:14px;background:var(--accent-soft)}
-.keys button:active{background:var(--accent);color:#fff}
-.keys.row2{grid-template-columns:repeat(6,1fr)}
-.krow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.krow button{min-width:0;min-height:44px;padding:0 8px;border-radius:10px;background:var(--bg);font-weight:700}
-.krow .clr{background:#fee2e2;color:var(--danger)}
-
-.toast{position:fixed;left:50%;bottom:calc(86px + var(--sab));transform:translate(-50%,20px);background:#0f172a;color:#fff;padding:10px 16px;border-radius:99px;font-weight:600;opacity:0;pointer-events:none;transition:all var(--dur) var(--ease);z-index:40;max-width:90vw;text-align:center}
-.toast.on{opacity:1;transform:translate(-50%,0)}
-.swipehint{position:fixed;top:50%;width:46px;height:46px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;opacity:0;z-index:15;pointer-events:none;transition:opacity 120ms}
-
-/* ===== tablet / landscape: chart + right pane ===== */
-@media (min-width:700px){
-  header{padding-left:16px;padding-right:16px}
-  nav.tabs{display:none}
-  main{grid-template-columns:minmax(0,1fr) 300px}
-  #right{display:block;border-left:1px solid var(--line);padding:12px}
-  .view{padding-bottom:96px}
-  .fab{display:none}
-  .transport{display:flex}
-  #app{grid-template-rows:auto 1fr auto}
-  .transport{align-items:center;gap:10px;padding:8px 16px calc(8px + var(--sab));background:var(--surface);border-top:1px solid var(--line)}
-  .sheet{left:50%;right:auto;transform:translate(-50%,140%);width:560px;border-radius:var(--r3);bottom:24px}
-  .sheet.on{transform:translate(-50%,0);visibility:visible}
-}
-/* ===== desktop / TV: three panes ===== */
-@media (min-width:1100px){
-  main{grid-template-columns:300px minmax(0,1fr) 320px}
-  #left{display:block;border-right:1px solid var(--line);padding:12px}
-  .view{padding:20px 24px 96px}
-  .paper{padding:28px 28px 14px}
-  .paper h1{font-size:32px}
-  .bar{min-height:64px;font-size:22px}
-  .sec{font-size:17px}
-  .tabviews-hide{display:none}
-}
-/* on wide screens the chart is always the centre pane, so list/reader tabs live in the side panes */
-.transport .grow{flex:1}
-.transport .tempo{display:flex;align-items:center;gap:6px;font-weight:700}
-.transport input[type=range]{width:120px}
-.play{width:46px;height:46px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center}
-.panel-h{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink3);margin:6px 4px 8px}
-.kv{display:flex;justify-content:space-between;padding:10px 4px;border-bottom:1px solid var(--line)}
-.kv span:first-child{color:var(--ink2)}
-.legend{font-size:12px;color:var(--ink3);padding:8px 4px}
-@media (orientation:landscape) and (max-height:500px){ nav.tabs button{min-height:44px;flex-direction:row;gap:6px} .view{padding-bottom:70px} }
-</style>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 </head>
 <body>
 <div id="app">
   <header>
     <div class="logo">C</div>
-    <div class="ttl"><b id="hTitle">Autumn Lights</b><small id="hSub">Demo Band · Setlist 2 of 4</small></div>
-    <span class="chip">Key <span id="hKey">G</span></span>
-    <span class="chip">♩ <span id="hBpm">96</span></span>
-    <span class="sync" title="Live"></span>
-    <button class="tap" id="darkBtn" aria-label="Gig mode (dark)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+    <div class="ttl"><b id="hTitle">Chord Chart Studio</b><small id="hSub"></small></div>
+    <button class="tap" id="undoBtn" aria-label="Undo" title="Undo"><i class="fas fa-rotate-left"></i></button>
+    <button class="tap" id="redoBtn" aria-label="Redo" title="Redo"><i class="fas fa-rotate-right"></i></button>
+    <button class="tap" id="darkBtn" aria-label="Gig mode (dark)" title="Gig mode (dark)"><i class="fas fa-moon"></i></button>
   </header>
 
   <main>
@@ -185,16 +26,14 @@ body.dark .bar.sel{background:#1e3a8a}
       <div class="view" id="v-set"></div>
       <div class="view" id="v-read"></div>
       <div class="view" id="v-you"></div>
-      <button class="fab left tap" id="metBtn" aria-label="Play"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
-      <button class="fab" id="kbBtn" aria-label="Chord keypad"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
+      <button class="fab tap" id="kbBtn" aria-label="Chord keypad"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
     </section>
     <aside id="right" class="pane" aria-label="Tools"></aside>
   </main>
 
   <div class="transport" id="transport">
-    <button class="play" id="playBtn" aria-label="Play"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
-    <div class="tempo">♩ <input type="range" id="tempo" min="50" max="180" value="96"><b id="tempoV">96</b></div>
-    <label class="chip"><input type="checkbox" id="follow" checked> Follow chart</label>
+    <span class="chip stat" id="statChip"><i></i><span>Draft</span></span>
+    <span class="chip" id="infoChip">Key – · ♩ –</span>
     <span class="grow"></span>
     <span class="chip" id="selInfo">Tap a bar</span>
   </div>
@@ -209,139 +48,22 @@ body.dark .bar.sel{background:#1e3a8a}
   </nav>
 </div>
 
+<div id="auth" role="dialog" aria-label="Sign in"></div>
+
 <div class="scrim" id="scrim"></div>
-<div class="sheet" id="sheetBar" role="dialog" aria-label="Bar actions"><div class="grab"></div><h2 id="sbT">Bar 3</h2>
-  <div class="actions">
-    <button data-a="Tempo changed for this bar">♩<span>Tempo</span></button>
-    <button data-a="Time signature changed">4/4<span>Time sig</span></button>
-    <button data-a="Key changed from this bar">♯♭<span>Key</span></button>
-    <button data-a="Bar copied">⧉<span>Copy</span></button>
-    <button data-a="Bar cut">✂<span>Cut</span></button>
-    <button data-a="Pasted before this bar">⎘<span>Paste</span></button>
-    <button data-a="Drag the bar to move it">⇆<span>Move</span></button>
-    <button data-a="Bar deleted" class="d">🗑<span>Delete</span></button>
-  </div>
+<div class="sheet" id="sheetBar" role="dialog" aria-label="Bar actions"><div class="grab"></div><h2 id="sbT">Bar</h2><div class="actions" id="barActions"></div></div>
+<div class="sheet" id="sheetKeys" role="dialog" aria-label="Chord keypad"><div class="grab"></div><h2 id="skT">Chord keypad</h2><div id="chordnow">–</div>
+  <div class="slotrow" id="slotrow"></div>
+  <div class="keys" id="roots"></div><div class="keys row2" id="quals"></div><div class="keys row2" id="basses"></div>
+  <div class="krow"><button data-k="flat" id="flatBtn">♯ / ♭</button><button data-k="prev">← Bar</button><button data-k="next">Bar →</button><button data-k="clear" class="clr">⌫ Clear</button><button data-k="close">Done</button></div>
 </div>
-<div class="sheet" id="sheetKeys" role="dialog" aria-label="Chord keypad"><div class="grab"></div><h2 id="skT">Chord keypad · Bar 3</h2>
-  <div class="keys" id="roots"></div><div class="keys row2" id="quals"></div>
-  <div class="krow"><button data-k="hold">Hold</button><button data-k="stop">Stop</button><button data-k="prev">← Bar</button><button data-k="next">Bar →</button><button data-k="clear" class="clr">⌫ Clear</button><button data-k="close">Done</button></div>
-</div>
+<div class="sheet" id="sheetInfo" role="dialog" aria-label="Song details"><div class="grab"></div><h2>Song details</h2><div class="form" id="infoForm"></div></div>
+<div class="sheet" id="sheetSec" role="dialog" aria-label="Section"><div class="grab"></div><h2 id="ssT">Section</h2><div class="form" id="secForm"></div></div>
+<div class="sheet" id="sheetLib" role="dialog" aria-label="Song options"><div class="grab"></div><h2 id="slT">Song</h2><div class="actions" id="libActions" style="grid-template-columns:repeat(3,1fr)"></div></div>
 <div class="toast" id="toast"></div>
-<div class="swipehint" id="hintL" style="left:10px">‹</div><div class="swipehint" id="hintR" style="right:10px">›</div>
 
-<script>
-(function(){
-const SONGS=[
- {t:'Blue Hour',a:'Demo Band',k:'D',b:88},
- {t:'Autumn Lights',a:'Demo Band',k:'G',b:96},
- {t:'Harbour Song',a:'Demo Band',k:'A',b:72},
- {t:'Slow Burn',a:'Demo Band',k:'Em',b:64}];
-const CH={
- 'Intro':[['G'],['D','/F♯'],['Em','7'],['C','maj7']],
- 'Verse':[['G'],['D'],['Em'],['C'],['G'],['D'],['Em','',' C'],['D']],
- 'Chorus':[['C'],['G'],['D'],['Em'],['C'],['G','/B'],['Am','7'],['D']],
- 'Bridge':[['Em','7'],['A','7'],['D','maj7'],['B','7']]};
-let cur=1, sel=null, playing=null, view='chart';
-const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const toast=(m)=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),1600)};
-const buzz=(n=10)=>{try{navigator.vibrate&&navigator.vibrate(n)}catch(e){}};
-
-function chartHTML(){
-  const s=SONGS[cur]; let n=0,h='<div class="paper"><h1>'+s.t+'</h1><div class="meta">'+s.a.toUpperCase()+' · KEY '+s.k+' · TEMPO '+s.b+'</div>';
-  for(const sec in CH){ h+='<div class="sec">'+sec+'</div>'; const bars=CH[sec];
-    for(let i=0;i<bars.length;i+=4){ h+='<div class="row">'; bars.slice(i,i+4).forEach(b=>{ n++; h+='<div class="bar" data-i="'+n+'" tabindex="0"><span class="c">'+b[0]+(b[1]?'<small>'+b[1]+'</small>':'')+(b[2]||'')+'</span><span class="n">'+n+'</span></div>'; }); h+='</div>'; } }
-  return h+'</div>';
-}
-function libHTML(q){
-  return '<div class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input placeholder="Search songs, artists, PDFs" id="q" value="'+(q||'')+'"></div>'+
-  '<div class="pill-row"><button class="pill on">All</button><button class="pill">Shared with me</button><button class="pill">PDFs</button><button class="pill">Mine</button><button class="pill">Recent</button></div>'+
-  '<div class="card"><h3>Songs</h3>'+SONGS.concat([{t:'Morning Rain',a:'Demo Band',k:'C',b:80},{t:'Night Train',a:'Demo Band',k:'Bb',b:120}]).filter(s=>!q||(s.t+s.a).toLowerCase().includes(q.toLowerCase())).map((s,i)=>'<button class="item'+(SONGS[cur]===s?' cur':'')+'" data-song="'+i+'"><span class="art">'+s.t[0]+'</span><span class="t"><b>'+s.t+'</b><small>'+s.a+' · ♩'+s.b+'</small></span><span class="k">'+s.k+'</span></button>').join('')+'</div>';
-}
-function setHTML(){
-  return '<div class="card"><h3>Saturday gig · 4 songs</h3>'+SONGS.map((s,i)=>'<button class="item'+(i===cur?' cur':'')+'" data-song="'+i+'"><span class="art">'+(i+1)+'</span><span class="t"><b>'+s.t+'</b><small>Key '+s.k+' · ♩'+s.b+'</small></span><span class="k">⋮⋮</span></button>').join('')+'</div><div class="legend">Sample with made-up songs. Swipe the chart left or right to go to the next or previous song. Pedal keys work too.</div>';
-}
-function readHTML(){
-  const pg=(t)=>'<div class="page"><b>'+t+'</b>'+'<i></i>'.repeat(14)+'</div>';
-  return '<div class="seg" id="seg"><button>Single</button><button class="on">Pairs</button><button>Book</button></div><div class="spread">'+pg('Score · p. 2')+pg('Score · p. 3')+'</div><div class="legend" style="text-align:center">1–2 / 12 · stored on this device</div>';
-}
-function youHTML(){
-  return '<div class="legend">Sample screen with made-up data. Nothing here is saved.</div><div class="card"><h3>Account</h3><div class="kv"><span>Signed in as</span><b>sameer@example.com</b></div><div class="kv"><span>Sync</span><b>Live</b></div></div>'+
-  '<div class="card"><h3>Preferences</h3><div class="kv"><span>Follow chart while playing</span><b>On</b></div><div class="kv"><span>Gig mode (dark)</span><button class="chip" id="darkBtn2">Toggle</button></div><div class="kv"><span>Reduce motion</span><b>Follows system</b></div></div>';
-}
-function rightHTML(){
-  return '<div class="panel-h">Selected bar</div><div class="card" style="padding:8px"><div class="actions" style="grid-template-columns:repeat(4,1fr)">'+
-  ['♩|Tempo','4/4|Time','♯♭|Key','⧉|Copy','✂|Cut','⎘|Paste','⇆|Move','🗑|Delete'].map(x=>{const[a,b]=x.split('|');return '<button data-a="'+b+' (sample)"'+(b==='Delete'?' class="d"':'')+'>'+a+'<span>'+b+'</span></button>'}).join('')+'</div></div>'+
-  '<div class="panel-h">Chord palette</div><div class="card" style="padding:8px"><div class="keys" id="roots2"></div><div class="keys row2" id="quals2"></div></div>'+
-  '<div class="panel-h">Song</div><div class="card" style="padding:4px 8px"><div class="kv"><span>Key</span><b>'+SONGS[cur].k+'</b></div><div class="kv"><span>Tempo</span><b>'+SONGS[cur].b+'</b></div><div class="kv"><span>Time</span><b>4/4</b></div><div class="kv"><span>Capo</span><b>0</b></div></div>';
-}
-function leftHTML(){ return '<div class="panel-h">Setlist · Saturday gig</div><div class="card">'+SONGS.map((s,i)=>'<button class="item'+(i===cur?' cur':'')+'" data-song="'+i+'"><span class="art">'+(i+1)+'</span><span class="t"><b>'+s.t+'</b><small>Key '+s.k+' · ♩'+s.b+'</small></span></button>').join('')+'</div><div class="panel-h">Library</div>'+libHTML('').replace('<div class="card"><h3>Songs</h3>','<div class="card">'); }
-
-function fillKeys(a,b,onKey){
-  const R=['C','D','E','F','G','A','B','C♯','D♯','F♯','G♯','B♭'], Q=['','m','7','maj7','m7','sus4'];
-  $(a).innerHTML=R.map(r=>'<button data-r="'+r+'">'+r+'</button>').join(''); $(b).innerHTML=Q.map(q=>'<button class="q" data-q="'+q+'">'+(q||'maj')+'</button>').join('');
-}
-let root='G',qual='';
-function applyChord(){ if(sel==null)return; const el=$('.bar[data-i="'+sel+'"] .c'); if(el){ el.innerHTML=root+(qual?'<small>'+qual+'</small>':''); buzz(8);} }
-function render(){
-  $('#v-chart').innerHTML=chartHTML(); $('#v-lib').innerHTML=libHTML(''); $('#v-set').innerHTML=setHTML(); $('#v-read').innerHTML=readHTML(); $('#v-you').innerHTML=youHTML();
-  $('#right').innerHTML=rightHTML(); $('#left').innerHTML=leftHTML();
-  fillKeys('#roots','#quals'); fillKeys('#roots2','#quals2');
-  const s=SONGS[cur]; $('#hTitle').textContent=s.t; $('#hKey').textContent=s.k; $('#hBpm').textContent=s.b; $('#hSub').textContent=s.a+' · Setlist '+(cur+1)+' of '+SONGS.length; $('#tempo').value=s.b; $('#tempoV').textContent=s.b;
-  sel=null; $('#selInfo').textContent='Tap a bar';
-}
-function show(v){
-  view=v; $$('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
-  $$('#tabs button').forEach((b,i)=>{ const on=b.dataset.v===v; if(on){b.setAttribute('aria-current','page'); $('#tabInd').style.transform='translateX('+(i*100)+'%)';} else b.removeAttribute('aria-current'); });
-  $('#kbBtn').style.display=$('#metBtn').style.display=(v==='chart')?'':'none';
-}
-function go(d){ const n=cur+d; if(n<0||n>=SONGS.length){toast(d>0?'Last song in the setlist':'First song in the setlist');return} cur=n; render(); show(view); const c=$('#v-chart'); c.animate([{opacity:0,transform:'translateX('+(d*40)+'px)'},{opacity:1,transform:'none'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'}); toast(SONGS[cur].t); buzz(12); }
-function openSheet(id){ $('#scrim').classList.add('on'); $(id).classList.add('on'); }
-function closeSheets(){ $('#scrim').classList.remove('on'); $$('.sheet').forEach(s=>s.classList.remove('on')); }
-function select(i){ sel=i; $$('.bar').forEach(b=>b.classList.toggle('sel',+b.dataset.i===i)); $$('.bartools').forEach(x=>x.remove()); const b=$('.bar[data-i="'+i+'"]'); if(!b)return;
-  $('#selInfo').textContent='Bar '+i; $('#skT').textContent='Chord keypad · Bar '+i;
-  const bt=document.createElement('div'); bt.className='bartools'; bt.innerHTML='<button data-a="Moved left">←</button><button data-a="Moved right">→</button><button data-a="Copied">⧉</button><button data-a="Cut">✂</button><button data-lp="1">⋯</button>';
-  const row=b.parentElement, idx=[...row.children].indexOf(b); if(idx===0) bt.style.left='0'; else if(idx===row.children.length-1) bt.style.right='0'; else { bt.style.left=b.offsetLeft+b.offsetWidth/2+'px'; bt.style.transform='translateX(-50%)'; }
-  row.appendChild(bt); }
-
-/* ---- events ---- */
-document.addEventListener('click',e=>{
-  const t=e.target.closest('button,.bar,.scrim'); if(!t)return;
-  if(t.id==='scrim'){closeSheets();return}
-  if(t.dataset.song!=null){ const list=[...SONGS,{t:'Morning Rain'},{t:'Night Train'}]; const i=+t.dataset.song; if(i<SONGS.length){cur=i;render();show('chart');toast(SONGS[cur].t);} else toast('Sample only'); return }
-  if(t.dataset.v){ show(t.dataset.v); buzz(6); return }
-  if(t.dataset.lp){ openSheet('#sheetBar'); $('#sbT').textContent='Bar '+sel; return }
-  if(t.dataset.a){ toast(t.dataset.a); closeSheets(); buzz(10); return }
-  if(t.dataset.r){ root=t.dataset.r; applyChord(); return }
-  if(t.dataset.q!=null && t.classList.contains('q')){ qual=t.dataset.q; applyChord(); return }
-  if(t.dataset.k){ const k=t.dataset.k; if(k==='close')closeSheets(); else if(k==='clear'){ const el=$('.bar[data-i="'+sel+'"] .c'); if(el)el.textContent=''; } else if(k==='next'||k==='prev'){ select(Math.max(1,Math.min($$('.bar').length,(sel||1)+(k==='next'?1:-1)))) } else toast(k==='hold'?'Hold added':'Stop added'); return }
-  if(t.classList&&t.classList.contains('bar')){ select(+t.dataset.i); buzz(6); return }
-  if(t.id==='kbBtn'){ if(sel==null)select(1); openSheet('#sheetKeys'); return }
-  if(t.id==='darkBtn'||t.id==='darkBtn2'){ document.body.classList.toggle('dark'); toast(document.body.classList.contains('dark')?'Gig mode on':'Gig mode off'); return }
-  if(t.id==='playBtn'||t.id==='metBtn'){ togglePlay(); return }
-  if(t.closest('#seg')){ $$('#seg button').forEach(b=>b.classList.toggle('on',b===t)); toast(t.textContent+' view'); return }
-  if(t.classList.contains('pill')){ t.parentElement.querySelectorAll('.pill').forEach(p=>p.classList.toggle('on',p===t)); return }
-});
-document.addEventListener('input',e=>{ if(e.target.id==='q'){ $('#v-lib').innerHTML=libHTML(e.target.value); const q=$('#q'); q.focus(); q.setSelectionRange(q.value.length,q.value.length);} if(e.target.id==='tempo'){ $('#tempoV').textContent=e.target.value; $('#hBpm').textContent=e.target.value; if(playing){stop();start();} } });
-
-/* long-press a bar -> action sheet; swipe the chart -> next/previous song */
-let lp=null,sx=0,sy=0,moved=false,t0=0;
-const ch=$('#center');
-ch.addEventListener('pointerdown',e=>{ sx=e.clientX; sy=e.clientY; moved=false; t0=Date.now(); const b=e.target.closest('.bar'); if(b){ b.classList.add('press'); lp=setTimeout(()=>{ select(+b.dataset.i); buzz(25); openSheet('#sheetBar'); $('#sbT').textContent='Bar '+b.dataset.i; lp=null; },450);} });
-ch.addEventListener('pointermove',e=>{ if(Math.abs(e.clientX-sx)>10||Math.abs(e.clientY-sy)>10){ moved=true; clearTimeout(lp); $$('.bar.press').forEach(b=>b.classList.remove('press')); }});
-ch.addEventListener('pointerup',e=>{ clearTimeout(lp); $$('.bar.press').forEach(b=>b.classList.remove('press')); const dx=e.clientX-sx,dy=e.clientY-sy; if(view==='chart'&&Math.abs(dx)>90&&Math.abs(dy)<50&&Date.now()-t0<600) go(dx<0?1:-1); });
-ch.addEventListener('contextmenu',e=>{ const b=e.target.closest('.bar'); if(b){ e.preventDefault(); select(+b.dataset.i); openSheet('#sheetBar'); $('#sbT').textContent='Bar '+b.dataset.i; }});
-document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT')return; if(e.key==='ArrowRight'||e.key==='PageDown')go(1); else if(e.key==='ArrowLeft'||e.key==='PageUp')go(-1); else if(e.key==='Escape')closeSheets(); });
-
-/* playback: moves the highlight bar to bar; follow chart scrolls */
-let timer=null,pi=0;
-function start(){ const bars=$$('.bar'); pi=sel?sel-1:0; const ms=60000/(+$('#tempo').value)*4; playing=true; timer=setInterval(()=>{ $$('.bar.play').forEach(b=>b.classList.remove('play')); if(pi>=bars.length){stop();return} const b=bars[pi++]; if($('#follow').checked)b.classList.add('play'); if($('#follow').checked)b.scrollIntoView({block:'center',behavior:'smooth'}); },ms/ (window.__fast?8:1)); }
-function stop(){ clearInterval(timer); playing=null; $$('.bar.play').forEach(b=>b.classList.remove('play')); setPlayIcon(); }
-function setPlayIcon(){ const p=playing; ['#playBtn','#metBtn'].forEach(s=>{ $(s).innerHTML=p?'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>':'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>'; }); }
-function togglePlay(){ if(playing){stop();toast('Stopped')} else { start(); setPlayIcon(); toast('Count-in … 1 2 3 4'); } buzz(12); }
-
-render(); show('chart');
-window.__ccs={go,select,show,togglePlay,openSheet,closeSheets};
-})();
-</script>
+<script src="ccs-core.js"></script>
+<script type="module" src="ccs-fb.js"></script>
+<script src="app.js" defer></script>
 </body>
 </html>

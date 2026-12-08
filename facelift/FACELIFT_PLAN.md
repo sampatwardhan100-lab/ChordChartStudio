@@ -13,8 +13,8 @@ The facelift is the new design from `index.html`, with Classic's real features w
 ## Stages
 | Stage | What gets real | Done when |
 | --- | --- | --- |
-| S1 | Sign-in (email, Google, guest, show password) and your real library from the cloud | Your own songs appear in the new Library tab |
-| S2 | Open and edit a real chart: bars, chords, sections, save, live sync | An edit made in the facelift appears in Classic and the reverse |
+| S1 ✅ built (alpha.4, mock-tested) | Sign-in (email, Google, guest, show password) and your real library from the cloud | Your own songs appear in the new Library tab |
+| S2 ✅ built (alpha.4, mock-tested) | Open and edit a real chart: bars, chords, sections, save, live sync | An edit made in the facelift appears in Classic and the reverse |
 | S3 | Real chord keypad and bar menu (tempo, time signature, key, copy, cut, paste, move, delete), undo and redo | Every keypad key and bar action works |
 | S4 | Real setlists, Gig mode, pedal keys, notes, sharing and roles | A full gig can be run from the facelift |
 | S5 | Real PDF reader (single, pairs, book), imports (PDF, picture, MusicXML, MIDI, Guitar Pro, ChordPro) and export | Checklist sections 3, 4 and 7 pass |
@@ -50,3 +50,7 @@ The facelift is the new design from `index.html`, with Classic's real features w
 - [ ] Practice audio, YouTube link, waveform editor, loops, tempo trainer, bar follow (playhead)
 ### 9. Packaging
 - [ ] Offline support; Android build; Google Play; privacy and terms pages
+
+
+## Status: 12.0.0-alpha.4 (8 Dec 2026)
+Built and tested against an in-memory Firebase mock only: sign-in/up/reset, show password, guest, Google (web), cloud library with search/filters/invites/delete/leave, open real songs with live sync and the same merge-on-save as Classic, keypad, bar copy/cut/paste/insert/move/delete, add line/section, song details, undo/redo, viewer read-only, local draft. Setlist and Reader tabs are honest placeholders. NOT yet tried on a real phone or against the real Firebase project.
