@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=auto">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <script>document.documentElement.classList.add("ccs-f1");</script>
   <title>Chord Chart Studio · Facelift (alpha)</title>
   <meta name="description" content="Chord Chart Studio: write, print and share chord charts. Sign in, invite bandmates and edit the same song live, or keep private notes just for yourself.">
   <meta name="theme-color" content="#111827">
@@ -133,6 +134,30 @@
         .ccs-bartools button { width: 32px; height: 32px; padding: 0 !important; display: flex; align-items: center; justify-content: center; }
         .ccs-bartools svg { width: 16px !important; height: 16px !important; }
       }
+
+      /* ===== Facelift F1: App Core skin (phone sheets, safe areas, touch targets, motion) ===== */
+      html.ccs-f1 { --ac-bg:#eef0f4; --ac-line:#e2e8f0; --ac-accent:#2563eb; --ac-r2:16px; --ac-r3:24px; --ac-shadow:0 8px 30px rgba(15,23,42,.18); --ac-ease:cubic-bezier(.2,.8,.2,1); --ac-sat:env(safe-area-inset-top,0px); --ac-sab:env(safe-area-inset-bottom,0px); --ac-sal:env(safe-area-inset-left,0px); --ac-sar:env(safe-area-inset-right,0px); }
+      html.ccs-f1 body { padding-left: var(--ac-sal); padding-right: var(--ac-sar); overscroll-behavior: none; }
+      html.ccs-f1 [data-ui="header"] { padding-top: var(--ac-sat); }
+      html.ccs-f1 button:not([disabled]):active { transform: scale(.96); }
+      html.ccs-f1 button { transition: transform 120ms var(--ac-ease), background-color 200ms; }
+      @keyframes ccsSheetUp { from { transform: translateY(100%); } to { transform: none; } }
+      @keyframes ccsFadeIn { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes ccsPop { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
+      html.ccs-f1 .fixed.inset-0[class*="bg-black/60"] { animation: ccsFadeIn 200ms var(--ac-ease); }
+      html.ccs-f1 .fixed.inset-0[class*="bg-black/60"] > div { animation: ccsPop 260ms var(--ac-ease); border-radius: var(--ac-r2) !important; border-width: 0 !important; box-shadow: var(--ac-shadow) !important; overflow: hidden; }
+      html.ccs-f1 .ccs-kp { border-top-left-radius: 20px; border-top-right-radius: 20px; border-top-width: 0; box-shadow: 0 -10px 30px rgba(15,23,42,.18); padding-bottom: calc(8px + var(--ac-sab)); padding-left: calc(8px + var(--ac-sal)); padding-right: calc(8px + var(--ac-sar)); }
+      html.ccs-f1 .ccs-kp::before { content: ""; display: block; width: 40px; height: 5px; border-radius: 3px; background: #cbd5e1; margin: 0 auto 6px; }
+      html.ccs-f1 [data-ui="fab-right"], html.ccs-f1 [data-ui="fab-left"] { margin-bottom: var(--ac-sab); }
+      @media (max-width: 699px) {
+        html.ccs-f1 .fixed.inset-0[class*="bg-black/60"] { align-items: flex-end !important; padding: 0 !important; }
+        html.ccs-f1 .fixed.inset-0[class*="bg-black/60"] > div { width: 100% !important; max-width: 100% !important; max-height: 92vh !important; border-radius: var(--ac-r3) var(--ac-r3) 0 0 !important; margin: 0 !important; padding-bottom: var(--ac-sab); animation: ccsSheetUp 280ms var(--ac-ease); }
+        html.ccs-f1 .fixed.inset-0[class*="bg-black/60"] > div::before { content: ""; display: block; width: 40px; height: 5px; border-radius: 3px; background: #cbd5e1; margin: 8px auto 0; flex: none; }
+        html.ccs-f1 .fixed.inset-0[class*="bg-black/60"] button { min-height: 40px; }
+        html.ccs-f1 .fixed.inset-0[class*="bg-black/60"] input:not([type=checkbox]):not([type=radio]):not([type=range]), html.ccs-f1 .fixed.inset-0[class*="bg-black/60"] select, html.ccs-f1 .fixed.inset-0[class*="bg-black/60"] textarea, html.ccs-f1 input[type=email], html.ccs-f1 input[type=password], html.ccs-f1 input[type=text] { font-size: 16px; }
+      }
+      html.ccs-f1 .fixed.inset-0[class*="bg-black/60"] > div > div:first-child { border-bottom-width: 1px !important; border-color: var(--ac-line) !important; }
+      @media (prefers-reduced-motion: reduce) { html.ccs-f1 * { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
       html.ccs-v2 [data-ui="fab-left"] > button, html.ccs-v2 [data-ui="fab-right"] { min-height: 48px; border-radius: 9999px; box-shadow: 0 6px 18px rgba(0,0,0,.22); }
       html.ccs-v2 [data-ui="fab-left"] { bottom: calc(24px + var(--ccs-dock, 0px)) !important; }
       html.ccs-v2 [data-ui="fab-right"] { bottom: calc(24px + var(--ccs-dock, 0px)) !important; right: 24px !important; }
@@ -414,7 +439,7 @@
     // ============================================================================
     // CCS v8 core: data safety + three-way merge (spreadsheet-style live editing)
     // ============================================================================
-    const CCS_APP_VERSION = "12.0.0-alpha.1";
+    const CCS_APP_VERSION = "12.0.0-alpha.2";
     const ccsRid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
     const ccsEq = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
     const ccsClamp = (n, lo, hi, d) => (Number.isFinite(Number(n)) ? Math.min(hi, Math.max(lo, Number(n))) : d);
@@ -1125,7 +1150,7 @@
               {u.email && u.emailVerified === false && <div className="text-xs bg-amber-50 border border-amber-300 rounded-md p-2.5 mb-2">Email not verified. Verify it to accept invitations. <button className="text-blue-700 underline font-bold" onClick={() => auth.resendVerification().then(() => alert('Verification email sent.')).catch(e => alert(friendlyError(e)))}>Resend</button></div>}
               <button onClick={() => { const n = prompt('Your display name', userLabel(u)); if (n && n.trim()) auth.rename(n).catch(e => alert(friendlyError(e))); setOpen(false); }} className={item}><i className="fas fa-pen w-4 text-gray-500"></i>Change display name</button>
               <button onClick={async () => { try { const f = fbx(); const snap = await f.getDocs(f.query(f.collection(f.db, SONGS), f.where('memberUids', 'array-contains', u.uid))); const songs = []; snap.forEach(d => songs.push({ id: d.id, ...d.data() })); const blob = new Blob([JSON.stringify({ app: 'Chord Chart Studio', version: '9.11', exportedAt: new Date().toISOString(), songs }, null, 2)], { type: 'application/json' }); await ccsSaveFile('CCS_all_songs_' + new Date().toISOString().slice(0, 10) + '.json', blob); } catch (e) { alert('Could not back up: ' + friendlyError(e)); } setOpen(false); }} className={item}><i className="fas fa-box-archive w-4 text-gray-500"></i>Back up all my songs</button>
-              <button onClick={async () => { const r = ['Chord Chart Studio 12.0.0-alpha.1 (Facelift)', navigator.userAgent, new Date().toString(), 'Online: ' + navigator.onLine, 'Recent errors:'].concat((window.__ccsErrs || []).slice(-8)).join('\n'); try { await navigator.clipboard.writeText(r); alert('Problem details copied. Paste them into a message to the developer.'); } catch (e) { prompt('Copy these details:', r); } setOpen(false); }} className={item}><i className="fas fa-bug w-4 text-gray-500"></i>Copy problem report</button>
+              <button onClick={async () => { const r = ['Chord Chart Studio 12.0.0-alpha.2 (Facelift F1)', navigator.userAgent, new Date().toString(), 'Online: ' + navigator.onLine, 'Recent errors:'].concat((window.__ccsErrs || []).slice(-8)).join('\n'); try { await navigator.clipboard.writeText(r); alert('Problem details copied. Paste them into a message to the developer.'); } catch (e) { prompt('Copy these details:', r); } setOpen(false); }} className={item}><i className="fas fa-bug w-4 text-gray-500"></i>Copy problem report</button>
               <button data-testid="tour-open-menu" onClick={() => { setOpen(false); ccsOpenTour(); }} className={item + ' text-gray-700'}><i className="fas fa-circle-question w-4 text-gray-500"></i>Quick tour</button>
               <a href={ccsShareBase() + 'privacy.html'} target="_blank" rel="noopener noreferrer" className={item + ' text-gray-700'}><i className="fas fa-shield-halved w-4 text-gray-500"></i>Privacy policy</a>
               <a href={ccsShareBase() + 'terms.html'} target="_blank" rel="noopener noreferrer" className={item + ' text-gray-700'}><i className="fas fa-file-lines w-4 text-gray-500"></i>Terms of use</a>
@@ -3205,7 +3230,7 @@
         const dy = r.top - (vis / 2 - r.height / 2); if (sc && sc !== document.body) sc.scrollBy({ top: dy, behavior: 'smooth' }); else window.scrollBy({ top: dy, behavior: 'smooth' });
       } catch (e) {}
     }
-    function ccsApplyLayout(v) { try { document.documentElement.classList.toggle('ccs-v2', v !== 'classic'); } catch (e) {} }
+    function ccsApplyLayout(v) { try { document.documentElement.classList.add('ccs-f1'); document.documentElement.classList.toggle('ccs-v2', v !== 'classic'); } catch (e) {} }
     ccsApplyLayout((() => { try { return localStorage.getItem('ccs_layout') || 'tidy'; } catch (e) { return 'tidy'; } })());
     // ================= v11.0: PDF scores (library, full-screen reader, annotations) =================
     // Files live on this device only (IndexedDB). A "song entry" is a normal CCS song whose pdfRef points at the file, so it can go in setlists.
@@ -6944,7 +6969,7 @@
 
             {/* Enhanced On-Screen Chord Keyboard (Item 3) */}
             {showChordKeyboard && !isGigMode && !isReadOnly && (
-                <div className="no-print fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t-2 border-gray-300 shadow-[0_-8px_20px_rgba(0,0,0,0.15)] p-2 z-50 animate-in slide-in-from-bottom">
+                <div className="no-print ccs-kp fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t-2 border-gray-300 shadow-[0_-8px_20px_rgba(0,0,0,0.15)] p-2 z-50 animate-in slide-in-from-bottom">
                     <div className="max-w-4xl mx-auto flex flex-col gap-1.5">
                         
                         {/* Keyboard Header Row */}

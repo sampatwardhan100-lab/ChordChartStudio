@@ -11,7 +11,7 @@
 | Phase | What | Done when |
 | --- | --- | --- |
 | F0 | Project folder, working copy, design sample, this plan | Done |
-| F1 | Skin: App Core colours, type, spacing, safe areas; every pop-up becomes a bottom sheet on phones | No visual regressions; checklist passes |
+| F1 | Skin: App Core colours, type, spacing, safe areas; every pop-up becomes a bottom sheet on phones | **Started (alpha.2):** pop-ups are bottom sheets on phones, chord keypad wraps and has safe-area margins, touch and motion polish. Still to do: full colour pass and checklist run on a real phone |
 | F2 | Navigation: bottom tab bar on phones (Library, Setlist, Chart, Reader, You); side rail on tablets | All screens reachable in one tap |
 | F3 | Bar and keypad sheets: the real bar menu, chord keypad and More menu in sheet form | Every bar action and keypad key present |
 | F4 | Wide screens: three panes (setlist/library, chart, tools) with a bottom play bar | Works on 1024 and 1440 px |
