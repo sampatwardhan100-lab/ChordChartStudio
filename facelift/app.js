@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.7m';
+  const VERSION = '12.0.0-alpha.7n';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -396,6 +396,7 @@
     s.sections.forEach((sec, si) => {
       h += '<div class="sec">' + (ed ? '<input class="secin" data-secname="' + si + '" value="' + esc(sec.name) + '" aria-label="Section name" autocomplete="off"><button class="secmenu" data-sec="' + si + '" aria-label="Section options">⋯</button>' : '<b>' + esc(sec.name) + '</b>') + '</div>';
       sec.lines.forEach((line, li) => {
+        if (line[0] && line[0].pageBreak && (si > 0 || li > 0)) h += '<div class="pgbrk"><span><i class="fas fa-scissors"></i> New page starts here</span></div>';
         h += '<div class="row" style="grid-template-columns:repeat(' + Math.max(1, line.length) + ',minmax(0,1fr))">' + line.map(b => { n++; return barHTML(b).replace(/<\/div>$/, '<span class="n">' + n + '</span></div>'); }).join('') + '</div>';
         if (ed && S.lineTools && S.lineTools.si === si && S.lineTools.li === li) h += lineBarHTML(si, li, line.length);
       });
@@ -405,7 +406,8 @@
     return h + '</div>';
   }
   function lineBarHTML(si, li, n) {
-    return '<div class="linebar" data-si="' + si + '" data-li="' + li + '"><span>Line</span><button data-lb="-" data-si="' + si + '" data-li="' + li + '" aria-label="Remove a bar from this line">−</button><b>' + n + ' bar' + (n === 1 ? '' : 's') + '</b><button data-lb="+" data-si="' + si + '" data-li="' + li + '" aria-label="Add a bar to this line">+</button><button data-op="more" class="wide2">Bar menu</button><button data-op="split" class="wide2">New section here</button><button data-op="sel-line" class="wide">Select line</button><button data-lb="menu" data-si="' + si + '" data-li="' + li + '" class="wide2">Line options</button></div>';
+    const pb = !!(S.cur.song.sections[si] && S.cur.song.sections[si].lines[li] && S.cur.song.sections[si].lines[li][0] && S.cur.song.sections[si].lines[li][0].pageBreak);
+    return '<div class="linebar" data-si="' + si + '" data-li="' + li + '"><span>Line</span><button data-lb="-" data-si="' + si + '" data-li="' + li + '" aria-label="Remove a bar from this line">−</button><b>' + n + ' bar' + (n === 1 ? '' : 's') + '</b><button data-lb="+" data-si="' + si + '" data-li="' + li + '" aria-label="Add a bar to this line">+</button><button data-op="more" class="wide2">Bar menu</button><button data-op="split" class="wide2">New section here</button><button data-op="sel-line" class="wide">Select line</button><button data-lb="pb" data-si="' + si + '" data-li="' + li + '" class="wide2' + (pb ? ' on' : '') + '">' + (pb ? 'Remove page break' : 'Page break before') + '</button><button data-lb="menu" data-si="' + si + '" data-li="' + li + '" class="wide2">Line options</button></div>';
   }
   function setLineCount(si, li, delta) {
     const sel = S.sel;
@@ -942,7 +944,7 @@
     }
     if (d.tr) { transposeSong(+d.tr); return; }
     if (d.bpl) { const n = +d.bpl; mutate(s => { s.barsPerLine = n; }); $$('#infoForm [data-bpl]').forEach(b => b.classList.toggle('on', +b.dataset.bpl === n)); return; }
-    if (d.lb) { const si = +d.si, li = +d.li; if (d.lb === '+') setLineCount(si, li, 1); else if (d.lb === '-') setLineCount(si, li, -1); else if (window.__fl.lineSheet) window.__fl.lineSheet(si, li); return; }
+    if (d.lb) { const si = +d.si, li = +d.li; if (d.lb === 'pb') { mutate(s => { const b = s.sections[si].lines[li][0]; if (b.pageBreak) delete b.pageBreak; else b.pageBreak = true; }); toast('Page break toggled'); return; } if (d.lb === '+') setLineCount(si, li, 1); else if (d.lb === '-') setLineCount(si, li, -1); else if (window.__fl.lineSheet) window.__fl.lineSheet(si, li); return; }
     if (d.sb) { const ms = e.target.closest('[data-ms]'); setSel(d.sb, ms ? +ms.dataset.ms : 0, true); return; }
     if (t.id === 'hTitle' || t.closest('#hTitle')) return;
     if (d.sec != null) { openSecSheet(+d.sec); return; }

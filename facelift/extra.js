@@ -638,7 +638,7 @@
     const el = mkSheet('sheetIO'); const A = (k, ic, lab, off) => '<button data-io="' + k + '"' + (off ? ' disabled' : '') + '><i class="fas fa-' + ic + '"></i><span>' + lab + '</span></button>';
     const has = !!curSongNow(), canShare = !!navigator.share;
     el.innerHTML = '<div class="grab"></div><h2>Export &amp; import</h2><div class="legend" style="margin:0 0 6px">Send this chart out</div><div class="actions c3">' +
-      A('copy', 'copy', 'Copy as text', !has) + A('share', 'share-nodes', 'Share…', !has || !canShare) + A('txt', 'file-lines', 'Text file', !has) + A('cho', 'guitar', 'ChordPro', !has) + A('ccs', 'file-code', '.ccs file', !has) + A('json', 'download', 'JSON', !has) + A('pdf', 'file-pdf', 'PDF', !has) + A('jpg', 'image', 'Picture (JPG)', !has) + '</div>' +
+      A('copy', 'copy', 'Copy as text', !has) + A('share', 'share-nodes', 'Share…', !has || !canShare) + A('txt', 'file-lines', 'Text file', !has) + A('cho', 'guitar', 'ChordPro', !has) + A('ccs', 'file-code', '.ccs file', !has) + A('json', 'download', 'JSON', !has) + A('pdf', 'file-pdf', 'PDF', !has) + A('jpg', 'image', 'Picture (JPG)', !has) + A('print', 'print', 'Print', !has) + '</div>' +
       '<div class="legend" style="margin:12px 0 6px">Bring a chart in</div><div class="actions c3">' + A('file', 'folder-open', 'Open file') + A('paste', 'paste', 'Paste text') + '</div>' +
       '<div class="legend" style="margin-top:10px">Files: .ccs, .json, ChordPro (.cho .crd .chordpro) and .txt. Imports become a new song in your library, or your draft if you are signed out.</div>' +
       '<input type="file" id="ioFile" accept=".ccs,.json,.cho,.chordpro,.crd,.chopro,.txt,text/plain,application/json" multiple hidden>';
@@ -688,6 +688,17 @@
         if (k === 'pdf') { saveBlob(base + '.pdf', window.CCSPDF.toPDF(pages), 'application/pdf'); toast('Saved ' + base + '.pdf (' + pages.length + (pages.length > 1 ? ' pages)' : ' page)')); }
         else { const cv = window.CCSPDF.toCanvas(pages, 2); const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92)); saveBlob(base + '.jpg', blob, 'image/jpeg'); toast('Saved ' + base + '.jpg'); }
       } catch (e) { console.error(e); toast('Could not make the file. Try again.'); }
+    }
+    else if (k === 'print') {
+      if (!window.CCSPDF) { toast('Still loading…'); return; }
+      try {
+        const pages = window.CCSPDF.layout(clean, { getChord: F.vwChord }); const cv = window.CCSPDF.toCanvas(pages, 3), ph = cv.height / pages.length, imgs = [];
+        for (let i = 0; i < pages.length; i++) { const c = document.createElement('canvas'); c.width = cv.width; c.height = ph; c.getContext('2d').drawImage(cv, 0, i * ph, cv.width, ph, 0, 0, cv.width, ph); imgs.push(c.toDataURL('image/jpeg', 0.93)); }
+        let fr = document.getElementById('printFrame'); if (fr) fr.remove(); fr = document.createElement('iframe'); fr.id = 'printFrame'; fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(fr);
+        const d = fr.contentWindow.document; d.open(); d.write('<!doctype html><title>' + esc(s.title || 'Chord chart') + '</title><style>@page{size:A4;margin:0}html,body{margin:0}img{display:block;width:210mm;height:297mm;page-break-after:always}img:last-child{page-break-after:auto}</style>' + imgs.map(u => '<img src="' + u + '">').join('')); d.close();
+        const go = () => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast('Printing is not available here. Use PDF instead.'); } };
+        const last = d.images[d.images.length - 1]; if (last && !last.complete) last.onload = () => setTimeout(go, 100); else setTimeout(go, 200);
+      } catch (e) { console.error(e); toast('Could not prepare printing.'); }
     }
     else if (k === 'json') { saveBlob(base + '.json', JSON.stringify(clean, null, 1), 'application/json'); toast('Saved ' + base + '.json'); }
   }

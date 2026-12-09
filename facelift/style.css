@@ -493,3 +493,8 @@ body.dockopen #selbarHost{display:none}
 .cmh{display:flex;align-items:center;gap:6px;margin-bottom:2px}.cmh small{color:#94a3b8}.cmt-t{white-space:pre-wrap;word-break:break-word}
 .cmj{font-size:11px;font-weight:800;text-transform:uppercase;color:#1d4ed8;text-decoration:underline;margin:2px 0}
 .cma{display:flex;gap:14px;margin-top:4px}.cma button{font-size:11px;font-weight:800;text-transform:uppercase;color:#15803d;padding:4px 0}.cma button.d{color:#b91c1c}
+
+.pgbrk{display:flex;align-items:center;gap:8px;margin:2px 0 10px;color:#64748b;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.pgbrk::before,.pgbrk::after{content:"";flex:1;border-top:2px dashed rgba(148,163,184,.55)}
+.linebar button.on{background:var(--accent);color:#fff}
+@media print{body *{visibility:hidden!important}}

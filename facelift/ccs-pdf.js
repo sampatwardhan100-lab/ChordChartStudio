@@ -28,11 +28,12 @@
     y += 14;
     const bpl = Math.max(2, Math.min(8, Number(song.barsPerLine) || 4));
     (song.sections || []).forEach(sec => {
-      if (y + 16 + ROW > PH - MB) newPage();
+      const sb = sec.lines && sec.lines[0] && sec.lines[0][0] && sec.lines[0][0].pageBreak;
+      if ((sb && y > MT + 20) || y + 16 + ROW > PH - MB) newPage();
       T(MX, y + 11, String(sec.name || 'Section').toUpperCase(), 10, { bold: 1 }); y += 20;
       (sec.lines || []).forEach((line, li) => {
         if (!line.length) return;
-        const brk = line[0] && line[0].pageBreak;
+        const brk = li > 0 && line[0] && line[0].pageBreak;
         if ((brk && y > MT + 20) || y + ROW > PH - MB) { newPage(); if (li > 0 || brk) { T(MX, y + 9, String(sec.name || '').toUpperCase() + ' (cont.)', 8, { gray: 1 }); y += 14; } }
         const n = Math.max(line.length, bpl), bw = W / n, top = y + 6, bot = y + ROW - 6;
         line.forEach((bar, i) => {
