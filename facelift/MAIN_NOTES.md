@@ -24,3 +24,6 @@ Things found while building the facelift. Classic is **not** changed. Ask for an
 
 ## 7l (import / export)
 - Classic's own "Export as text" output starts a section with a lone `[Verse]` line, but Classic's `parseChordPro` reads a lone `[Name]` as a chord called "Name", and ignores the `Key/Tempo/Time` header. So text exported from Classic does not read back into the same sections. The facelift's `ccs-io.js` turns a lone non-chord `[Name]` into a section name and reads the header first. Same fix could go into Classic's `parseChordPro`.
+
+## 7o (setlist extras)
+- Classic's `ccsNorm` (setlist "Build from a list of titles") turns an apostrophe into a space, so a pasted "whats going on" does not match the song "What's Going On" (curly ’ too). Fix: strip `'`, `’`, `‘` before the other replacements. Facelift's `ccs-io.js` already does.

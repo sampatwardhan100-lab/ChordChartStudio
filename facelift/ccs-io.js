@@ -113,5 +113,14 @@
     return d.join('\n') + '\n' + L.slice(j).join('\n');
   }
   const parseChordProSafe = (text, fresh) => parseChordPro(headerToDirectives(text).replace(/\r/g, '').split('\n').map(l => { const m = l.trim().match(/^\[([^\]]+)\]$/); return (m && !CHORDISH.test(m[1].trim())) ? '{comment: ' + m[1].trim() + '}' : l; }).join('\n'), fresh);
-  window.CCSIO = { ccsSlotText, songToText, songToChordPro, parseChordPro: parseChordProSafe, rawParseChordPro: parseChordPro, parsePlainChords, ccsParseBundle, ccsCountSong };
+  function ccsNorm(s) { return String(s || '').toLowerCase().replace(/['\u2019\u2018`]/g, '').replace(/^\s*\d+\s*[.)\-:]\s*/, '').replace(/&/g, 'and').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function ccsMatchTitle(line, songs) {
+    const q = ccsNorm(line); if (!q) return null; let best = null, bs = 0; const qt = new Set(q.split(' '));
+    songs.forEach(s => { const t = ccsNorm(s.title); if (!t) return; let sc = 0;
+      if (t === q) sc = 1; else if (t.startsWith(q) || q.startsWith(t)) sc = 0.85; else if (t.includes(q) || q.includes(t)) sc = 0.75;
+      else { const tt = new Set(t.split(' ')); let inter = 0; qt.forEach(x => { if (tt.has(x)) inter++; }); sc = inter / (qt.size + tt.size - inter); }
+      if (sc > bs) { bs = sc; best = s; } });
+    return bs >= 0.6 ? best : null;
+  }
+  window.CCSIO = { ccsMatchTitle, ccsSlotText, songToText, songToChordPro, parseChordPro: parseChordProSafe, rawParseChordPro: parseChordPro, parsePlainChords, ccsParseBundle, ccsCountSong };
 })();

@@ -422,14 +422,52 @@
         '<h2 class="settitle">' + esc(d.title) + '</h2><div class="legend" style="padding:0 2px 8px">' + items.length + ' song' + (items.length === 1 ? '' : 's') + ' · by ' + esc(d.ownerName || '') + '</div>' +
         '<div class="saverow"><button class="btn" data-sl="perform" data-id="' + esc(d.id) + '"' + (items.length ? '' : ' disabled') + '><i class="fas fa-guitar"></i> Perform</button>' + (ed ? '<button class="btn alt" data-sl="add" data-id="' + esc(d.id) + '"><i class="fas fa-plus"></i> Add songs</button>' : '<span></span>') + '</div>' +
         '<div class="saverow"><button class="btn alt" data-sl="share" data-id="' + esc(d.id) + '"><i class="fas fa-user-group"></i> Share</button><button class="btn alt" data-sl="offline" data-id="' + esc(d.id) + '"' + (items.length ? '' : ' disabled') + '><i class="fas fa-cloud-arrow-down"></i> <span id="slOffTxt">Save offline</span></button></div>' +
-        '<div class="card slist" style="padding:4px 8px">' + (items.length ? items.map((it, i) => '<div class="rowline" data-slidx="' + i + '">' + (ed && items.length > 1 ? '<span class="grip" data-grip="' + esc(it.id) + '" role="button" aria-label="Hold and drag to reorder ' + esc(it.title) + '">⠿</span>' : '') + '<b style="width:24px;color:var(--ink3)">' + (i + 1) + '</b><button class="grow" data-sl="song" data-sid="' + esc(it.songId) + '" style="text-align:left"><b>' + esc(it.title) + '</b><small>' + esc(it.artist || '') + (it.key ? ' · ' + esc(it.key) : '') + '</small></button>' +
+        '<div class="saverow">' + (ed ? '<button class="btn alt" data-sl="titles" data-id="' + esc(d.id) + '"><i class="fas fa-paste"></i> Add from titles</button>' : '<span></span>') + '<button class="btn alt" data-sl="expccs" data-id="' + esc(d.id) + '"' + (items.length ? '' : ' disabled') + '><i class="fas fa-file-export"></i> Export .ccs</button></div>' +
+        '<div class="card slist" style="padding:4px 8px">' + (items.length ? items.map((it, i) => '<div class="rowline" data-slidx="' + i + '">' + (ed && items.length > 1 ? '<span class="grip" data-grip="' + esc(it.id) + '" role="button" aria-label="Hold and drag to reorder ' + esc(it.title) + '">⠿</span>' : '') + '<b style="width:22px;color:var(--ink3)">' + (i + 1) + '</b><span class="thumb" data-th="' + esc(it.songId) + '"><i class="fas fa-music"></i></span><button class="grow" data-sl="song" data-sid="' + esc(it.songId) + '" style="text-align:left"><b>' + esc(it.title) + '</b><small>' + esc(it.artist || '') + (it.key ? ' · ' + esc(it.key) : '') + '</small></button>' +
           (ed ? '<select data-sl="capo" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '" aria-label="Capo">' + Array.from({ length: 12 }, (_, c) => '<option value="' + c + '"' + ((+it.capo || 0) === c ? ' selected' : '') + '>' + (c ? 'Capo ' + c : 'No capo') + '</option>').join('') + '</select><button class="mini-btn" data-sl="up" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="Move up">▲</button><button class="mini-btn" data-sl="down" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '"' + (i === items.length - 1 ? ' disabled' : '') + ' aria-label="Move down">▼</button><button class="mini-btn d" data-sl="rm" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '" aria-label="Remove">✕</button>' : '') + '</div>').join('') : '<div class="list-empty">No songs yet. Tap Add songs.</div>') + '</div>' +
         '<div class="card" style="padding:8px"><button class="btn alt" style="margin:0" data-sl="' + (own ? 'delete' : 'leave') + '" data-id="' + esc(d.id) + '">' + (own ? 'Delete this setlist' : 'Leave this setlist') + '</button></div>';
     }
     return '<button class="btn" data-sl="new"><i class="fas fa-plus"></i> New setlist</button>' + (L.err ? '<div class="err">' + esc(L.err) + '</div>' : '') +
       '<div class="card"><h3>Setlists' + (L.loading ? ' · loading' : '') + '</h3>' + (L.lists.length ? L.lists.map(l => '<button class="item" data-sl="open" data-id="' + esc(l.id) + '"><span class="art"><i class="fas fa-list-ol"></i></span><span class="t"><b>' + esc(l.title) + '</b><small>' + (l.items || []).length + ' songs' + (l.updatedAt ? ' · ' + ago(l.updatedAt) : '') + '</small></span></button>').join('') : '<div class="list-empty">' + (L.loading ? 'Loading…' : 'No setlists yet. Make one for your next gig.') + '</div>') + '</div>';
   }
-  function paintSet() { const v = $('#v-set'); if (v && S.view === 'set') v.innerHTML = setHTML(); }
+  async function slExport(id) {
+    const d = L.doc && L.doc.id === id ? L.doc : L.lists.find(l => l.id === id); if (!d) return; toast('Collecting songs…'); const songs = [], miss = [];
+    for (const it of (d.items || [])) { try { const sn = await songForThumb(it.songId); if (sn) songs.push(C.ccsStrip(sn)); else miss.push(it.title); } catch (e) { miss.push(it.title); } }
+    if (!songs.length) { toast('Nothing to export (offline or no access).'); return; }
+    const body = JSON.stringify({ ccs: 1, app: 'Chord Chart Studio', version: '12.0', kind: 'setlist', exportedAt: new Date().toISOString(), setlist: { title: d.title }, songs });
+    saveBlob(((d.title || 'Setlist').replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') || 'Setlist') + '.ccs', body, 'application/json'); toast('Exported ' + songs.length + ' song' + (songs.length === 1 ? '' : 's') + (miss.length ? ' · ' + miss.length + ' could not be read' : ''));
+  }
+  function titlesSheet(id) {
+    const el = mkSheet('sheetTitles', 'tall');
+    el.innerHTML = '<div class="grab"></div><h2>Add from titles</h2><div class="form"><textarea class="fld" id="tiTxt" rows="8" style="font-size:16px;width:100%;box-sizing:border-box" placeholder="One title per line, in order&#10;1. What’s Going On&#10;2. Superstition"></textarea><button class="btn" data-sl="titlesgo" data-id="' + esc(id) + '">Add matching songs</button><div class="legend" id="tiMiss"></div></div>';
+    openSheet('#sheetTitles'); setTimeout(() => { const t = $('#tiTxt'); if (t) t.focus(); }, 250);
+  }
+  async function titlesGo(id) {
+    const lines = String((($('#tiTxt') || {}).value) || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean); if (!lines.length) return;
+    const d = L.doc && L.doc.id === id ? L.doc : L.lists.find(l => l.id === id); const seen = new Set(((d && d.items) || []).map(i => i.songId)); const picks = [], miss = [];
+    for (const ln of lines) { const m = window.CCSIO.ccsMatchTitle(ln, S.songs); if (!m) { miss.push(ln); continue; } if (seen.has(m.id)) continue; seen.add(m.id); picks.push(m); }
+    try { if (picks.length) await slEdit(id, items => { const have = new Set(items.map(i => i.songId)); const add = picks.filter(sg => !have.has(sg.id)).map(sg => ({ id: C.ccsRid(), songId: sg.id, title: String(sg.title || 'Untitled').slice(0, 120), artist: String(sg.artist || '').slice(0, 120), key: String(sg.key || '').slice(0, 10), tempo: '' })); return items.concat(add).slice(0, 200); }); } catch (e) { err(e); return; }
+    if (miss.length) { const m = $('#tiMiss'); if (m) m.textContent = picks.length + ' added. No match for: ' + miss.join(' · '); const t = $('#tiTxt'); if (t) t.value = miss.join('\n'); toast(picks.length + ' added, ' + miss.length + ' not found'); } else { closeSheets(); toast(picks.length + ' song' + (picks.length === 1 ? '' : 's') + ' added'); }
+  }
+  const TH = {}; const THQ = new Set();
+  async function songForThumb(id) {
+    if (G.cache && G.cache[id]) return G.cache[id];
+    const f = fb(); const sn = await f.getDoc(f.doc(f.db, SONGS, id)); if (!sn.exists()) return null;
+    const song = C.sanitizeSong(JSON.parse(sn.data().content), C.getFreshSong); if (G.cache) G.cache[id] = song; return song;
+  }
+  function makeThumb(song) {
+    const pages = window.CCSPDF.layout(song, { getChord: F.vwChord }); const cv = window.CCSPDF.toCanvas(pages.slice(0, 1), 0.5);
+    const w = cv.width, h = Math.round(cv.height * 0.62), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(cv, 0, 0, w, h, 0, 0, w, h); return c.toDataURL('image/jpeg', 0.8);
+  }
+  function thumbPut(id) { $$('#v-set [data-th]').forEach(el => { if (el.dataset.th === id && TH[id]) el.innerHTML = '<img alt="" src="' + TH[id] + '">'; }); }
+  async function thumbsFill() {
+    if (!window.CCSPDF || !L.doc) return;
+    for (const it of (L.doc.items || [])) {
+      const id = it.songId; if (TH[id]) { thumbPut(id); continue; } if (THQ.has(id)) continue; THQ.add(id);
+      try { const song = await songForThumb(id); if (song) { TH[id] = makeThumb(song); thumbPut(id); } } catch (e) {} finally { THQ.delete(id); }
+    }
+  }
+  function paintSet() { const v = $('#v-set'); if (v && S.view === 'set') { v.innerHTML = setHTML(); if (L.open) thumbsFill(); } }
   function nameSheet(title, value, go, data) {
     const el = mkSheet('sheetName'); el.innerHTML = '<div class="grab"></div><h2>' + esc(title) + '</h2><div class="form"><input class="fld" id="nmVal" value="' + esc(value || '') + '" autocomplete="off"><button class="btn" data-nm="' + go + '" ' + Object.entries(data || {}).map(([k, v]) => 'data-' + k + '="' + esc(v) + '"').join(' ') + '>Save</button></div>';
     openSheet('#sheetName'); setTimeout(() => { const t = $('#nmVal'); if (t) { t.focus(); t.select(); } }, 250);
@@ -462,6 +500,9 @@
         case 'song': closeSheets(); F.openCloud(d.sid); break;
         case 'share': slShareSheet(d.id); break;
         case 'offline': await slOffline(d.id); break;
+        case 'expccs': await slExport(d.id); break;
+        case 'titles': titlesSheet(d.id); break;
+        case 'titlesgo': await titlesGo(d.id); break;
         case 'perform': { const sl = L.lists.find(x => x.id === d.id); if (sl) gigOpen({ setlist: sl, idx: 0 }); break; }
         case 'delete': confirmSheet('Delete this setlist for everyone?', 'Delete', async () => { try { await f.deleteDoc(f.doc(f.db, SETLISTS, d.id)); L.open = null; L.doc = null; toast('Setlist deleted'); paintSet(); } catch (e) { err(e); } }); break;
         case 'leave': confirmSheet('Leave this setlist?', 'Leave', async () => { try { await f.updateDoc(f.doc(f.db, SETLISTS, d.id), { ['members.' + S.user.uid]: f.deleteField(), memberUids: f.arrayRemove(S.user.uid) }); L.open = null; L.doc = null; paintSet(); } catch (e) { err(e); } }); break;
