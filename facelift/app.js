@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.7c';
+  const VERSION = '12.0.0-alpha.7d';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -259,7 +259,22 @@
     else if (op === 'sel-sec') { const sc = c.song.sections[p.si], f = sc.lines[0], l = sc.lines[sc.lines.length - 1]; S.selKind = 'lines'; S.anchor = f[0].bid; S.sel = l[l.length - 1].bid; }
     S.slot = 0; S.rangeMode = false; render();
   }
+  function clearSel() { S.sel = null; S.anchor = null; S.selKind = 'bars'; S.rangeMode = false; S.typing = false; hideLineTools(); $$('.bartools').forEach(x => x.remove()); if (S.dock) closeDock(); render(); }
+  function splitSection() {
+    const c = S.cur; if (!c || !c.song || !S.sel) { toast('Tap a bar first.'); return; } const bid = rangeIds()[0] || S.sel;
+    let msg = '';
+    const ok = mutate(s => {
+      const p = locate(s, bid); if (!p) return false; const sec = s.sections[p.si];
+      if (p.li === 0 && p.bi === 0) { msg = 'That bar already starts the section.'; return false; }
+      let rest = sec.lines.slice(p.li + 1); const line = sec.lines[p.li]; let keep = sec.lines.slice(0, p.li + 1);
+      if (p.bi > 0) { keep[p.li] = line.slice(0, p.bi); rest = [line.slice(p.bi)].concat(rest); } else { keep = sec.lines.slice(0, p.li); rest = sec.lines.slice(p.li); }
+      sec.lines = keep; s.sections.splice(p.si + 1, 0, { id: Date.now(), name: 'Section ' + (s.sections.length + 1), lines: rest });
+    });
+    if (ok) { S.lineTools = null; render(); toast('New section started here. Tap its name to rename.'); } else if (msg) toast(msg);
+  }
   function doOp(op, fromSheet) {
+    if (op === 'split') { closeSheets(); splitSection(); return; }
+    if (op === 'desel') { hideLineTools(); clearSel(); return; }
     if (op === 'more') { openBarSheet(); return; }
     if (op === 'keys') { closeSheets(); setTimeout(openKeypad, 120); return; }
     if (op === 'props') { closeSheets(); if (!S.sel) { toast('Tap a bar first.'); return; } if (window.__fl.barProps) window.__fl.barProps(); return; }
@@ -285,10 +300,10 @@
     h += '<div class="actions ' + (o.cols === 3 ? 'c3' : '') + '">';
     if (!lines) h += B('copy', I('copy'), 'Copy') + B('cut', I('scissors'), 'Cut') + B('dup', I('clone'), 'Duplicate') + B('paste-after', I('paste'), 'Paste after', '', noClip) + B('paste-before', I('paste'), 'Paste before', '', noClip) + B('paste-replace', I('right-left'), 'Replace', '', noClip) +
       B('insert-before', I('plus'), 'Insert before') + B('insert-after', I('plus'), 'Insert after') + B('left', T('←'), 'Move left') + B('right', T('→'), 'Move right') + B('clear', I('eraser'), 'Clear chords') + B('delete', I('trash'), 'Delete', 'd') +
-      B('rep-start', T('|:'), 'Repeat start') + B('rep-end', T(':|'), 'Repeat end') + B('dbl', T('‖'), 'Double bar') + B('plain', T('|'), 'Plain barlines') + B('props', I('sliders'), 'Bar options');
+      B('rep-start', T('|:'), 'Repeat start') + B('rep-end', T(':|'), 'Repeat end') + B('dbl', T('‖'), 'Double bar') + B('plain', T('|'), 'Plain barlines') + B('split', I('scissors'), 'New section here') + B('props', I('sliders'), 'Bar options');
     else h += B('copy', I('copy'), 'Copy') + B('cut', I('scissors'), 'Cut') + B('dup', I('clone'), 'Duplicate') + B('paste-after', I('paste'), 'Paste below', '', noClip) + B('paste-before', I('paste'), 'Paste above', '', noClip) + B('paste-replace', I('right-left'), 'Replace', '', noClip) +
       B('insert-before', I('arrow-up'), 'Line above') + B('insert-after', I('arrow-down'), 'Line below') + B('up', T('↑'), 'Move up') + B('down', T('↓'), 'Move down') + B('clear', I('eraser'), 'Clear chords') + B('delete', I('trash'), 'Delete', 'd') +
-      B('lb+', T('+'), 'Add a bar') + B('lb-', T('−'), 'Remove a bar') + B('props', I('sliders'), 'Bar options');
+      B('lb+', T('+'), 'Add a bar') + B('lb-', T('−'), 'Remove a bar') + B('split', I('scissors'), 'New section here') + B('props', I('sliders'), 'Bar options');
     return h + '</div>';
   }
   const allBidsOf = s => { const o = []; s.sections.forEach(x => x.lines.forEach(l => l.forEach(b => o.push(b.bid)))); return o; };
@@ -349,7 +364,7 @@
     return h + '</div>';
   }
   function lineBarHTML(si, li, n) {
-    return '<div class="linebar" data-si="' + si + '" data-li="' + li + '"><span>Line</span><button data-lb="-" data-si="' + si + '" data-li="' + li + '" aria-label="Remove a bar from this line">−</button><b>' + n + ' bar' + (n === 1 ? '' : 's') + '</b><button data-lb="+" data-si="' + si + '" data-li="' + li + '" aria-label="Add a bar to this line">+</button><button data-op="more" class="wide2">Bar menu</button><button data-op="sel-line" class="wide">Select line</button><button data-lb="menu" data-si="' + si + '" data-li="' + li + '" class="wide2">Line options</button></div>';
+    return '<div class="linebar" data-si="' + si + '" data-li="' + li + '"><span>Line</span><button data-lb="-" data-si="' + si + '" data-li="' + li + '" aria-label="Remove a bar from this line">−</button><b>' + n + ' bar' + (n === 1 ? '' : 's') + '</b><button data-lb="+" data-si="' + si + '" data-li="' + li + '" aria-label="Add a bar to this line">+</button><button data-op="more" class="wide2">Bar menu</button><button data-op="split" class="wide2">New section here</button><button data-op="sel-line" class="wide">Select line</button><button data-lb="menu" data-si="' + si + '" data-li="' + li + '" class="wide2">Line options</button></div>';
   }
   function setLineCount(si, li, delta) {
     const sel = S.sel;
@@ -860,6 +875,7 @@
     if (e.target.closest('.ttl') && !e.target.closest('#gig')) { focusTitle(); return; }
     if (!e.target.closest('.linebar')) hideLineTools();
     if (!e.target.closest('.bartools')) $$('.bartools').forEach(x => x.remove());
+    if (S.sel && !e.target.closest('.bar,button,input,select,textarea,a,label,.linebar,.bartools,.selbar,#dock,#kpWide,.sheet,.scrim,#gig,.sec') && e.target.closest('#v-chart')) { clearSel(); return; }
     const t = e.target.closest('button,.bar,.scrim,a,[data-sec]'); if (!t) return;
     if (t.id === 'scrim') { closeSheets(); return; }
     if (t.tagName === 'A') return;
@@ -968,10 +984,23 @@
   })();
   // long-press / right-click: bar actions sheet on the chart, options sheet in the library
   let lp = null, sx = 0, sy = 0;
-  document.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; if (e.target.closest('#gig')) return; const b = e.target.closest('.bar'), it = e.target.closest('.item[data-song],.item[data-draft]'); if ((b && !e.shiftKey) || it) lp = setTimeout(() => { lp = null; buzz(22); if (b) { ghostUntil = Date.now() + 700; if (S.anchor || S.selKind === 'lines') { S.sel = b.dataset.bid; render(); openBarSheet(); } else showLineTools(b.dataset.bid); } else if (it.dataset.song) openLibSheet(it.dataset.song); else openDraftSheet(); }, 480); });
-  document.addEventListener('pointermove', e => { if (lp && (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10)) { clearTimeout(lp); lp = null; } });
+  let hold = null, holdAt = 0, holdTimer = null, hpx = 0, hpy = 0;
+  const dragPaint = () => { if (!hold) return; const bars = $$('.bar'); const ia = bars.findIndex(x => x.dataset.bid === S.anchor), ib = bars.findIndex(x => x.dataset.bid === S.sel); if (ia < 0 || ib < 0) return; const lo = Math.min(ia, ib), hi = Math.max(ia, ib); bars.forEach((x, i) => { x.classList.toggle('rsel', i >= lo && i <= hi && i !== ib); x.classList.toggle('sel', i === ib); }); };
+  const holdTick = () => { if (!hold) return; const v = $('#v-chart'); if (!v) return; const r = v.getBoundingClientRect(); let d = 0; if (hpy < r.top + 70) d = -12; else if (hpy > r.bottom - 90) d = 12; if (d) { v.scrollTop += d; holdAt2(); } };
+  const holdAt2 = () => { const el = document.elementFromPoint(hpx, hpy); const b = el && el.closest && el.closest('.bar'); if (!b || !hold || b.dataset.bid === S.sel) return; hold.moved = true; S.anchor = hold.bid; S.sel = b.dataset.bid; S.selKind = 'bars'; S.slot = 0; dragPaint(); buzz(5); };
+  document.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; if (e.target.closest('#gig')) return; const b = e.target.closest('.bar'), it = e.target.closest('.item[data-song],.item[data-draft]'); const touch = e.pointerType !== 'mouse'; const pid = e.pointerId;
+    if ((b && !e.shiftKey) || it) lp = setTimeout(() => { lp = null; buzz(22);
+      if (b && touch && canEdit()) { ghostUntil = Date.now() + 700; hold = { bid: b.dataset.bid, moved: false, pid, multi: !!(S.anchor || S.selKind === 'lines'), prev: { anchor: S.anchor, kind: S.selKind } }; holdAt = Date.now(); hpx = sx; hpy = sy; if (S.dock) closeDock(); $$('.bartools').forEach(x => x.remove()); hideLineTools(); S.sel = b.dataset.bid; S.slot = 0; S.typing = false; if (!hold.multi) { S.anchor = b.dataset.bid; S.selKind = 'bars'; S.rangeMode = false; } else { S.anchor = null; S.selKind = 'bars'; } render(); hold.bidStart = hold.bid; S.anchor = b.dataset.bid; dragPaint(); clearInterval(holdTimer); holdTimer = setInterval(holdTick, 40); return; }
+      if (b) { ghostUntil = Date.now() + 700; if (S.anchor || S.selKind === 'lines') { S.sel = b.dataset.bid; render(); openBarSheet(); } else showLineTools(b.dataset.bid); } else if (it.dataset.song) openLibSheet(it.dataset.song); else openDraftSheet(); }, 480); });
+  document.addEventListener('pointermove', e => { if (hold && e.pointerId === hold.pid) { hpx = e.clientX; hpy = e.clientY; holdAt2(); return; } if (lp && (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10)) { clearTimeout(lp); lp = null; } });
+  document.addEventListener('touchmove', e => { if (hold) e.preventDefault(); }, { passive: false });
+  const holdEnd = e => { if (!hold || (e.pointerId != null && e.pointerId !== hold.pid)) return; const h = hold; hold = null; clearInterval(holdTimer); ghostUntil = Date.now() + 500;
+    if (e.type === 'pointercancel' && !h.moved) { S.anchor = null; render(); return; }
+    if (h.moved) { render(); ensureVisible(); return; }
+    S.sel = h.bid; if (h.multi) { S.anchor = h.prev.anchor; S.selKind = h.prev.kind; render(); openBarSheet(); } else { S.anchor = null; showLineTools(h.bid); } };
+  document.addEventListener('pointerup', holdEnd); document.addEventListener('pointercancel', holdEnd);
   ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => { clearTimeout(lp); lp = null; }));
-  document.addEventListener('contextmenu', e => { if (e.target.closest('#gig')) return; const b = e.target.closest('.bar'), it = e.target.closest('.item[data-song],.item[data-draft]'); if (b) { e.preventDefault(); if (S.anchor && !S.rangeMode) { S.sel = b.dataset.bid; render(); openBarSheet(); } else showLineTools(b.dataset.bid); } else if (it) { e.preventDefault(); if (it.dataset.song) openLibSheet(it.dataset.song); else openDraftSheet(); } });
+  document.addEventListener('contextmenu', e => { if (e.target.closest('#gig')) return; if (hold || Date.now() - holdAt < 1200) { e.preventDefault(); return; } const b = e.target.closest('.bar'), it = e.target.closest('.item[data-song],.item[data-draft]'); if (b) { e.preventDefault(); if (S.anchor && !S.rangeMode) { S.sel = b.dataset.bid; render(); openBarSheet(); } else showLineTools(b.dataset.bid); } else if (it) { e.preventDefault(); if (it.dataset.song) openLibSheet(it.dataset.song); else openDraftSheet(); } });
   document.addEventListener('keydown', onKey);
   window.addEventListener('beforeunload', () => saveDraftNow());
   bindInk();
