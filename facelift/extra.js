@@ -202,6 +202,94 @@
     barProps();
   }
 
+
+  /* ---------------------------------------------------------- setlist: hold the grip and drag to reorder (same idea as Classic) */
+  let gd = null;
+  document.addEventListener('pointerdown', e => {
+    const g = e.target.closest && e.target.closest('[data-grip]'); if (!g) return; const row = g.closest('[data-slidx]'); if (!row) return; e.preventDefault();
+    try { g.setPointerCapture(e.pointerId); } catch (x) {}
+    gd = { item: g.dataset.grip, from: +row.dataset.slidx, over: +row.dataset.slidx, id: e.pointerId, y: e.clientY, x: e.clientX, raf: 0, scroller: g.closest('.view') || g.closest('[id^=v-]') };
+    row.classList.add('dragging'); const tick = () => { if (!gd) return; const sc = gd.scroller; if (sc) { const r = sc.getBoundingClientRect(); const z = 80; let d = 0; if (gd.y < r.top + z) d = -Math.min(16, (r.top + z - gd.y) / z * 16 + 1.5); else if (gd.y > r.bottom - z) d = Math.min(16, (gd.y - (r.bottom - z)) / z * 16 + 1.5); if (d) sc.scrollTop += d; } slOver(); gd.raf = requestAnimationFrame(tick); }; gd.raf = requestAnimationFrame(tick);
+  });
+  function slOver() { if (!gd) return; const el = document.elementFromPoint(gd.x, gd.y); const row = el && el.closest && el.closest('[data-slidx]'); if (!row) return; const o = +row.dataset.slidx; if (o === gd.over) return; gd.over = o; $$('[data-slidx]').forEach(r => { r.classList.toggle('dropat', +r.dataset.slidx === o && o !== gd.from); }); }
+  document.addEventListener('pointermove', e => { if (gd && e.pointerId === gd.id) { gd.x = e.clientX; gd.y = e.clientY; e.preventDefault(); } }, { passive: false });
+  document.addEventListener('touchmove', e => { if (gd) e.preventDefault(); }, { passive: false });
+  const gdEnd = async e => { if (!gd || e.pointerId !== gd.id) return; const d = gd; gd = null; cancelAnimationFrame(d.raf); $$('[data-slidx]').forEach(r => r.classList.remove('dragging', 'dropat'));
+    if (e.type === 'pointercancel' || d.over === d.from || !L.open) return;
+    try { await slEdit(L.open, items => { const i = items.findIndex(x => x.id === d.item); if (i < 0 || d.over < 0 || d.over >= items.length) return items; const t = items.splice(i, 1)[0]; items.splice(d.over, 0, t); return items; }); } catch (x) { toast(C.friendlyError(x)); } };
+  document.addEventListener('pointerup', gdEnd); document.addEventListener('pointercancel', gdEnd);
+
+  /* ---------------------------------------------------------- practice tools: metronome with count-in, tap tempo, auto-scroll (from Classic) */
+  const PR = { bpm: 120, beats: 4, songBpm: 0, metOn: false, scrolling: false, countIn: true, speed: (() => { try { return Math.min(200, Math.max(5, Number(localStorage.getItem('ccs_scroll_speed')) || 40)); } catch (e) { return 40; } })(), ctx: null, timer: null, next: 0, beat: 0, raf: 0, pos: 0, last: 0, taps: [], delay: null };
+  const prSong = () => (G.on && G.song) ? G.song : (S.cur && S.cur.song);
+  function prSync() { const s = prSong() || {}; const t = Math.min(300, Math.max(30, parseInt(s.tempo, 10) || 120)); if (PR.songBpm !== t) { PR.songBpm = t; PR.bpm = t; } PR.beats = Math.min(12, Math.max(1, parseInt(String(s.timeSignature || '4/4').split('/')[0], 10) || 4)); }
+  function prPaint() {
+    $$('.prbpm').forEach(el => { el.textContent = PR.bpm; }); $$('[data-pr=met]').forEach(b => { b.classList.toggle('on', PR.metOn); const l = b.querySelector('span'); if (l) l.textContent = PR.metOn ? 'Stop click' : 'Metronome'; });
+    $$('[data-pr=scroll]').forEach(b => { b.classList.toggle('on', PR.scrolling); const l = b.querySelector('span'); if (l) l.textContent = PR.scrolling ? 'Stop scroll' : 'Auto-scroll'; });
+    const gm = $('#gmet'); if (gm) gm.classList.toggle('on', PR.metOn);
+  }
+  function prFlash(n) { $$('.pdots').forEach(w => [...w.children].forEach((d, i) => d.classList.toggle('on', n === i + 1 && PR.metOn))); const gm = $('#gmet'); if (gm) { gm.classList.toggle('beat', PR.metOn && n === 1); } }
+  function prSetBpm(v) { const n = Math.min(300, Math.max(30, Math.round(v))); PR.bpm = n; if (!G.on && F.canEdit && F.canEdit()) { const t = String(n); mutate(s => { s.tempo = t; }, { noHist: !!PR.tNoHist }); PR.tNoHist = true; setTimeout(() => { PR.tNoHist = false; }, 1500); PR.songBpm = n; } prPaint(); }
+  function prStartMet() {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+    try { if (!PR.ctx) PR.ctx = new AC(); if (PR.ctx.state === 'suspended') PR.ctx.resume(); } catch (e) { return false; }
+    PR.beat = 0; PR.next = PR.ctx.currentTime + 0.08; clearInterval(PR.timer);
+    PR.timer = setInterval(() => { const c = PR.ctx; while (PR.next < c.currentTime + 0.12) {
+      const accent = PR.beat % PR.beats === 0; const o = c.createOscillator(), g = c.createGain(); o.frequency.value = accent ? 1500 : 1000;
+      g.gain.setValueAtTime(0.0001, PR.next); g.gain.exponentialRampToValueAtTime(0.6, PR.next + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, PR.next + 0.06);
+      o.connect(g); g.connect(c.destination); o.start(PR.next); o.stop(PR.next + 0.07);
+      const b = (PR.beat % PR.beats) + 1; setTimeout(() => prFlash(b), Math.max(0, (PR.next - c.currentTime) * 1000)); setTimeout(() => prFlash(0), Math.max(0, (PR.next - c.currentTime) * 1000) + 90);
+      PR.next += 60 / PR.bpm; PR.beat++; } }, 25);
+    PR.metOn = true; prPaint(); return true;
+  }
+  function prStopMet() { clearInterval(PR.timer); PR.timer = null; PR.metOn = false; prFlash(0); prPaint(); }
+  const prEl = () => $('#v-chart');
+  function prStopScroll() { cancelAnimationFrame(PR.raf); PR.raf = 0; clearTimeout(PR.delay); PR.delay = null; PR.scrolling = false; const el = prEl(); if (el) el.style.scrollBehavior = ''; prPaint(); }
+  function prBeginScroll() {
+    const el = prEl(); if (!el) return; cancelAnimationFrame(PR.raf); PR.pos = el.scrollTop; PR.last = 0; el.style.scrollBehavior = 'auto'; PR.scrolling = true; prPaint();
+    const step = t => { const e = prEl(); if (!e || !PR.scrolling) return; if (!PR.last) PR.last = t; const dt = Math.min(0.1, (t - PR.last) / 1000); PR.last = t; if (Math.abs(e.scrollTop - PR.pos) > 3) PR.pos = e.scrollTop; const max = e.scrollHeight - e.clientHeight; PR.pos = Math.min(max, PR.pos + PR.speed * dt); e.scrollTop = PR.pos; if (PR.pos >= max - 1) { prStopScroll(); return; } PR.raf = requestAnimationFrame(step); };
+    PR.raf = requestAnimationFrame(step);
+  }
+  function prToggleScroll() {
+    if (PR.scrolling || PR.delay) { prStopScroll(); return; }
+    if (S.view !== 'chart') { toast('Open the chart to auto-scroll it.'); return; }
+    if (PR.countIn) { if (!PR.metOn && !prStartMet()) { prBeginScroll(); return; } PR.scrolling = true; prPaint(); PR.delay = setTimeout(() => { PR.delay = null; prBeginScroll(); }, PR.beats * 60000 / PR.bpm); } else prBeginScroll();
+  }
+  function prTap() { const now = performance.now(); PR.taps = PR.taps.filter(t => now - t < 2000); PR.taps.push(now); if (PR.taps.length >= 2) { let s = 0; for (let i = 1; i < PR.taps.length; i++) s += PR.taps[i] - PR.taps[i - 1]; prSetBpm(60000 / (s / (PR.taps.length - 1))); } }
+  const prDots = () => '<div class="pdots" aria-hidden="true">' + Array.from({ length: PR.beats }, (_, i) => '<i class="' + (i === 0 ? 'acc' : '') + '"></i>').join('') + '</div>';
+  function prBlock(inGig) {
+    return '<div class="prrow"><button class="mini-btn" data-pr="slower" aria-label="Slower">−</button><div class="prmid"><b class="prbpm">' + PR.bpm + '</b><small>BPM · ' + PR.beats + ' beats</small></div><button class="mini-btn" data-pr="faster" aria-label="Faster">+</button><button class="mini-btn" data-pr="tap">Tap</button></div>' + prDots() +
+      '<div class="prrow2"><button class="btn' + (PR.metOn ? ' on' : '') + '" data-pr="met"><i class="fas fa-stopwatch"></i> <span>' + (PR.metOn ? 'Stop click' : 'Metronome') + '</span></button>' + (inGig ? '' : '<button class="btn' + (PR.scrolling ? ' on' : '') + '" data-pr="scroll"><i class="fas fa-angles-down"></i> <span>' + (PR.scrolling ? 'Stop scroll' : 'Auto-scroll') + '</span></button>') + '</div>';
+  }
+  function practiceSheet() {
+    prSync(); const el = mkSheet('sheetPractice', 'tall');
+    el.innerHTML = '<div class="grab"></div><h2>Practice tools</h2>' + prBlock(false) +
+      '<div class="panel-h">Auto-scroll</div><label class="prchk"><input type="checkbox" data-pr="countin"' + (PR.countIn ? ' checked' : '') + '> Count in one bar before scrolling</label><label class="prspd">Speed <b id="prspd">' + PR.speed + '</b> px/s<input type="range" min="5" max="200" step="5" value="' + PR.speed + '" data-pr="speed"></label>' +
+      '<div class="legend" style="padding:6px 2px">Scrolling stops when you touch the chart. Changing the tempo here changes the song tempo, so the band sees it too.</div><button class="btn" data-pr="done" style="margin-top:6px">Done</button>';
+    openSheet('#sheetPractice'); prPaint();
+  }
+  function gigPop() {
+    const c = $('.gctl'); if (!c) return; let p = $('#gpop'); if (p) { p.remove(); return; } prSync();
+    p = document.createElement('div'); p.id = 'gpop'; p.className = 'gpop'; p.innerHTML = prBlock(true); c.appendChild(p);
+  }
+  function prAct(d, t) {
+    const k = d.pr;
+    if (k === 'open') { closeSheets(); setTimeout(practiceSheet, 120); return; }
+    if (k === 'done') { closeSheets(); return; }
+    if (k === 'gigpop') { gigPop(); return; }
+    if (k === 'slower') prSetBpm(PR.bpm - 1); else if (k === 'faster') prSetBpm(PR.bpm + 1); else if (k === 'tap') prTap();
+    else if (k === 'met') { if (PR.metOn) prStopMet(); else if (!prStartMet()) toast('Sound is not available in this browser.'); }
+    else if (k === 'scroll') prToggleScroll();
+    else if (k === 'countin') PR.countIn = !!(t && t.checked);
+    else if (k === 'speed') { PR.speed = +t.value; const sp = $('#prspd'); if (sp) sp.textContent = PR.speed; try { localStorage.setItem('ccs_scroll_speed', String(PR.speed)); } catch (x) {} }
+    if (G.on) { const p = $('#gpop'); if (p) { const dots = p.querySelector('.pdots'); } }
+  }
+  document.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.pr === 'speed') prAct({ pr: 'speed' }, t); });
+  document.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.pr === 'countin') prAct({ pr: 'countin' }, t); });
+  // touching the chart stops auto-scroll; leaving the chart or the gig stops the click
+  document.addEventListener('pointerdown', e => { if (PR.raf && e.target.closest && e.target.closest('#v-chart')) prStopScroll(); }, true);
+  document.addEventListener('wheel', () => { if (PR.raf) prStopScroll(); }, { passive: true });
+
   /* ---------------------------------------------------------- view options (display only) */
   function viewSheet() {
     const M = window.CCSM, v = S.vw; const el = mkSheet('sheetView', 'tall');
@@ -249,7 +337,7 @@
       return '<div class="setbar"><button class="chip" data-sl="back">‹ Setlists</button><span class="grow"></span>' + (ed ? '<button class="chip" data-sl="rename" data-id="' + esc(d.id) + '">Rename</button>' : '') + '</div>' +
         '<h2 class="settitle">' + esc(d.title) + '</h2><div class="legend" style="padding:0 2px 8px">' + items.length + ' song' + (items.length === 1 ? '' : 's') + ' · by ' + esc(d.ownerName || '') + '</div>' +
         '<div class="saverow"><button class="btn" data-sl="perform" data-id="' + esc(d.id) + '"' + (items.length ? '' : ' disabled') + '><i class="fas fa-guitar"></i> Perform</button>' + (ed ? '<button class="btn alt" data-sl="add" data-id="' + esc(d.id) + '"><i class="fas fa-plus"></i> Add songs</button>' : '<span></span>') + '</div>' +
-        '<div class="card slist" style="padding:4px 8px">' + (items.length ? items.map((it, i) => '<div class="rowline"><b style="width:24px;color:var(--ink3)">' + (i + 1) + '</b><button class="grow" data-sl="song" data-sid="' + esc(it.songId) + '" style="text-align:left"><b>' + esc(it.title) + '</b><small>' + esc(it.artist || '') + (it.key ? ' · ' + esc(it.key) : '') + '</small></button>' +
+        '<div class="card slist" style="padding:4px 8px">' + (items.length ? items.map((it, i) => '<div class="rowline" data-slidx="' + i + '">' + (ed && items.length > 1 ? '<span class="grip" data-grip="' + esc(it.id) + '" role="button" aria-label="Hold and drag to reorder ' + esc(it.title) + '">⠿</span>' : '') + '<b style="width:24px;color:var(--ink3)">' + (i + 1) + '</b><button class="grow" data-sl="song" data-sid="' + esc(it.songId) + '" style="text-align:left"><b>' + esc(it.title) + '</b><small>' + esc(it.artist || '') + (it.key ? ' · ' + esc(it.key) : '') + '</small></button>' +
           (ed ? '<select data-sl="capo" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '" aria-label="Capo">' + Array.from({ length: 12 }, (_, c) => '<option value="' + c + '"' + ((+it.capo || 0) === c ? ' selected' : '') + '>' + (c ? 'Capo ' + c : 'No capo') + '</option>').join('') + '</select><button class="mini-btn" data-sl="up" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="Move up">▲</button><button class="mini-btn" data-sl="down" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '"' + (i === items.length - 1 ? ' disabled' : '') + ' aria-label="Move down">▼</button><button class="mini-btn d" data-sl="rm" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '" aria-label="Remove">✕</button>' : '') + '</div>').join('') : '<div class="list-empty">No songs yet. Tap Add songs.</div>') + '</div>' +
         '<div class="card" style="padding:8px"><button class="btn alt" style="margin:0" data-sl="' + (own ? 'delete' : 'leave') + '" data-id="' + esc(d.id) + '">' + (own ? 'Delete this setlist' : 'Leave this setlist') + '</button></div>';
     }
@@ -372,7 +460,7 @@
     let root = $('#gig'); if (!root) { root = document.createElement('div'); root.id = 'gig'; document.body.appendChild(root); }
     root.innerHTML = '<div id="gstage" class="gstage"></div><div id="gmeasure" class="gstage gmeasure" aria-hidden="true"></div>' +
       '<div class="gtop"><button id="gexit" class="gbtn gtoggle" aria-label="Gig mode is on. Press and hold to switch it off"><span class="ring"></span><span class="sw"><i></i></span><b>GIG</b><small>hold to exit</small></button><span id="gtitle" class="gtitle"></span><span class="grow"></span><button id="gtheme" class="gbtn wide" aria-label="Light or dark">Dark</button></div>' +
-      '<div class="gctl"><button id="gprevsong" class="gbtn" aria-label="Previous song">⏮<small>Song</small></button><button id="gsongs" class="gbtn" aria-label="Song list">Songs</button><button id="gnextsong" class="gbtn" aria-label="Next song"><small>Song</small>⏭</button><span class="grow"></span><button id="gsm" class="gbtn" aria-label="Smaller">A−</button><button id="gbig" class="gbtn" aria-label="Larger">A+</button><button id="gfit" class="gbtn" aria-label="Fit to one page">Fit</button></div>' +
+      '<div class="gctl"><button id="gprevsong" class="gbtn" aria-label="Previous song">⏮<small>Song</small></button><button id="gsongs" class="gbtn" aria-label="Song list">Songs</button><button id="gnextsong" class="gbtn" aria-label="Next song"><small>Song</small>⏭</button><span class="grow"></span><button id="gsm" class="gbtn" aria-label="Smaller">A−</button><button id="gbig" class="gbtn" aria-label="Larger">A+</button><button id="gfit" class="gbtn" aria-label="Fit to one page">Fit</button><button id="gmet" class="gbtn" data-pr="gigpop" aria-label="Metronome">♩ Click</button></div>' +
       '<div class="gfoot"><span id="gpage"></span><span id="gnext" class="grow"></span><span id="gawake"></span><span id="gsong"></span></div><div class="gzone gzl"></div><div class="gzone gzr"></div><div id="glist" class="glist"></div>';
     G.openedAt = Date.now(); G.list = false; G.multi = 0;
     document.body.classList.add('ginggig'); try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
@@ -448,6 +536,7 @@
   /* ---------------------------------------------------------- click hook */
   F.HOOKS.push((e, t, d) => {
     if (d.vw) { viewAct(d); return true; }
+    if (d.pr) { if (t.tagName === 'INPUT') return true; prAct(d, t); return true; }
     if (e.target.closest && e.target.closest('#gig')) return true;
     if (d.ask) { if (d.ask === 'yes') { const fn = yesFn; yesFn = null; closeSheets(); fn && fn(); } else closeSheets(); return true; }
     if (d.pd) { if (d.pd === 'reset') { try { localStorage.removeItem('ccs_pedal'); } catch (x) {} learn = null; toast('Pedal keys reset'); } else learn = learn === d.pd ? null : d.pd; $('#v-you').innerHTML = F.youHTML(); return true; }

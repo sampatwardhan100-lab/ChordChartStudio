@@ -474,3 +474,14 @@ body.dockopen #selbarHost{display:none}
 .keys.marks{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0 2px}
 .keys.marks button{min-height:34px}
 .vwnote{display:flex;align-items:center;gap:8px;justify-content:space-between;margin:-4px 0 10px;padding:6px 10px;border-radius:10px;background:#eef2ff;color:#3730a3;font-size:12px;font-weight:700}.vwnote button{font-weight:800;color:#2563eb;padding:2px 6px}
+
+.grip{width:26px;text-align:center;color:var(--ink3,#94a3b8);font-size:20px;line-height:1;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;padding:8px 0}
+.rowline.dragging{opacity:.5}.rowline.dropat{background:#e0e7ff;box-shadow:0 0 0 2px #818cf8 inset;border-radius:8px}
+.prrow{display:flex;align-items:center;gap:8px;margin:4px 0}.prrow .mini-btn{min-width:44px;height:44px;font-size:20px;font-weight:800}.prmid{flex:1;text-align:center}.prmid b{display:block;font-size:34px;line-height:1}.prmid small{opacity:.6;font-size:11px;text-transform:uppercase}
+.pdots{display:flex;gap:8px;justify-content:center;margin:6px 0 10px}.pdots i{width:14px;height:14px;border-radius:50%;border:2px solid #cbd5e1}.pdots i.on{background:#22c55e;border-color:#16a34a}.pdots i.acc.on{background:#ef4444;border-color:#dc2626}
+.prrow2{display:flex;gap:8px}.prrow2 .btn{flex:1;margin:0}.prrow2 .btn.on{background:#16a34a;color:#fff}
+.prchk{display:flex;gap:8px;align-items:center;margin:6px 0}.prspd{display:block;margin:8px 0}.prspd input{width:100%}
+#gig .gpop{position:absolute;right:calc(10px + var(--sar,0px));bottom:calc(100% + 8px);width:min(320px,calc(100vw - 24px));padding:12px;border-radius:16px;background:var(--gbtn,#222);color:var(--gfg,#fff);box-shadow:0 8px 30px rgba(0,0,0,.4);z-index:30}
+#gig .gpop .mini-btn{background:rgba(255,255,255,.12);color:inherit;border:0;border-radius:10px}#gig .gpop .btn{background:rgba(255,255,255,.14);color:inherit}#gig .gpop .btn.on{background:#16a34a}
+#gig .gpop .pdots i{border-color:rgba(255,255,255,.4)}
+#gig #gmet.on{background:#16a34a;color:#fff}#gig #gmet.beat{outline:3px solid #ef4444}
