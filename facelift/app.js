@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.7d';
+  const VERSION = '12.0.0-alpha.7e';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -984,17 +984,26 @@
   })();
   // long-press / right-click: bar actions sheet on the chart, options sheet in the library
   let lp = null, sx = 0, sy = 0;
-  let hold = null, holdAt = 0, holdTimer = null, hpx = 0, hpy = 0;
+  let hold = null, holdAt = 0, holdRaf = 0, hpx = 0, hpy = 0;
   const dragPaint = () => { if (!hold) return; const bars = $$('.bar'); const ia = bars.findIndex(x => x.dataset.bid === S.anchor), ib = bars.findIndex(x => x.dataset.bid === S.sel); if (ia < 0 || ib < 0) return; const lo = Math.min(ia, ib), hi = Math.max(ia, ib); bars.forEach((x, i) => { x.classList.toggle('rsel', i >= lo && i <= hi && i !== ib); x.classList.toggle('sel', i === ib); }); };
-  const holdTick = () => { if (!hold) return; const v = $('#v-chart'); if (!v) return; const r = v.getBoundingClientRect(); let d = 0; if (hpy < r.top + 70) d = -12; else if (hpy > r.bottom - 90) d = 12; if (d) { v.scrollTop += d; holdAt2(); } };
-  const holdAt2 = () => { const el = document.elementFromPoint(hpx, hpy); const b = el && el.closest && el.closest('.bar'); if (!b || !hold || b.dataset.bid === S.sel) return; hold.moved = true; S.anchor = hold.bid; S.sel = b.dataset.bid; S.selKind = 'bars'; S.slot = 0; dragPaint(); buzz(5); };
+  // nearest bar to a finger position, looking only at bars (section titles, gaps and other UI are ignored)
+  function barNear(x, y) {
+    const rows = $$('#v-chart .row'); if (!rows.length) return null; let best = null, bd = 1e9;
+    for (const r of rows) { const q = r.getBoundingClientRect(); const d = y < q.top ? q.top - y : y > q.bottom ? y - q.bottom : 0; if (d < bd) { bd = d; best = r; } }
+    const bars = [...best.children].filter(c => c.classList && c.classList.contains('bar')); if (!bars.length) return null;
+    for (const b of bars) { const q = b.getBoundingClientRect(); if (x >= q.left && x < q.right) return b; }
+    return x < bars[0].getBoundingClientRect().left ? bars[0] : bars[bars.length - 1];
+  }
+  const holdAt2 = () => { if (!hold) return; const b = barNear(hpx, hpy); if (!b || b.dataset.bid === S.sel) return; hold.moved = true; S.anchor = hold.bid; S.sel = b.dataset.bid; S.selKind = 'bars'; S.slot = 0; dragPaint(); buzz(5); };
+  // auto-scroll like Photos: near the top or bottom edge the page scrolls (faster the closer to the edge), otherwise the selection just follows the finger
+  const holdTick = () => { if (!hold) return; const v = $('#v-chart'); if (v) { const r = v.getBoundingClientRect(); const zone = 90; let d = 0; if (hpy < r.top + zone) d = -Math.min(16, (r.top + zone - hpy) / zone * 16 + 1.5); else if (hpy > r.bottom - zone) d = Math.min(16, (hpy - (r.bottom - zone)) / zone * 16 + 1.5); if (d) v.scrollTop += d; } holdAt2(); holdRaf = requestAnimationFrame(holdTick); };
   document.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; if (e.target.closest('#gig')) return; const b = e.target.closest('.bar'), it = e.target.closest('.item[data-song],.item[data-draft]'); const touch = e.pointerType !== 'mouse'; const pid = e.pointerId;
     if ((b && !e.shiftKey) || it) lp = setTimeout(() => { lp = null; buzz(22);
-      if (b && touch && canEdit()) { ghostUntil = Date.now() + 700; hold = { bid: b.dataset.bid, moved: false, pid, multi: !!(S.anchor || S.selKind === 'lines'), prev: { anchor: S.anchor, kind: S.selKind } }; holdAt = Date.now(); hpx = sx; hpy = sy; if (S.dock) closeDock(); $$('.bartools').forEach(x => x.remove()); hideLineTools(); S.sel = b.dataset.bid; S.slot = 0; S.typing = false; if (!hold.multi) { S.anchor = b.dataset.bid; S.selKind = 'bars'; S.rangeMode = false; } else { S.anchor = null; S.selKind = 'bars'; } render(); hold.bidStart = hold.bid; S.anchor = b.dataset.bid; dragPaint(); clearInterval(holdTimer); holdTimer = setInterval(holdTick, 40); return; }
+      if (b && touch && canEdit()) { ghostUntil = Date.now() + 700; hold = { bid: b.dataset.bid, moved: false, pid, multi: !!(S.anchor || S.selKind === 'lines'), prev: { anchor: S.anchor, kind: S.selKind } }; holdAt = Date.now(); hpx = sx; hpy = sy; if (S.dock) closeDock(); $$('.bartools').forEach(x => x.remove()); hideLineTools(); S.sel = b.dataset.bid; S.slot = 0; S.typing = false; S.selKind = 'bars'; S.rangeMode = false; S.anchor = b.dataset.bid; $$('.bar.sel,.bar.rsel').forEach(x => x.classList.remove('sel', 'rsel')); dragPaint(); cancelAnimationFrame(holdRaf); holdRaf = requestAnimationFrame(holdTick); return; }
       if (b) { ghostUntil = Date.now() + 700; if (S.anchor || S.selKind === 'lines') { S.sel = b.dataset.bid; render(); openBarSheet(); } else showLineTools(b.dataset.bid); } else if (it.dataset.song) openLibSheet(it.dataset.song); else openDraftSheet(); }, 480); });
   document.addEventListener('pointermove', e => { if (hold && e.pointerId === hold.pid) { hpx = e.clientX; hpy = e.clientY; holdAt2(); return; } if (lp && (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10)) { clearTimeout(lp); lp = null; } });
-  document.addEventListener('touchmove', e => { if (hold) e.preventDefault(); }, { passive: false });
-  const holdEnd = e => { if (!hold || (e.pointerId != null && e.pointerId !== hold.pid)) return; const h = hold; hold = null; clearInterval(holdTimer); ghostUntil = Date.now() + 500;
+  document.addEventListener('touchmove', e => { if (hold) { e.preventDefault(); const t = e.touches[0]; if (t) { hpx = t.clientX; hpy = t.clientY; } } }, { passive: false });
+  const holdEnd = e => { if (!hold || (e.pointerId != null && e.pointerId !== hold.pid)) return; const h = hold; hold = null; cancelAnimationFrame(holdRaf); ghostUntil = Date.now() + 500;
     if (e.type === 'pointercancel' && !h.moved) { S.anchor = null; render(); return; }
     if (h.moved) { render(); ensureVisible(); return; }
     S.sel = h.bid; if (h.multi) { S.anchor = h.prev.anchor; S.selKind = h.prev.kind; render(); openBarSheet(); } else { S.anchor = null; showLineTools(h.bid); } };
