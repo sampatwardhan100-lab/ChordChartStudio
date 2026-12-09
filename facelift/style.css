@@ -497,7 +497,8 @@ body.dockopen #selbarHost{display:none}
 .pgbrk{display:flex;align-items:center;gap:8px;margin:2px 0 10px;color:#64748b;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .pgbrk::before,.pgbrk::after{content:"";flex:1;border-top:2px dashed rgba(148,163,184,.55)}
 .linebar button.on{background:var(--accent);color:#fff}
-@media print{body *{visibility:hidden!important}}
+#printRoot{display:none}
+@media print{body>*:not(#printRoot){display:none!important}#printRoot{display:block!important}#printRoot img{display:block;width:210mm;height:297mm;page-break-after:always}#printRoot img:last-child{page-break-after:auto}@page{size:A4;margin:0}html,body{background:#fff!important;margin:0!important;height:auto!important;overflow:visible!important}}
 
 .thumb{flex:none;width:38px;height:50px;border-radius:5px;background:#fff;border:1px solid rgba(148,163,184,.45);display:grid;place-items:center;overflow:hidden;color:#cbd5e1;font-size:13px;margin-right:8px}
 .thumb img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
@@ -535,14 +536,14 @@ body.dockopen #selbarHost{display:none}
 
 /* barlines drawn as one overlay per boundary, centred on the line, so double bars and repeats stay clear */
 .bar.bov{border-left:0;border-right:0}
-.bar.bov.pl{padding-left:16px}.bar.bov.pr{padding-right:16px}
-.bar>i.bd{position:absolute;top:0;bottom:0;width:28px;pointer-events:none;z-index:3;background-repeat:no-repeat;background-size:100% 100%}
-.bar>i.bl{left:-14px}.bar>i.br{right:-14px}
-.t-s{background-image:linear-gradient(90deg,transparent 13px,currentColor 13px 15px,transparent 15px)}
-.t-d{background-image:linear-gradient(90deg,transparent 9px,currentColor 9px 11.5px,transparent 11.5px 16.5px,currentColor 16.5px 19px,transparent 19px)}
-.t-er{background-image:radial-gradient(circle 2.3px at 4.5px 38%,currentColor 96%,transparent),radial-gradient(circle 2.3px at 4.5px 62%,currentColor 96%,transparent),linear-gradient(90deg,transparent 9px,currentColor 9px 11px,transparent 11px 12px,currentColor 12px 16px,transparent 16px)}
-.t-sr{background-image:radial-gradient(circle 2.3px at 23.5px 38%,currentColor 96%,transparent),radial-gradient(circle 2.3px at 23.5px 62%,currentColor 96%,transparent),linear-gradient(90deg,transparent 12px,currentColor 12px 16px,transparent 16px 17px,currentColor 17px 19px,transparent 19px)}
-.t-rr{background-image:radial-gradient(circle 2.3px at 4.5px 38%,currentColor 96%,transparent),radial-gradient(circle 2.3px at 4.5px 62%,currentColor 96%,transparent),radial-gradient(circle 2.3px at 23.5px 38%,currentColor 96%,transparent),radial-gradient(circle 2.3px at 23.5px 62%,currentColor 96%,transparent),linear-gradient(90deg,transparent 10px,currentColor 10px 12.5px,transparent 12.5px 15.5px,currentColor 15.5px 18px,transparent 18px)}
+.bar.bov.pl{padding-left:0.8421em}.bar.bov.pr{padding-right:0.8421em}
+.bar>i.bd{position:absolute;top:0;bottom:0;width:1.474em;pointer-events:none;z-index:3;background-repeat:no-repeat;background-size:100% 100%}
+.bar>i.bl{left:-0.7368em}.bar>i.br{right:-0.7368em}
+.t-s{background-image:linear-gradient(90deg,transparent 0.6842em,currentColor 0.6842em 0.7895em,transparent 0.7895em)}
+.t-d{background-image:linear-gradient(90deg,transparent 0.4737em,currentColor 0.4737em 0.6053em,transparent 0.6053em 0.8684em,currentColor 0.8684em 1em,transparent 1em)}
+.t-er{background-image:radial-gradient(circle 0.1211em at 0.2368em 38%,currentColor 96%,transparent),radial-gradient(circle 0.1211em at 0.2368em 62%,currentColor 96%,transparent),linear-gradient(90deg,transparent 0.4737em,currentColor 0.4737em 0.5789em,transparent 0.5789em 0.6316em,currentColor 0.6316em 0.8421em,transparent 0.8421em)}
+.t-sr{background-image:radial-gradient(circle 0.1211em at 1.237em 38%,currentColor 96%,transparent),radial-gradient(circle 0.1211em at 1.237em 62%,currentColor 96%,transparent),linear-gradient(90deg,transparent 0.6316em,currentColor 0.6316em 0.8421em,transparent 0.8421em 0.8947em,currentColor 0.8947em 1em,transparent 1em)}
+.t-rr{background-image:radial-gradient(circle 0.1211em at 0.2368em 38%,currentColor 96%,transparent),radial-gradient(circle 0.1211em at 0.2368em 62%,currentColor 96%,transparent),radial-gradient(circle 0.1211em at 1.237em 38%,currentColor 96%,transparent),radial-gradient(circle 0.1211em at 1.237em 62%,currentColor 96%,transparent),linear-gradient(90deg,transparent 0.5263em,currentColor 0.5263em 0.6579em,transparent 0.6579em 0.8158em,currentColor 0.8158em 0.9474em,transparent 0.9474em)}
 .bar.lbr::before,.bar.rbr::after{content:none!important}
 
 /* PDF scores */
@@ -564,3 +565,6 @@ body.dockopen #selbarHost{display:none}
 #gprog i{display:block;height:100%;width:0;background:#22c55e}
 #gauto small{display:block;font-size:10px;font-weight:700;opacity:.8;line-height:1}
 #gauto.on{background:#16a34a;color:#fff}
+
+#gig .bar.bov.pl{padding-left:.95em}#gig .bar.bov.pr{padding-right:.95em}
+#gig .bar>i.bd{font-size:inherit}

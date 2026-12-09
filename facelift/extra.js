@@ -790,10 +790,12 @@
       try {
         const pages = window.CCSPDF.layout(clean, { getChord: F.vwChord }); const cv = window.CCSPDF.toCanvas(pages, 3), ph = cv.height / pages.length, imgs = [];
         for (let i = 0; i < pages.length; i++) { const c = document.createElement('canvas'); c.width = cv.width; c.height = ph; c.getContext('2d').drawImage(cv, 0, i * ph, cv.width, ph, 0, 0, cv.width, ph); imgs.push(c.toDataURL('image/jpeg', 0.93)); }
-        let fr = document.getElementById('printFrame'); if (fr) fr.remove(); fr = document.createElement('iframe'); fr.id = 'printFrame'; fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(fr);
-        const d = fr.contentWindow.document; d.open(); d.write('<!doctype html><title>' + esc(s.title || 'Chord chart') + '</title><style>@page{size:A4;margin:0}html,body{margin:0}img{display:block;width:210mm;height:297mm;page-break-after:always}img:last-child{page-break-after:auto}</style>' + imgs.map(u => '<img src="' + u + '">').join('')); d.close();
-        const go = () => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast('Printing is not available here. Use PDF instead.'); } };
-        const last = d.images[d.images.length - 1]; if (last && !last.complete) last.onload = () => setTimeout(go, 100); else setTimeout(go, 200);
+        // printed from the page itself (iOS Safari prints the whole page, not an iframe): everything else is hidden while printing
+        let pr = document.getElementById('printRoot'); if (pr) pr.remove(); pr = document.createElement('div'); pr.id = 'printRoot'; pr.innerHTML = imgs.map(u => '<img alt="" src="' + u + '">').join(''); document.body.appendChild(pr);
+        const clean2 = () => { const r = document.getElementById('printRoot'); if (r) r.remove(); window.removeEventListener('afterprint', clean2); };
+        window.addEventListener('afterprint', clean2); setTimeout(clean2, 120000);
+        const imgsEl = [...pr.querySelectorAll('img')]; await Promise.all(imgsEl.map(im => im.decode ? im.decode().catch(() => {}) : Promise.resolve()));
+        closeSheets(); setTimeout(() => { try { window.print(); } catch (e) { toast('Printing is not available here. Use PDF instead.'); clean2(); } }, 350);
       } catch (e) { console.error(e); toast('Could not prepare printing.'); }
     }
     else if (k === 'mid') { try { saveBlob(base + '.mid', window.CCSIO.songToMidi(clean), 'audio/midi'); toast('Saved ' + base + '.mid (chords, tempo and sections)'); } catch (e) { console.error(e); toast('Could not make the MIDI file.'); } }
