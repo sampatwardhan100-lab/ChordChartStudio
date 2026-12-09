@@ -291,7 +291,7 @@
   function practiceSheet() {
     prSync(); const el = mkSheet('sheetPractice', 'tall');
     el.innerHTML = '<div class="grab"></div><h2>Practice tools</h2>' + prBlock(false) +
-      '<div class="panel-h">Auto-scroll</div><label class="prchk"><input type="checkbox" data-pr="countin"' + (PR.countIn ? ' checked' : '') + '> Count in one bar before scrolling</label><label class="prspd">Speed <b id="prspd">' + PR.speed + '</b> px/s<input type="range" min="5" max="200" step="5" value="' + PR.speed + '" data-pr="speed"></label>' +
+      '<button class="btn alt" data-aud="1" style="margin:2px 0 6px"><i class="fas fa-file-audio"></i> Practice audio (backing track)</button><div class="panel-h">Auto-scroll</div><label class="prchk"><input type="checkbox" data-pr="countin"' + (PR.countIn ? ' checked' : '') + '> Count in one bar before scrolling</label><label class="prspd">Speed <b id="prspd">' + PR.speed + '</b> px/s<input type="range" min="5" max="200" step="5" value="' + PR.speed + '" data-pr="speed"></label>' +
       '<div class="legend" style="padding:6px 2px">Scrolling stops when you touch the chart. Changing the tempo here changes the song tempo, so the band sees it too.</div><button class="btn" data-pr="done" style="margin-top:6px">Done</button>';
     openSheet('#sheetPractice'); prPaint();
   }

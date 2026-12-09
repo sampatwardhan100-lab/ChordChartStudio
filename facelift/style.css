@@ -626,3 +626,10 @@ html[data-cstyle=cards] body.dark .bar:not(.sel){background:rgba(148,163,184,.16
 .ajbtn{min-width:34px;min-height:30px;border-radius:9px;background:var(--bg);font-size:15px;opacity:.55}.ajbtn.on{opacity:1;background:#fef3c7}
 .kpj{display:block;height:3px;background:#f59e0b;border-radius:2px;transform-origin:left;animation:kpj linear forwards;margin:0 0 4px}
 @keyframes kpj{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+
+/* practice audio */
+.aulist{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px}.aulist button{flex:none;max-width:70%;display:flex;gap:6px;align-items:center;padding:8px 12px;border-radius:12px;background:var(--bg);font-weight:700;font-size:13px}.aulist button.on{background:var(--accent);color:#fff}.aulist span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.auplayer{padding:6px 0}.autime{display:flex;align-items:center;gap:8px;font-size:12px;font-variant-numeric:tabular-nums}.autime input{flex:1;min-width:0}
+.aubtns{display:flex;justify-content:center;align-items:center;gap:14px;margin:10px 0}.aubtns button{width:52px;height:52px;border-radius:50%;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:16px}.aubtns small{font-size:9px;font-weight:800}.aubtns .big{width:68px;height:68px;font-size:24px;background:var(--accent);color:#fff}
+.auloop{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.auloop button{min-height:42px;border-radius:10px;background:var(--bg);font-weight:800}
+.aupitch{display:flex;align-items:center;justify-content:center;gap:14px}.aupitch button{width:44px;height:44px;border-radius:50%;background:var(--bg);font-size:20px;font-weight:800}
