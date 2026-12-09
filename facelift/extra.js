@@ -706,10 +706,10 @@
     const el = mkSheet('sheetIO'); const A = (k, ic, lab, off) => '<button data-io="' + k + '"' + (off ? ' disabled' : '') + '><i class="fas fa-' + ic + '"></i><span>' + lab + '</span></button>';
     const has = !!curSongNow(), canShare = !!navigator.share;
     el.innerHTML = '<div class="grab"></div><h2>Export &amp; import</h2><div class="legend" style="margin:0 0 6px">Send this chart out</div><div class="actions c3">' +
-      A('copy', 'copy', 'Copy as text', !has) + A('share', 'share-nodes', 'Share…', !has || !canShare) + A('txt', 'file-lines', 'Text file', !has) + A('cho', 'guitar', 'ChordPro', !has) + A('ccs', 'file-code', '.ccs file', !has) + A('json', 'download', 'JSON', !has) + A('pdf', 'file-pdf', 'PDF', !has) + A('jpg', 'image', 'Picture (JPG)', !has) + A('print', 'print', 'Print', !has) + '</div>' +
+      A('copy', 'copy', 'Copy as text', !has) + A('share', 'share-nodes', 'Share…', !has || !canShare) + A('txt', 'file-lines', 'Text file', !has) + A('cho', 'guitar', 'ChordPro', !has) + A('ccs', 'file-code', '.ccs file', !has) + A('json', 'download', 'JSON', !has) + A('pdf', 'file-pdf', 'PDF', !has) + A('jpg', 'image', 'Picture (JPG)', !has) + A('print', 'print', 'Print', !has) + A('mid', 'music', 'MIDI file', !has) + '</div>' +
       '<div class="legend" style="margin:12px 0 6px">Bring a chart in</div><div class="actions c3">' + A('file', 'folder-open', 'Open file') + A('paste', 'paste', 'Paste text') + '</div>' +
-      '<div class="legend" style="margin-top:10px">Files: .ccs, .json, ChordPro (.cho .crd .chordpro) and .txt. Imports become a new song in your library, or your draft if you are signed out.</div>' +
-      '<input type="file" id="ioFile" accept=".ccs,.json,.cho,.chordpro,.crd,.chopro,.txt,text/plain,application/json" multiple hidden>';
+      '<div class="legend" style="margin-top:10px">Files: .ccs, .json, ChordPro, .txt, MusicXML (.musicxml .xml .mxl) and MIDI (.mid). Imports become a new song in your library, or your draft if you are signed out.</div>' +
+      '<input type="file" id="ioFile" accept=".ccs,.json,.cho,.chordpro,.crd,.chopro,.txt,.mid,.midi,.xml,.musicxml,.mxl,text/plain,application/json,audio/midi" multiple hidden>';
     openSheet('#sheetIO');
   }
   function pasteSheet() {
@@ -768,15 +768,28 @@
         const last = d.images[d.images.length - 1]; if (last && !last.complete) last.onload = () => setTimeout(go, 100); else setTimeout(go, 200);
       } catch (e) { console.error(e); toast('Could not prepare printing.'); }
     }
+    else if (k === 'mid') { try { saveBlob(base + '.mid', window.CCSIO.songToMidi(clean), 'audio/midi'); toast('Saved ' + base + '.mid (chords, tempo and sections)'); } catch (e) { console.error(e); toast('Could not make the MIDI file.'); } }
     else if (k === 'json') { saveBlob(base + '.json', JSON.stringify(clean, null, 1), 'application/json'); toast('Saved ' + base + '.json'); }
   }
   document.addEventListener('change', async e => {
     const t = e.target; if (!t || t.id !== 'ioFile') return; const files = Array.from(t.files || []).slice(0, 50); t.value = '';
     const songs = []; let bad = 0;
-    for (const f of files) { try { if (/\.(pdf|jpe?g|png|webp|gif|bmp|mid|midi|xml|musicxml|mxl|gp\d?|gpx)$/i.test(f.name)) { bad++; continue; } const r = textToSongs(await f.text()); if (r.length) songs.push(...r); else bad++; } catch (x) { bad++; } }
-    if (!songs.length) { toast(bad ? 'Couldn’t read that file here yet (PDF, picture, MIDI and MusicXML come in a later step).' : 'No file chosen'); return; }
-    if (bad) toast(bad + ' file(s) skipped');
-    await importSongs(songs);
+    const notes = [];
+    for (const f of files) {
+      try {
+        if (/\.(pdf|jpe?g|png|webp|gif|bmp|gp\d?|gpx)$/i.test(f.name)) { bad++; continue; }
+        if (/\.(mid|midi|xml|musicxml|mxl)$/i.test(f.name)) {
+          const I = window.CCSIMP; if (!I) { bad++; continue; } let r;
+          if (/\.mxl$/i.test(f.name)) r = I.ccsMusicXmlSong(await I.ccsMxlToXml(new Uint8Array(await f.arrayBuffer())), C.getFreshSong, f.name);
+          else if (/\.(musicxml|xml)$/i.test(f.name)) r = I.ccsMusicXmlSong(await f.text(), C.getFreshSong, f.name);
+          else r = I.ccsMidiSong(new Uint8Array(await f.arrayBuffer()), C.getFreshSong, f.name);
+          const sg = C.sanitizeSong(r.song || r, C.getFreshSong); if (sg) { songs.push(sg); if (r.report && r.report.warnings && r.report.warnings[0]) notes.push(r.report.warnings[0]); } else bad++; continue;
+        }
+        const r = textToSongs(await f.text()); if (r.length) songs.push(...r); else bad++;
+      } catch (x) { bad++; const m = String(x && x.message); notes.push(m === 'nothing-found' ? 'No chords or bars found in ' + f.name : m === 'xml-timewise' ? f.name + ' is a timewise MusicXML file, not supported' : m.indexOf('midi') === 0 ? f.name + ' is not a MIDI file this app can read' : 'Could not read ' + f.name); }
+    }
+    if (!songs.length) { toast(notes[0] || (bad ? 'Couldn’t read that file here yet (PDF, pictures and Guitar Pro come in a later step).' : 'No file chosen')); return; }
+    await importSongs(songs); if (notes[0]) setTimeout(() => toast(notes[0]), 2200); else if (bad) setTimeout(() => toast(bad + ' file(s) skipped'), 2200);
   });
   F.ioSheet = ioSheet; F.textToSongs = textToSongs;
 

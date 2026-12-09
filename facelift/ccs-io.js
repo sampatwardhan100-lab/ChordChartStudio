@@ -122,5 +122,58 @@
       if (sc > bs) { bs = sc; best = s; } });
     return bs >= 0.6 ? best : null;
   }
-  window.CCSIO = { ccsMatchTitle, ccsSlotText, songToText, songToChordPro, parseChordPro: parseChordProSafe, rawParseChordPro: parseChordPro, parsePlainChords, ccsParseBundle, ccsCountSong };
+
+  /* ---------- chart -> MIDI (chords as block voicings, bass note, tempo, time signature, section markers) ---------- */
+  const PCS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  function chordNotes(raw) {
+    let c = String(raw || '').replace(/_H|_S|_T|\./g, '').trim(); if (!c) return null;
+    const m = /^([A-G])([#b♯♭]?)(.*)$/.exec(c); if (!m) return null; let root = PCS[m[1]] + (m[2] === '#' || m[2] === '♯' ? 1 : (m[2] === 'b' || m[2] === '♭') ? -1 : 0), q = m[3], bass = null;
+    const si = q.indexOf('/'); if (si >= 0) { const bm = /^([A-G])([#b♯♭]?)/.exec(q.slice(si + 1)); if (bm) bass = PCS[bm[1]] + (bm[2] === '#' || bm[2] === '♯' ? 1 : (bm[2] === 'b' || bm[2] === '♭') ? -1 : 0); q = q.slice(0, si); }
+    q = q.replace(/\(|\)/g, '').replace('♭', 'b').replace('♯', '#');
+    let iv; const has = r => r.test(q);
+    if (has(/^(m7b5|ø)/)) iv = [0, 3, 6, 10]; else if (has(/^(dim7|°7)/)) iv = [0, 3, 6, 9]; else if (has(/^(dim|°)/)) iv = [0, 3, 6];
+    else if (has(/^(aug|\+)/)) iv = [0, 4, 8]; else if (has(/^(maj9|M9)/)) iv = [0, 4, 7, 11, 14]; else if (has(/^(maj7|M7|Δ|△)/)) iv = [0, 4, 7, 11];
+    else if (has(/^(min9|m9)/)) iv = [0, 3, 7, 10, 14]; else if (has(/^(min7|m7|-7)/)) iv = [0, 3, 7, 10]; else if (has(/^(m6|min6)/)) iv = [0, 3, 7, 9]; else if (has(/^(min|m|-)(?!aj)/)) iv = [0, 3, 7];
+    else if (has(/^13/)) iv = [0, 4, 7, 10, 21]; else if (has(/^11/)) iv = [0, 4, 7, 10, 17]; else if (has(/^9/)) iv = [0, 4, 7, 10, 14]; else if (has(/^7sus/)) iv = [0, 5, 7, 10]; else if (has(/^7/)) iv = [0, 4, 7, 10];
+    else if (has(/^sus2/)) iv = [0, 2, 7]; else if (has(/^sus/)) iv = [0, 5, 7]; else if (has(/^6/)) iv = [0, 4, 7, 9]; else iv = [0, 4, 7];
+    if (has(/add9/) && iv.indexOf(14) < 0) iv = iv.concat(14);
+    if (has(/b5/) && iv.indexOf(6) < 0 && iv.indexOf(7) >= 0) iv = iv.map(x => x === 7 ? 6 : x);
+    if (has(/#5/) && iv.indexOf(8) < 0 && iv.indexOf(7) >= 0) iv = iv.map(x => x === 7 ? 8 : x);
+    return { root: ((root % 12) + 12) % 12, bass: bass == null ? null : ((bass % 12) + 12) % 12, iv };
+  }
+  function songToMidi(song) {
+    const DIV = 480, v = n => { const b = [n & 127]; n >>= 7; while (n > 0) { b.unshift((n & 127) | 128); n >>= 7; } return b; };
+    const be = (n, k) => { const o = []; for (let i = k - 1; i >= 0; i--) o.push((n >> (8 * i)) & 255); return o; };
+    const str = t => Array.from(unescape(encodeURIComponent(String(t)))).map(c => c.charCodeAt(0));
+    const tempo = Math.min(300, Math.max(30, parseInt(song.tempo, 10) || 120)); const mpq = Math.round(60000000 / tempo);
+    let ts = String(song.timeSignature || '4/4'), tm = /^(\d+)\/(\d+)$/.exec(ts) || [0, 4, 4], num = +tm[1] || 4, den = +tm[2] || 4; let p2 = 0; while ((1 << p2) < den) p2++;
+    const meta = [0, 255, 3, ...v(Math.min(60, String(song.title || 'Chart').length)), ...str(String(song.title || 'Chart').slice(0, 60)), 0, 255, 81, 3, ...be(mpq, 3), 0, 255, 88, 4, num, p2, 24, 8, 0, 255, 47, 0];
+    const barTicks = Math.round(DIV * 4 * num / den);
+    const trk = []; let last = 0; const ev = (tick, bytes) => { trk.push([...v(tick - last), ...bytes]); last = tick; };
+    trk.push([0, 255, 3, 6, ...str('Chords')]); trk.push([0, 192, 4]); // program: electric piano
+    const items = []; let tick = 0;
+    (song.sections || []).forEach(sec => {
+      const flat = []; (sec.lines || []).forEach(l => l.forEach(b => flat.push(b)));
+      const out = []; let st = 0;
+      flat.forEach(b => { if (b.leftBar === '|:') st = out.length; out.push(b); if (b.rightBar === ':|') { const extra = Math.max(1, Math.min(7, (parseInt(b.repeatCount, 10) || 2) - 1)); const rep = out.slice(st); for (let r = 0; r < extra; r++) rep.forEach(x => out.push(x)); st = out.length; } });
+      items.push({ marker: sec.name || '', tick }); out.forEach(b => { items.push({ bar: b, tick }); tick += barTicks; });
+    });
+    const notes = [];
+    items.forEach(it => {
+      if (it.marker != null && !it.bar) { notes.push({ tick: it.tick, meta: [255, 6, ...v(String(it.marker).slice(0, 40).length), ...str(String(it.marker).slice(0, 40))] }); return; }
+      const slots = (it.bar.slots && it.bar.slots.length ? it.bar.slots : ['']); const sl = barTicks / slots.length;
+      slots.forEach((raw, k) => {
+        const c = chordNotes(raw); if (!c) return; const t0 = Math.round(it.tick + k * sl); const short = /_S/.test(raw); const dur = Math.round(sl * (short ? 0.5 : 0.96));
+        const ns = [36 + (c.bass == null ? c.root : c.bass)]; const base = 60 + c.root - (c.root > 6 ? 12 : 0); c.iv.forEach(x => ns.push(base + x));
+        Array.from(new Set(ns)).forEach((n, ni) => { notes.push({ tick: t0, on: [144, n, ni < 1 ? 92 : 74] }); notes.push({ tick: t0 + dur, on: [128, n, 0] }); });
+      });
+    });
+    notes.sort((a, b) => a.tick - b.tick || ((a.on && a.on[0] === 128 ? 0 : 1) - (b.on && b.on[0] === 128 ? 0 : 1)));
+    notes.forEach(n => { if (n.meta) ev(n.tick, n.meta); else ev(n.tick, n.on); });
+    ev(Math.max(last, tick), [255, 47, 0]);
+    const chunk = (id, data) => [...str(id), ...be(data.length, 4), ...data];
+    const t0 = chunk('MTrk', meta), t1 = chunk('MTrk', [].concat(...trk));
+    return new Uint8Array([...chunk('MThd', [...be(1, 2), ...be(2, 2), ...be(DIV, 2)]), ...t0, ...t1]);
+  }
+  window.CCSIO = { songToMidi, chordNotes, ccsMatchTitle, ccsSlotText, songToText, songToChordPro, parseChordPro: parseChordProSafe, rawParseChordPro: parseChordPro, parsePlainChords, ccsParseBundle, ccsCountSong };
 })();

@@ -27,3 +27,7 @@ Things found while building the facelift. Classic is **not** changed. Ask for an
 
 ## 7o (setlist extras)
 - Classic's `ccsNorm` (setlist "Build from a list of titles") turns an apostrophe into a space, so a pasted "whats going on" does not match the song "What's Going On" (curly ’ too). Fix: strip `'`, `’`, `‘` before the other replacements. Facelift's `ccs-io.js` already does.
+
+## 7r (MIDI / MusicXML)
+- Classic has no "export chart as MIDI". Facelift 7r adds one (`songToMidi` in `ccs-io.js`: block chords + bass, tempo, time signature, section markers, repeats expanded). Classic's MIDI/MusicXML importers were copied unchanged into `ccs-imp.js`.
+- Classic's MIDI reader splits a 3/4 bar with two chords into eight slots instead of two (the 1.5-beat grid does not fit its 1/2/4/8 slot search). Minor; seen only on odd divisions.
