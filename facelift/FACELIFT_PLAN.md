@@ -8,7 +8,7 @@
 5. Each phase runs the existing regression tests plus an overflow scan at the three phone widths before it is published.
 
 ## Direction (changed 8 Dec 2026)
-The facelift is the new design from `index.html`, with Classic's real features wired into it one stage at a time. Re-skinning the old screens (`retrofit/`) was tried and dropped because it still looked and behaved like Classic.
+The facelift is the new design from `index.html`, with Classic's real features wired into it one stage at a time.
 
 ## Stages
 | Stage | What gets real | Done when |
@@ -71,5 +71,5 @@ Still not in the facelift: setlist sharing, PDF-in-sheet, imports/export formats
 - Cache-busting query strings on all assets; version shown in More sheet.
 
 ## New direction (alpha.7 → step 1)
-Rebuilding features in a new codebase kept missing Classic's behaviour. The facelift is now **Classic's own code** (`index.html`, version `11.1.4-facelift.N`) restyled step by step. alpha.7 is kept in `alpha7/` as a reference for pieces worth porting (drag-expand keypad, range/line selection, Gig mode). See `PARITY.md`.
+The facelift is the alpha.7 design. Classic's real logic is read as reference and its features are ported into it one stage at a time. See `PARITY.md`.
 Steps: 1 base copy ✔ · 2 design tokens + tab bar + header · 3 library/setlists · 4 chart screen + keypad · 5 Gig · 6 port alpha.7 improvements.
