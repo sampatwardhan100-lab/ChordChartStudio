@@ -337,6 +337,7 @@
       return '<div class="setbar"><button class="chip" data-sl="back">‹ Setlists</button><span class="grow"></span>' + (ed ? '<button class="chip" data-sl="rename" data-id="' + esc(d.id) + '">Rename</button>' : '') + '</div>' +
         '<h2 class="settitle">' + esc(d.title) + '</h2><div class="legend" style="padding:0 2px 8px">' + items.length + ' song' + (items.length === 1 ? '' : 's') + ' · by ' + esc(d.ownerName || '') + '</div>' +
         '<div class="saverow"><button class="btn" data-sl="perform" data-id="' + esc(d.id) + '"' + (items.length ? '' : ' disabled') + '><i class="fas fa-guitar"></i> Perform</button>' + (ed ? '<button class="btn alt" data-sl="add" data-id="' + esc(d.id) + '"><i class="fas fa-plus"></i> Add songs</button>' : '<span></span>') + '</div>' +
+        '<div class="saverow"><button class="btn alt" data-sl="share" data-id="' + esc(d.id) + '"><i class="fas fa-user-group"></i> Share</button><button class="btn alt" data-sl="offline" data-id="' + esc(d.id) + '"' + (items.length ? '' : ' disabled') + '><i class="fas fa-cloud-arrow-down"></i> <span id="slOffTxt">Save offline</span></button></div>' +
         '<div class="card slist" style="padding:4px 8px">' + (items.length ? items.map((it, i) => '<div class="rowline" data-slidx="' + i + '">' + (ed && items.length > 1 ? '<span class="grip" data-grip="' + esc(it.id) + '" role="button" aria-label="Hold and drag to reorder ' + esc(it.title) + '">⠿</span>' : '') + '<b style="width:24px;color:var(--ink3)">' + (i + 1) + '</b><button class="grow" data-sl="song" data-sid="' + esc(it.songId) + '" style="text-align:left"><b>' + esc(it.title) + '</b><small>' + esc(it.artist || '') + (it.key ? ' · ' + esc(it.key) : '') + '</small></button>' +
           (ed ? '<select data-sl="capo" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '" aria-label="Capo">' + Array.from({ length: 12 }, (_, c) => '<option value="' + c + '"' + ((+it.capo || 0) === c ? ' selected' : '') + '>' + (c ? 'Capo ' + c : 'No capo') + '</option>').join('') + '</select><button class="mini-btn" data-sl="up" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="Move up">▲</button><button class="mini-btn" data-sl="down" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '"' + (i === items.length - 1 ? ' disabled' : '') + ' aria-label="Move down">▼</button><button class="mini-btn d" data-sl="rm" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '" aria-label="Remove">✕</button>' : '') + '</div>').join('') : '<div class="list-empty">No songs yet. Tap Add songs.</div>') + '</div>' +
         '<div class="card" style="padding:8px"><button class="btn alt" style="margin:0" data-sl="' + (own ? 'delete' : 'leave') + '" data-id="' + esc(d.id) + '">' + (own ? 'Delete this setlist' : 'Leave this setlist') + '</button></div>';
@@ -375,6 +376,8 @@
         case 'up': case 'down': await slEdit(d.id, items => { const i = items.findIndex(x => x.id === d.item), j = i + (d.sl === 'up' ? -1 : 1); if (i < 0 || j < 0 || j >= items.length) return items; const t = items[i]; items[i] = items[j]; items[j] = t; return items; }); break;
         case 'rm': await slEdit(d.id, items => items.filter(x => x.id !== d.item)); break;
         case 'song': closeSheets(); F.openCloud(d.sid); break;
+        case 'share': slShareSheet(d.id); break;
+        case 'offline': await slOffline(d.id); break;
         case 'perform': { const sl = L.lists.find(x => x.id === d.id); if (sl) gigOpen({ setlist: sl, idx: 0 }); break; }
         case 'delete': confirmSheet('Delete this setlist for everyone?', 'Delete', async () => { try { await f.deleteDoc(f.doc(f.db, SETLISTS, d.id)); L.open = null; L.doc = null; toast('Setlist deleted'); paintSet(); } catch (e) { err(e); } }); break;
         case 'leave': confirmSheet('Leave this setlist?', 'Leave', async () => { try { await f.updateDoc(f.doc(f.db, SETLISTS, d.id), { ['members.' + S.user.uid]: f.deleteField(), memberUids: f.arrayRemove(S.user.uid) }); L.open = null; L.doc = null; paintSet(); } catch (e) { err(e); } }); break;
@@ -536,6 +539,7 @@
   /* ---------------------------------------------------------- click hook */
   F.HOOKS.push((e, t, d) => {
     if (d.vw) { viewAct(d); return true; }
+    if (d.ss && t.tagName === 'BUTTON') { slShareAct(d); return true; }
     if (d.pr) { if (t.tagName === 'INPUT') return true; prAct(d, t); return true; }
     if (e.target.closest && e.target.closest('#gig')) return true;
     if (d.ask) { if (d.ask === 'yes') { const fn = yesFn; yesFn = null; closeSheets(); fn && fn(); } else closeSheets(); return true; }
@@ -579,6 +583,7 @@
     const t = e.target; if (!t.dataset) return;
     if (t.dataset.sh === 'role') { fb().updateDoc(fb().doc(fb().db, SONGS, t.dataset.id), { ['members.' + t.dataset.uid + '.role']: t.value }).then(() => toast('Role changed')).catch(err); }
     else if (t.dataset.sh === 'linkrole') { fb().updateDoc(fb().doc(fb().db, SONGS, t.dataset.id), { linkRole: t.value }).then(() => toast('Link access updated')).catch(err); }
+    else if (t.dataset.ss === 'linkrole') { const id = t.dataset.id; f2().updateDoc(f2().doc(f2().db, SETLISTS, id), { linkRole: t.value }).then(() => { const v = t.value; [L.doc].concat(L.lists).forEach(o => { if (o && o.id === id) o.linkRole = v; }); slShareSheet(id); }).catch(err); }
     else if (t.dataset.sl === 'capo') { slEdit(t.dataset.id, items => items.map(i => i.id === t.dataset.item ? Object.assign({}, i, { capo: +t.value }) : i)).catch(err); }
   });
   document.addEventListener('input', e => {
@@ -587,6 +592,55 @@
     else if (t.dataset && t.dataset.bptempo) { const v = t.value.replace(/[^0-9]/g, '').slice(0, 3); if (v !== t.value) t.value = v; const n = +v; if (v && (n < 20 || n > 400)) return; mutate(s => { const p = locate(s, S.sel); if (!p) return false; const b = s.sections[p.si].lines[p.li][p.bi]; if (v) b.tempo = v; else delete b.tempo; }, { noHist: !!F.__bpt2 }); F.__bpt2 = true; }
     else if (t.dataset && t.dataset.bptext) { const v = t.value; mutate(s => { const p = locate(s, S.sel); if (!p) return false; const b = s.sections[p.si].lines[p.li][p.bi]; if (v) b.topText = v.slice(0, 40); else delete b.topText; }, { noHist: !!F.__bpt }); F.__bpt = true; }
   });
+
+
+  /* ---------------------------------------------------------- setlist sharing + offline (from Classic) */
+  const f2 = () => fb();
+  const slLink = id => new URL('../', location.href).href.replace(/\/$/, '/') + '?setlist=' + id;
+  function slShareSheet(id) {
+    const d = (L.doc && L.doc.id === id) ? L.doc : L.lists.find(x => x.id === id); if (!d) { toast('Setlist not found.'); return; }
+    const el = mkSheet('sheetSlShare', 'tall'); const own = d.ownerUid === S.user.uid; const members = Object.entries(d.members || {}); const link = slLink(id); const lr = d.linkRole || 'off';
+    el.innerHTML = '<div class="grab"></div><h2>Share “' + esc(d.title || 'Setlist') + '”</h2>' +
+      '<div class="panel-h">People</div>' + members.map(([uid, m]) => '<div class="rowline"><span class="art" style="width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:' + C.colorFor(uid) + ';color:#fff;font-weight:800">' + esc(C.initials(m.name || m.email || '?')) + '</span><span class="grow"><b>' + esc(m.name || m.email || '') + (uid === S.user.uid ? ' (you)' : '') + '</b><small>' + esc(m.email || '') + '</small></span><span class="badge">' + esc(m.role) + '</span>' + (own && uid !== S.user.uid ? '<button class="mini-btn d" data-ss="remove" data-id="' + esc(id) + '" data-uid="' + esc(uid) + '" aria-label="Remove">✕</button>' : '') + '</div>').join('') +
+      (own ? '<div class="panel-h" style="margin-top:12px">Anyone with the link (signed in)</div><div class="rowline" style="border:0"><select data-ss="linkrole" data-id="' + esc(id) + '"><option value="off"' + (lr === 'off' ? ' selected' : '') + '>Cannot open</option><option value="viewer"' + (lr === 'viewer' ? ' selected' : '') + '>Can view</option><option value="editor"' + (lr === 'editor' ? ' selected' : '') + '>Can edit</option></select></div>' : '') +
+      (lr !== 'off' ? '<div class="rowline" style="border:0"><input class="fld" readonly value="' + esc(link) + '" style="margin:0;height:40px;font-size:13px" onfocus="this.select()"><button class="mini-btn" data-ss="copy" data-link="' + esc(link) + '">Copy</button></div>' : (own ? '<div class="legend">Turn on link access to get a link you can send to the band.</div>' : '')) +
+      (own ? '<button class="btn alt" data-ss="songs" data-id="' + esc(id) + '" style="margin-top:10px"' + (members.length < 2 ? ' disabled' : '') + '>Give everyone access to my songs here</button><div class="legend">Members can only open songs they have access to. This shares the songs you own; ask other owners to share theirs.</div>' : '') +
+      '<div class="legend" style="margin-top:6px">The link opens in the main Chord Chart Studio, same as song links.</div><button class="btn" data-ss="done" style="margin-top:6px">Done</button>';
+    openSheet('#sheetSlShare');
+  }
+  async function slShareAct(d) {
+    const f = fb(), id = d.id;
+    try {
+      if (d.ss === 'done') { closeSheets(); return; }
+      if (d.ss === 'copy') { try { await navigator.clipboard.writeText(d.link); toast('Link copied'); } catch (e) { toast('Select the link and copy it'); } return; }
+      if (d.ss === 'remove') { await f.updateDoc(f.doc(f.db, SETLISTS, id), { ['members.' + d.uid]: f.deleteField(), memberUids: f.arrayRemove(d.uid) }); setTimeout(() => slShareSheet(id), 250); return; }
+      if (d.ss === 'songs') {
+        const sl = L.lists.find(x => x.id === id); if (!sl) return; let shared = 0, skipped = 0;
+        for (const it of sl.items || []) { try {
+          const sn = await f.getDoc(f.doc(f.db, SONGS, it.songId)); if (!sn.exists()) { skipped++; continue; } const s = sn.data(); if (s.ownerUid !== S.user.uid) { skipped++; continue; }
+          for (const uid of Object.keys(sl.members || {})) { if (s.members && s.members[uid]) continue; const m = sl.members[uid]; await f.updateDoc(f.doc(f.db, SONGS, it.songId), { ['members.' + uid]: { role: m.role === 'viewer' ? 'viewer' : 'editor', name: m.name || '', email: m.email || '' }, memberUids: f.arrayUnion(uid) }); shared++; }
+        } catch (e) { skipped++; } }
+        toast(shared ? 'Gave access to ' + shared + ' song share(s)' + (skipped ? '; ' + skipped + ' song(s) belong to someone else' : '') : 'Everyone already has access' + (skipped ? '; ' + skipped + ' song(s) belong to someone else' : ''));
+      }
+    } catch (e) { err(e); }
+  }
+  // reading each song once puts it in the device's offline store, so the whole setlist opens without internet
+  let offBusy = false;
+  async function slOffline(id) {
+    if (offBusy) return; const sl = L.lists.find(x => x.id === id); if (!sl) return; const f = fb(); const items = sl.items || []; let done = 0, bad = 0; offBusy = true;
+    const t = () => $('#slOffTxt'); const set = s => { const e = t(); if (e) e.textContent = s; };
+    for (const it of items) { try { const sn = await f.getDoc(f.doc(f.db, SONGS, it.songId)); if (sn.exists()) done++; else bad++; } catch (e) { bad++; } set('Saving ' + (done + bad) + '/' + items.length + '…'); }
+    offBusy = false; set('Save offline');
+    toast(bad ? done + ' of ' + items.length + ' saved. ' + bad + ' could not be fetched; check your connection and try again.' : 'All ' + items.length + ' songs are saved on this device. They will open without internet.');
+  }
+  async function handleSetlistLink() {
+    const id = new URLSearchParams(location.search).get('setlist'); if (!id || !S.user || handleSetlistLink.done) return; handleSetlistLink.done = true; const f = fb();
+    try {
+      const sn = await f.getDoc(f.doc(f.db, SETLISTS, id)); if (!sn.exists()) throw Object.assign(new Error('nf'), { code: 'not-found' }); const d = sn.data();
+      if (!(d.memberUids || []).includes(S.user.uid)) { if (!d.linkRole || d.linkRole === 'off') throw Object.assign(new Error('pd'), { code: 'permission-denied' }); await f.updateDoc(f.doc(f.db, SETLISTS, id), { ['members.' + S.user.uid]: { role: d.linkRole, name: uname(), email: C.cleanEmail(S.user.email) }, memberUids: f.arrayUnion(S.user.uid) }); }
+      history.replaceState(null, '', location.pathname); L.open = id; L.doc = L.lists.find(x => x.id === id) || Object.assign({ id }, d); F.showView('set'); paintSet(); toast('Setlist opened');
+    } catch (e) { history.replaceState(null, '', location.pathname); toast(/permission|not-found/.test(String(e.code)) ? 'You don’t have access to that setlist. Ask the owner to turn on link access.' : C.friendlyError(e)); }
+  }
 
   /* ---------------------------------------------------------- link join (?song=) */
   async function handleLink() {
@@ -599,8 +653,8 @@
       history.replaceState(null, '', location.pathname); F.openCloud(id);
     } catch (e) { history.replaceState(null, '', location.pathname); toast(/permission/.test(String(e.code)) ? 'You don’t have access to that song yet. Ask the owner to invite ' + (S.user.email || 'you') + '.' : C.friendlyError(e)); }
   }
-  window.addEventListener('ccsuser', () => { slSubscribe(); handleLink(); });
+  window.addEventListener('ccsuser', () => { slSubscribe(); handleLink(); handleSetlistLink(); });
 
   Object.assign(F, { draftSheet, gigStart, libSheet, newSong: newSongSheet, lineSheet, barProps, onSetlistView: () => { paintSet(); }, gigOpen, youExtra, gigOn: false });
-  if (S.user) { slSubscribe(); handleLink(); }
+  if (S.user) { slSubscribe(); handleLink(); handleSetlistLink(); }
 })();
