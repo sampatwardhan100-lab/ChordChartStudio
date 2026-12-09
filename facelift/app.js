@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.7f';
+  const VERSION = '12.0.0-alpha.7g';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -311,17 +311,25 @@
   function addSection() { mutate(s => { const n = Math.max(1, Math.min(8, s.barsPerLine || 4)); s.sections.push({ id: Date.now(), name: 'Section ' + (s.sections.length + 1), lines: [Array.from({ length: n }, emptyBar)] }); }); }
 
   /* ------------------------------------------------------------ chord helpers */
+  // slot marks (same codes as Classic): _H hold, _S stop, _T tie to next, '.' dotted
+  function splitMods(ch) { let base = String(ch || ''), mods = ''; ['_H', '_S', '_T'].forEach(m => { if (base.indexOf(m) >= 0) { base = base.replace(m, ''); mods += m; } }); if (base.indexOf('.') >= 0) { base = base.replace('.', ''); mods += '.'; } return { base, mods }; }
   function fmtChord(ch) {
+    if (!ch) return '';
+    const { base, mods } = splitMods(ch); if (!mods) return fmtBase(base);
+    const has = m => mods.indexOf(m) >= 0;
+    return '<span class="cm' + (has('_T') ? ' tie' : '') + '">' + (has('_H') ? '<sup class="mk">H</sup>' : has('_S') ? '<sup class="mk">S</sup>' : '') + fmtBase(base) + (has('.') ? '<b class="dot">.</b>' : '') + '</span>';
+  }
+  function fmtBase(ch) {
     if (!ch) return '';
     const m = /^([A-G])([#b♯♭]?)(.*)$/.exec(ch);
     if (!m) return esc(ch);
     const acc = m[2] === '#' ? '♯' : m[2] === 'b' ? '♭' : m[2];
     let rest = m[3] || '', slash = '';
     const si = rest.indexOf('/'); if (si >= 0) { slash = rest.slice(si); rest = rest.slice(0, si); }
-    const sl = slash ? '<small>/</small>' + fmtChord(slash.slice(1)) : '';
+    const sl = slash ? '<small>/</small>' + fmtBase(slash.slice(1)) : '';
     return esc(m[1] + acc) + (rest ? '<small>' + esc(rest) + '</small>' : '') + sl;
   }
-  function parseChord(ch) { const m = /^([A-G][#b]?)([^/]*)(?:\/([A-G][#b]?))?$/.exec(ch || ''); return m ? { root: m[1], q: m[2] || '', bass: m[3] || '' } : { root: '', q: '', bass: '' }; }
+  function parseChord(ch) { const { base, mods } = splitMods(ch); const m = /^([A-G][#b]?)([^/]*)(?:\/([A-G][#b]?))?$/.exec(base || ''); return m ? { root: m[1], q: m[2] || '', bass: m[3] || '', mods } : { root: '', q: '', bass: '', mods: '' }; }
   const SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
   const QUALS = ['', 'm', '7', 'maj7', 'm7', '6', '9', 'sus4', 'sus2', 'dim', 'aug', 'm7b5', 'add9', '5'];
   const pretty = n => n.replace('#', '♯').replace(/^([A-G])b$/, '$1♭');
@@ -560,7 +568,7 @@
   /* ------------------------------------------------------------ keypad (bottom dock on phones, side panel on wide landscape) */
   const isWide = () => matchMedia('(min-width:700px) and (orientation:landscape)').matches || matchMedia('(min-width:1100px)').matches;
   function applyWide() { const w = isWide(); document.body.classList.toggle('wide', w); if (w && S.dock) closeDock(); render(); }
-  const chordStr = k => k.root ? k.root + k.q + (k.bass ? '/' + k.bass : '') : '';
+  const chordStr = k => k.root ? k.root + k.q + (k.bass ? '/' + k.bass : '') + (k.mods || '') : '';
   const slotsOf = b => (b.slots && b.slots.length ? b.slots : ['']);
   const QUALS_X = QUALS.concat(['m6', 'maj9', 'm9', '11', '13', '7sus4', 'dim7', '7b9', '7#9', '7b5', 'add11', 'mmaj7', 'maj7#11', 'm11']);
   function kpHTML(mode) {
@@ -577,12 +585,13 @@
     if (!inline && S.dockTab === 'edit') return h + editPanelHTML({ cols: 4 });
     if (full) [ci - 1, ci, ci + 1].forEach(k => { const x = flat[k]; if (!x) return; h += '<div class="kpline' + (k !== ci ? ' dim' : '') + '" style="grid-template-columns:repeat(' + Math.max(1, x.l.length) + ',minmax(0,1fr))">' + x.l.map((b, i) => '<div class="mini' + (b.bid === S.sel ? ' on' : '') + '" data-sb="' + esc(b.bid) + '"><i>' + (x.n0 + i + 1) + '</i>' + slotsOf(b).map((t, q) => '<span class="ms' + (b.bid === S.sel && q === S.slot ? ' on' : '') + '" data-ms="' + q + '">' + (t ? fmtChord(t) : '·') + '</span>').join('') + '</div>').join('') + '</div>'; });
     h += '<div class="kprow"><span class="now">' + (slots[S.slot] ? fmtChord(slots[S.slot]) : '<em>empty</em>') + '</span><div class="chips">' + slots.map((x, i) => '<button data-sl="' + i + '"' + (i === S.slot ? ' class="on"' : '') + '>' + (i + 1) + '</button>').join('') + (slots.length < 8 ? '<button data-addslot="1" aria-label="Add slot">+</button>' : '') + (slots.length > 1 ? '<button data-delslot="1" aria-label="Remove slot" style="color:var(--danger)">−</button>' : '') + '</div></div>';
-    if (S.typeMode) h += '<div class="kptype"><input id="kpText" class="fld" value="' + esc(slots[S.slot] || '') + '" placeholder="Type a chord, e.g. F#m7, then Enter" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next"></div>';
+    if (S.typeMode) h += '<div class="kptype"><input id="kpText" class="fld" value="' + esc(splitMods(slots[S.slot] || '').base) + '" placeholder="Type a chord, e.g. F#m7, then Enter" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next"></div>';
     const R = S.flat ? FLAT : SHARP;
     h += '<div class="keys roots">' + R.map(r => '<button data-r="' + r + '"' + (r === S.kp.root ? ' class="on"' : '') + '>' + pretty(r) + '</button>').join('') + '</div>';
     const bassRow = '<div class="keys bass"><button class="q' + (!S.kp.bass ? ' on' : '') + '" data-b="">no bass</button>' + R.map(r => '<button class="q' + (r === S.kp.bass ? ' on' : '') + '" data-b="' + r + '">/' + pretty(r) + '</button>').join('') + '</div>';
     const qualRow = '<div class="keys quals">' + (ext ? QUALS_X : QUALS).map(q => '<button class="q' + (q === S.kp.q && S.kp.root ? ' on' : '') + '" data-q="' + q + '">' + (q || 'maj') + '</button>').join('') + '</div>';
     if (ext) h += qualRow + bassRow; else h += S.bassMode ? bassRow : qualRow;
+    { const mm = S.kp.mods || ''; const M = (m, lab, tip) => '<button class="q' + (mm.indexOf(m) >= 0 ? ' on' : '') + '" data-mod="' + m + '" title="' + tip + '">' + lab + '</button>'; h += '<div class="keys marks">' + M('_H', 'Hold', 'Hold this chord') + M('_S', 'Stop', 'Stop (short hit)') + M('.', 'Dot', 'Dotted') + M('_T', 'Tie', 'Tie to the next chord') + '</div>'; }
     h += '<div class="krow" style="--kc:' + (ext ? 6 : 7) + '"><button data-k="prev">‹ Bar</button><button data-k="next">Bar ›</button>' + (ext ? '' : '<button data-k="bassmode"' + (S.bassMode ? ' class="on"' : '') + '>/ Bass</button>') + '<button data-k="flat">♯/♭</button><button data-k="same" aria-label="Repeat previous chord">%</button><button data-k="type"' + (S.typeMode ? ' class="on"' : '') + ' aria-label="Type with the device keyboard">⌨</button><button data-k="clear" class="clr">⌫</button></div>';
     return h;
   }
@@ -611,6 +620,12 @@
     if (S.view !== 'chart') showView('chart');
     if (!S.sel) { const ids = allBids(); if (!ids.length) return; S.sel = ids[0]; S.slot = 0; S.typing = false; render(); }
     if (!document.body.classList.contains('wide')) openDock(); else paintKp();
+  }
+  function toggleMod(mod) {
+    const sb = selBar(); if (!sb) { toast('Tap a bar first.'); return; } const cur = slotsOf(sb.bar)[S.slot] || ''; if (!cur) { toast('Type a chord first.'); return; }
+    const { base, mods } = splitMods(cur); let m = mods.split(/(?=_|\.)/).filter(Boolean); const on = m.includes(mod);
+    m = m.filter(x => x !== mod); if (!on) { if (mod === '_H') m = m.filter(x => x !== '_S'); if (mod === '_S') m = m.filter(x => x !== '_H'); m.push(mod); }
+    S.typing = false; setSlotText(S.sel, S.slot, base + m.join('')); buzz(6);
   }
   function applyKp() { if (!S.sel) return; S.typing = false; setSlotText(S.sel, S.slot, chordStr(S.kp)); buzz(6); }
   function setSel(bid, slot, quiet) { S.sel = bid; S.slot = slot || 0; S.typing = false; if (!S.keepAnchor) { S.anchor = null; S.selKind = 'bars'; S.rangeMode = false; } render(); ensureVisible(); if (!quiet) buzz(5); }
@@ -909,12 +924,13 @@
     if (d.op) { doOp(d.op, !!t.closest('#sheetBar')); return; }
     if (d.dk) { S.dockTab = d.dk; paintKp(); return; }
     if (d.sk) { selectGroup('kind-' + d.sk); return; }
-    if (d.r != null && t.closest('.kp')) { S.kp = { root: d.r, q: S.kp.q && S.kp.root ? S.kp.q : '', bass: '' }; applyKp(); return; }
+    if (d.r != null && t.closest('.kp')) { S.kp = { root: d.r, q: S.kp.q && S.kp.root ? S.kp.q : '', bass: '', mods: S.kp.root ? S.kp.mods : '' }; applyKp(); return; }
     if (d.q != null && t.classList.contains('q') && t.closest('.kp')) { if (!S.kp.root) { toast('Pick a root note first.'); return; } S.kp.q = d.q; applyKp(); return; }
     if (d.b != null && t.closest('.kp')) { if (!S.kp.root) { toast('Pick a root note first.'); return; } S.kp.bass = d.b; applyKp(); return; }
     if (d.sl != null) { S.slot = +d.sl; S.typing = false; render(); return; }
     if (d.addslot) { const p = selBar(); if (p) { mutate(s => { const q = locate(s, S.sel); s.sections[q.si].lines[q.li][q.bi].slots.push(''); }); S.slot = (selBar().bar.slots.length - 1); S.typing = false; render(); } return; }
     if (d.delslot) { const p = selBar(); if (p && p.bar.slots.length > 1) { mutate(s => { const q = locate(s, S.sel); s.sections[q.si].lines[q.li][q.bi].slots.splice(S.slot, 1); }); S.slot = Math.max(0, Math.min(S.slot, selBar().bar.slots.length - 1)); S.typing = false; render(); } return; }
+    if (d.mod && t.closest('.kp')) { toggleMod(d.mod); return; }
     if (d.k) {
       if (d.k === 'close') { closeSheets(); closeDock(); }
       else if (d.k === 'clear') { if (S.sel) { S.typing = false; setSlotText(S.sel, S.slot, ''); } }
@@ -960,7 +976,7 @@
   document.addEventListener('input', e => {
     const t = e.target;
     if (t.id === 'q') { S.query = t.value; const pos = t.selectionStart; paintLists(); const q = $('#q'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } return; }
-    if (t.id === 'kpText') { const v = t.value.replace(/[^A-Za-z0-9#♯♭\/()+\-. ]/g, '').replace(/♯/g, '#').replace(/♭/g, 'b'); if (!S.sel) return; const first = !S.typing; let w = v.trim(); if (w && !S.typing) w = w[0].toUpperCase() + w.slice(1); S.typingInput = true; setSlotText(S.sel, S.slot, w, !first); S.typing = true; S.typingInput = false; return; }
+    if (t.id === 'kpText') { const v = t.value.replace(/[^A-Za-z0-9#♯♭\/()+\-. ]/g, '').replace(/♯/g, '#').replace(/♭/g, 'b'); if (!S.sel) return; const first = !S.typing; let w = v.trim(); if (w && !S.typing) w = w[0].toUpperCase() + w.slice(1); { const sb0 = selBar(); const m0 = sb0 ? splitMods(slotsOf(sb0.bar)[S.slot] || '').mods.replace('.', '') : ''; if (w) w += m0; } S.typingInput = true; setSlotText(S.sel, S.slot, w, !first); S.typing = true; S.typingInput = false; return; }
     if (t.dataset && t.dataset.f) { const k = t.dataset.f; mutate(s => { s[k] = k === 'capo' ? (Number(t.value) || 0) : t.value; }, { noHist: false }); return; }
     return;
   });
