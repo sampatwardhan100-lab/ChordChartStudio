@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.7w';
+  const VERSION = '12.0.0-alpha.7x';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -451,6 +451,7 @@
         else if (c.status === 'error') { t = 'Save problem'; k = 'error'; } else if (c.status === 'loading') { t = 'Loading…'; k = 'saving'; } else { t = 'Saved'; }
       }
     }
+    const sv = document.querySelector('header [data-act=save]'); if (sv) sv.dataset.st = k || (c && c.mode === 'draft' ? 'offline' : 'ok');
     const el = $('#statChip'); el.className = 'chip stat ' + k; el.lastElementChild.textContent = t;
     const sub = $('#hSub'); if (c && c.song) { const who = c.mode === 'cloud' ? (c.meta && c.meta.ownerName ? c.meta.ownerName : '') : 'Draft'; sub.textContent = [c.song.artist, t].filter(Boolean).join(' · '); }
     else sub.textContent = '';
@@ -472,7 +473,7 @@
       '<button data-act="midi"' + edit + (S.midi.on ? ' class="on"' : '') + '><i class="fas fa-plug"></i><span>' + (S.midi.on ? 'MIDI ' + (S.midi.status === 'listening' ? 'on' : S.midi.status) : 'MIDI off') + '</span></button>' +
       '<button data-act="gig"><i class="fas fa-guitar"></i><span>Gig mode</span></button>' +
       '<button data-act="props"' + edit + '><i class="fas fa-sliders"></i><span>Bar options</span></button>' +
-      '<button data-act="download"><i class="fas fa-file-export"></i><span>Export &amp; import</span></button>' +
+      '<button data-act="download"><i class="fas fa-file-export"></i><span>Download &amp; import</span></button>' +
       '<button data-act="info"' + edit + '><i class="fas fa-music"></i><span>Song details</span></button>';
   }
 
@@ -862,6 +863,8 @@
   function openMore() { $('#moreActs').innerHTML = '<button data-newsong="1"><i class="fas fa-file-circle-plus"></i><span>New song</span></button><button data-act="save"><i class="fas fa-floppy-disk"></i><span>Save</span></button><button data-act="saveas"><i class="fas fa-copy"></i><span>Save as…</span></button>' + toolButtons().replace('<button data-act="saveas"><i class="fas fa-copy"></i><span>Save as…</span></button>', '') + '<button data-act="keys"><i class="fas fa-keyboard"></i><span>Chords</span></button><button data-vw="open"><i class="fas fa-eye"></i><span>View</span></button><button data-pr="open"><i class="fas fa-stopwatch"></i><span>Practice</span></button><button data-nt="open"><i class="fas fa-comment-dots"></i><span>Notes</span></button><button data-nt="history"><i class="fas fa-clock-rotate-left"></i><span>History</span></button><div class="legend" style="grid-column:1/-1;text-align:center;margin:6px 0 0">Facelift ' + VERSION + '</div>'; openSheet('#sheetMore'); }
   async function doAct(a) {
     if (a === 'autokeys') { S.autoKeys = !S.autoKeys; try { localStorage.setItem('ccs_autokeys', S.autoKeys ? '1' : '0'); } catch (e) {} $('#v-you').innerHTML = youHTML(); return; }
+    if (a === 'share') { if (window.__fl.quickShare) window.__fl.quickShare(); return; }
+    if (a === 'dl') { if (window.__fl.ioSheet) window.__fl.ioSheet(); return; }
     if (a === 'save') { closeSheets(); saveNow(); }
     else if (a === 'saveas') { closeSheets(); setTimeout(openSave, 60); }
     else if (a === 'savecopy') saveCopy();

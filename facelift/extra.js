@@ -733,7 +733,7 @@
   function ioSheet() {
     const el = mkSheet('sheetIO'); const A = (k, ic, lab, off) => '<button data-io="' + k + '"' + (off ? ' disabled' : '') + '><i class="fas fa-' + ic + '"></i><span>' + lab + '</span></button>';
     const has = !!curSongNow(), canShare = !!navigator.share;
-    el.innerHTML = '<div class="grab"></div><h2>Export &amp; import</h2><div class="legend" style="margin:0 0 6px">Send this chart out</div><div class="actions c3">' +
+    el.innerHTML = '<div class="grab"></div><h2>Download &amp; import</h2><div class="legend" style="margin:0 0 6px">Save this chart as a file</div><div class="actions c3">' +
       A('copy', 'copy', 'Copy as text', !has) + A('share', 'share-nodes', 'Share…', !has || !canShare) + A('txt', 'file-lines', 'Text file', !has) + A('cho', 'guitar', 'ChordPro', !has) + A('ccs', 'file-code', '.ccs file', !has) + A('json', 'download', 'JSON', !has) + A('pdf', 'file-pdf', 'PDF', !has) + A('jpg', 'image', 'Picture (JPG)', !has) + A('print', 'print', 'Print', !has) + A('mid', 'music', 'MIDI file', !has) + '</div>' +
       '<div class="legend" style="margin:12px 0 6px">Bring a chart in</div><div class="actions c3">' + A('file', 'folder-open', 'Open file') + A('paste', 'paste', 'Paste text') + '</div>' +
       '<div class="legend" style="margin-top:10px">Files: .ccs, .json, ChordPro, .txt, MusicXML, MIDI, and PDF or picture scores (kept on this device). Imports become a new song in your library, or your draft if you are signed out.</div>' +
@@ -822,10 +822,35 @@
     if (!songs.length) { toast(notes[0] || (bad ? 'Couldn’t read that file here yet (PDF, pictures and Guitar Pro come in a later step).' : 'No file chosen')); return; }
     await importSongs(songs); if (notes[0]) setTimeout(() => toast(notes[0]), 2200); else if (bad) setTimeout(() => toast(bad + ' file(s) skipped'), 2200);
   });
+  /* header Share button: invite people, or send the chart out as a link, text, PDF or picture */
+  function quickShare() {
+    const s = curSongNow(); if (!s) { toast('Open a song first'); return; }
+    const el = mkSheet('sheetQS'); const A = (k, ic, lab, off) => '<button data-qs="' + k + '"' + (off ? ' disabled' : '') + '><i class="fas fa-' + ic + '"></i><span>' + lab + '</span></button>';
+    const cloud = !!(S.user && S.cur && S.cur.mode !== 'view'); const sh = !!navigator.share;
+    el.innerHTML = '<div class="grab"></div><h2>Share “' + esc(s.title || 'Chart') + '”</h2><div class="actions c3">' +
+      A('people', 'user-plus', 'Invite people', !S.user) + A('text', 'message', sh ? 'Send as text' : 'Copy as text') + A('pdf', 'file-pdf', sh ? 'Send PDF' : 'Save PDF') + A('jpg', 'image', sh ? 'Send picture' : 'Save picture') + A('ccs', 'file-code', sh ? 'Send .ccs file' : 'Save .ccs') + (sh ? A('copy', 'copy', 'Copy as text') : '') + '</div>' +
+      '<div class="legend" style="margin-top:10px">' + (S.user ? 'Invite people to edit or view this song together, or send a copy to anyone.' : 'Sign in to invite people. You can still send a copy.') + '</div>';
+    openSheet('#sheetQS');
+  }
+  async function qsAct(k) {
+    const s = curSongNow(), io = IO(); if (!s || !io) return; const clean = C.ccsStrip(s), base = fileBase(s), canShareFiles = f => { try { return navigator.canShare && navigator.canShare({ files: [f] }); } catch (e) { return false; } };
+    if (k === 'people') { closeSheets(); if (S.cur.mode === 'draft') { await F.saveNow(); } const id = S.cur && S.cur.mode === 'cloud' && S.cur.id; if (id) shareSheet(id); else toast('Save the song first'); return; }
+    if (k === 'copy') { toast((await copyText(io.songToText(clean))) ? 'Copied as text' : 'Copy failed'); return; }
+    if (k === 'text') { if (navigator.share) { try { await navigator.share({ title: s.title || 'Chord chart', text: io.songToText(clean) }); closeSheets(); } catch (e) {} } else toast((await copyText(io.songToText(clean))) ? 'Copied as text' : 'Copy failed'); return; }
+    let file = null;
+    if (k === 'pdf') { const pages = window.CCSPDF.layout(clean, { getChord: F.vwChord }); file = new File([window.CCSPDF.toPDF(pages)], base + '.pdf', { type: 'application/pdf' }); }
+    else if (k === 'jpg') { const cv = window.CCSPDF.toCanvas(window.CCSPDF.layout(clean, { getChord: F.vwChord }), 2); const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92)); file = new File([blob], base + '.jpg', { type: 'image/jpeg' }); }
+    else if (k === 'ccs') file = new File([JSON.stringify(clean, null, 1)], base + '.ccs', { type: 'application/json' });
+    if (!file) return;
+    if (canShareFiles(file)) { try { await navigator.share({ files: [file], title: s.title || 'Chord chart' }); closeSheets(); } catch (e) {} }
+    else { saveBlob(file.name, file, file.type); toast('Saved ' + file.name); }
+  }
+  F.quickShare = quickShare;
   F.ioSheet = ioSheet; F.textToSongs = textToSongs;
 
   F.HOOKS.push((e, t, d) => {
     if (d.io && t.tagName === 'BUTTON') { ioAct(d.io); return true; }
+    if (d.qs && t.tagName === 'BUTTON') { qsAct(d.qs); return true; }
     if (d.vw) { viewAct(d); return true; }
     if (d.nt && t.tagName === 'BUTTON') { ntAct(d, t); return true; }
     if (d.ss && t.tagName === 'BUTTON') { slShareAct(d); return true; }

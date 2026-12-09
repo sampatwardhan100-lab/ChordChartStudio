@@ -569,3 +569,18 @@ body.dockopen #selbarHost{display:none}
 #gig .bar.bov.pl{padding-left:.95em}#gig .bar.bov.pr{padding-right:.95em}
 #gig .bar>i.bd{font-size:inherit}
 #gig .bar.bov.pl{padding-left:.62em}#gig .bar.bov.pr{padding-right:.62em}#gig .slots{gap:.3em}
+
+/* header: Share and Download instead of the title block */
+header .logo{display:none}
+header .ttl{flex:1;min-width:0;display:block}
+header .ttl b,header .ttl small{display:none}
+.hbtn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:800;font-size:13px;white-space:nowrap}
+.hbtn i{font-size:14px}
+@media (max-width:360px){.hbtn span{display:none}.hbtn{padding:0 11px}}
+body.wide header .ttl b,body.wide header .ttl small{display:block}
+header [data-act=save]{position:relative}
+header [data-act=save]::after{content:"";position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%;background:#16a34a;border:2px solid var(--surface)}
+header [data-act=save][data-st=saving]::after,header [data-act=save][data-st=offline]::after{background:#f59e0b}
+header [data-act=save][data-st=error]::after{background:#dc2626}
+header [data-act=save][data-st=view]::after{display:none}
+@media (max-width:385px){.hbtn[data-act=dl] span{display:none}.hbtn[data-act=dl]{padding:0 12px}}
