@@ -1,0 +1,21 @@
+# Notes for the main (Classic) version
+
+Things found while building the facelift. Classic is **not** changed. Ask for any of these when you want them in main.
+
+## Bugs found in Classic
+1. **EZ mode turns major-seventh chords into minor.** `Fmaj7` becomes `Fm` (and `Cmaj9` becomes `Cm`) because the simplify pattern matches the "m" in "maj".
+   Where: `index.html`, in `formatAndRenderChord`, the line `const match = p.match(/^([A-G][#b♯♭]?)(m|min|dim|aug|sus)?/i)`.
+   Fix (already used in the facelift): `(min|m(?!aj)|dim|aug|sus)?`.
+
+## Differences by design (not bugs)
+- Capo: Classic keeps capo as a view setting per setlist song. The facelift stores it with the song (Capo box on the chart page) and also uses it for capo shapes in View.
+
+## Facelift ideas that could be brought to main (only if wanted)
+- Tap or hold on a bar: tap opens the keypad, long-press or right-click shows line tools (Line − / +, Select line, Line options), tapping empty space clears the selection.
+- Hold and drag on touch to select a range of bars, across lines and sections, with edge auto-scroll like Photos.
+- "New section here": split a section at the selected bar (cuts the line if needed).
+- Bar options: endings, Segno/Coda/D.S./D.C. toggles with one-tap chips (Classic has these in NavChips).
+- Hold, Stop, Dot and Tie buttons in the keypad.
+- View sheet that groups notation, instrument, chord style and easy mode in one place.
+
+(Add new findings below, newest last.)
