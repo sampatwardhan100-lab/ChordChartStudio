@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.7k';
+  const VERSION = '12.0.0-alpha.7l';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -456,7 +456,7 @@
       '<button data-act="midi"' + edit + (S.midi.on ? ' class="on"' : '') + '><i class="fas fa-plug"></i><span>' + (S.midi.on ? 'MIDI ' + (S.midi.status === 'listening' ? 'on' : S.midi.status) : 'MIDI off') + '</span></button>' +
       '<button data-act="gig"><i class="fas fa-guitar"></i><span>Gig mode</span></button>' +
       '<button data-act="props"' + edit + '><i class="fas fa-sliders"></i><span>Bar options</span></button>' +
-      '<button data-act="download"><i class="fas fa-download"></i><span>Download</span></button>' +
+      '<button data-act="download"><i class="fas fa-file-export"></i><span>Export &amp; import</span></button>' +
       '<button data-act="info"' + edit + '><i class="fas fa-music"></i><span>Song details</span></button>';
   }
 
@@ -849,7 +849,7 @@
     if (a === 'save') { closeSheets(); saveNow(); }
     else if (a === 'saveas') { closeSheets(); setTimeout(openSave, 60); }
     else if (a === 'savecopy') saveCopy();
-    else if (a === 'download') { closeSheets(); download(); }
+    else if (a === 'download') { closeSheets(); if (window.__fl.ioSheet) setTimeout(window.__fl.ioSheet, 60); else download(); }
     else if (a === 'more') openMore();
     else if (a === 'keys') { closeSheets(); openKeypad(); }
     else if (a === 'info') { closeSheets(); setTimeout(openInfo, 60); }

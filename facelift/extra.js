@@ -621,7 +621,80 @@
   }
 
   /* ---------------------------------------------------------- click hook */
+
+  /* ------------------------------------------------- export / import (7l) */
+  const IO = () => window.CCSIO;
+  const curSongNow = () => (S.cur && S.cur.song) || null;
+  const fileBase = s => ((s.title || 'chord_chart').replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60)) || 'chord_chart';
+  function saveBlob(name, body, type) {
+    const blob = new Blob([body], { type }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  }
+  async function copyText(t) {
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(t); return true; } } catch (e) {}
+    try { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0;font-size:16px'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; }
+  }
+  function ioSheet() {
+    const el = mkSheet('sheetIO'); const A = (k, ic, lab, off) => '<button data-io="' + k + '"' + (off ? ' disabled' : '') + '><i class="fas fa-' + ic + '"></i><span>' + lab + '</span></button>';
+    const has = !!curSongNow(), canShare = !!navigator.share;
+    el.innerHTML = '<div class="grab"></div><h2>Export &amp; import</h2><div class="legend" style="margin:0 0 6px">Send this chart out</div><div class="actions c3">' +
+      A('copy', 'copy', 'Copy as text', !has) + A('share', 'share-nodes', 'Share…', !has || !canShare) + A('txt', 'file-lines', 'Text file', !has) + A('cho', 'guitar', 'ChordPro', !has) + A('ccs', 'file-code', '.ccs file', !has) + A('json', 'download', 'JSON', !has) + '</div>' +
+      '<div class="legend" style="margin:12px 0 6px">Bring a chart in</div><div class="actions c3">' + A('file', 'folder-open', 'Open file') + A('paste', 'paste', 'Paste text') + '</div>' +
+      '<div class="legend" style="margin-top:10px">Files: .ccs, .json, ChordPro (.cho .crd .chordpro) and .txt. Imports become a new song in your library, or your draft if you are signed out.</div>' +
+      '<input type="file" id="ioFile" accept=".ccs,.json,.cho,.chordpro,.crd,.chopro,.txt,text/plain,application/json" multiple hidden>';
+    openSheet('#sheetIO');
+  }
+  function pasteSheet() {
+    const el = mkSheet('sheetPaste', 'tall');
+    el.innerHTML = '<div class="grab"></div><h2>Paste a chart</h2><div class="form"><textarea class="fld" id="ioTxt" rows="9" style="font-size:16px;width:100%;box-sizing:border-box" placeholder="[Verse]&#10;| C G | Am F |&#10;&#10;or chords per line:&#10;Chorus&#10;F C G Am"></textarea><button class="btn" data-io="pasteGo">Import</button></div>' +
+      '<div class="legend" style="margin-top:8px">Understands CCS text, ChordPro, and plain chord lines (four chords per bar, blank line starts a new section).</div>';
+    openSheet('#sheetPaste'); setTimeout(() => { const t = $('#ioTxt'); if (t) t.focus(); }, 250);
+  }
+  async function importSongs(songs) {
+    if (!songs.length) { toast('No chart found in that.'); return; }
+    if (S.user) {
+      try { let id; for (const s of songs) { id = await F.createSong(C.ensureIds(s)); } closeSheets(); F.openCloud(id); toast(songs.length > 1 ? songs.length + ' songs imported' : 'Imported “' + (songs[0].title || 'song') + '”'); } catch (e) { err(e); }
+    } else {
+      const s = songs[0]; let has = false; try { const d = F.loadDraft(); (d.sections || []).forEach(sc => sc.lines.forEach(l => l.forEach(b => (b.slots || []).forEach(x => { if (x) has = true; })))); } catch (e) {}
+      if (has && !confirm('Replace the draft on this device with the imported chart?')) return;
+      try { localStorage.setItem(F.DRAFT_KEY, JSON.stringify(C.ccsStrip(C.ensureIds(s)))); } catch (e) {}
+      closeSheets(); if (S.cur && S.cur.mode === 'draft') { clearTimeout(S.cur.timer); S.cur = null; } F.openDraft(); toast('Imported “' + (s.title || 'song') + '”' + (songs.length > 1 ? ' (first of ' + songs.length + ' only; sign in to import many)' : ''));
+    }
+  }
+  function textToSongs(txt) {
+    const io = IO(), t = String(txt || ''); const bun = io.ccsParseBundle(t);
+    if (bun) return bun.songs.map(s => C.sanitizeSong(s, C.getFreshSong)).filter(Boolean);
+    let s = null;
+    if (/^\s*\{\s*"/.test(t)) { try { s = C.sanitizeSong(JSON.parse(t), C.getFreshSong); } catch (e) {} }
+    if (!s) { const raw = io.parseChordPro(t, C.getFreshSong) || io.parsePlainChords(t, C.getFreshSong); if (raw) s = C.sanitizeSong(raw, C.getFreshSong); }
+    return s ? [s] : [];
+  }
+  async function ioAct(k) {
+    const s = curSongNow(), io = IO(); if (!io) { toast('Still loading…'); return; }
+    if (k === 'file') { const f = $('#ioFile'); if (f) f.click(); return; }
+    if (k === 'paste') { pasteSheet(); return; }
+    if (k === 'pasteGo') { const songs = textToSongs(($('#ioTxt') || {}).value); if (!songs.length) { toast('Couldn’t find any chords in that text.'); return; } await importSongs(songs); return; }
+    if (!s) return;
+    const clean = C.ccsStrip(s), base = fileBase(s);
+    if (k === 'copy') toast((await copyText(io.songToText(clean))) ? 'Copied as text' : 'Copy failed');
+    else if (k === 'share') { try { await navigator.share({ title: s.title || 'Chord chart', text: io.songToText(clean) }); } catch (e) {} }
+    else if (k === 'txt') { saveBlob(base + '.txt', io.songToText(clean), 'text/plain'); toast('Saved ' + base + '.txt'); }
+    else if (k === 'cho') { saveBlob(base + '.cho', io.songToChordPro(clean), 'text/plain'); toast('Saved ' + base + '.cho'); }
+    else if (k === 'ccs') { saveBlob(base + '.ccs', JSON.stringify(clean, null, 1), 'application/json'); toast('Saved ' + base + '.ccs'); }
+    else if (k === 'json') { saveBlob(base + '.json', JSON.stringify(clean, null, 1), 'application/json'); toast('Saved ' + base + '.json'); }
+  }
+  document.addEventListener('change', async e => {
+    const t = e.target; if (!t || t.id !== 'ioFile') return; const files = Array.from(t.files || []).slice(0, 50); t.value = '';
+    const songs = []; let bad = 0;
+    for (const f of files) { try { if (/\.(pdf|jpe?g|png|webp|gif|bmp|mid|midi|xml|musicxml|mxl|gp\d?|gpx)$/i.test(f.name)) { bad++; continue; } const r = textToSongs(await f.text()); if (r.length) songs.push(...r); else bad++; } catch (x) { bad++; } }
+    if (!songs.length) { toast(bad ? 'Couldn’t read that file here yet (PDF, picture, MIDI and MusicXML come in a later step).' : 'No file chosen'); return; }
+    if (bad) toast(bad + ' file(s) skipped');
+    await importSongs(songs);
+  });
+  F.ioSheet = ioSheet; F.textToSongs = textToSongs;
+
   F.HOOKS.push((e, t, d) => {
+    if (d.io && t.tagName === 'BUTTON') { ioAct(d.io); return true; }
     if (d.vw) { viewAct(d); return true; }
     if (d.nt && t.tagName === 'BUTTON') { ntAct(d, t); return true; }
     if (d.ss && t.tagName === 'BUTTON') { slShareAct(d); return true; }
