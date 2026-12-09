@@ -506,3 +506,8 @@ body.dockopen #selbarHost{display:none}
 .slist .rowline>select{margin-left:auto}
 .slist .rowline>.grip{align-self:center}
 .thumb{width:44px;height:58px}
+
+.slist .rowline>select{margin-left:0}
+.slist .slctl{flex:1 1 100%;display:flex;gap:8px;align-items:center;justify-content:flex-end;padding-left:0}
+.slist .slctl select{margin-right:auto}
+.thumb{width:72px;height:52px}
