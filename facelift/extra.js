@@ -638,7 +638,7 @@
     const el = mkSheet('sheetIO'); const A = (k, ic, lab, off) => '<button data-io="' + k + '"' + (off ? ' disabled' : '') + '><i class="fas fa-' + ic + '"></i><span>' + lab + '</span></button>';
     const has = !!curSongNow(), canShare = !!navigator.share;
     el.innerHTML = '<div class="grab"></div><h2>Export &amp; import</h2><div class="legend" style="margin:0 0 6px">Send this chart out</div><div class="actions c3">' +
-      A('copy', 'copy', 'Copy as text', !has) + A('share', 'share-nodes', 'Share…', !has || !canShare) + A('txt', 'file-lines', 'Text file', !has) + A('cho', 'guitar', 'ChordPro', !has) + A('ccs', 'file-code', '.ccs file', !has) + A('json', 'download', 'JSON', !has) + '</div>' +
+      A('copy', 'copy', 'Copy as text', !has) + A('share', 'share-nodes', 'Share…', !has || !canShare) + A('txt', 'file-lines', 'Text file', !has) + A('cho', 'guitar', 'ChordPro', !has) + A('ccs', 'file-code', '.ccs file', !has) + A('json', 'download', 'JSON', !has) + A('pdf', 'file-pdf', 'PDF', !has) + A('jpg', 'image', 'Picture (JPG)', !has) + '</div>' +
       '<div class="legend" style="margin:12px 0 6px">Bring a chart in</div><div class="actions c3">' + A('file', 'folder-open', 'Open file') + A('paste', 'paste', 'Paste text') + '</div>' +
       '<div class="legend" style="margin-top:10px">Files: .ccs, .json, ChordPro (.cho .crd .chordpro) and .txt. Imports become a new song in your library, or your draft if you are signed out.</div>' +
       '<input type="file" id="ioFile" accept=".ccs,.json,.cho,.chordpro,.crd,.chopro,.txt,text/plain,application/json" multiple hidden>';
@@ -681,6 +681,14 @@
     else if (k === 'txt') { saveBlob(base + '.txt', io.songToText(clean), 'text/plain'); toast('Saved ' + base + '.txt'); }
     else if (k === 'cho') { saveBlob(base + '.cho', io.songToChordPro(clean), 'text/plain'); toast('Saved ' + base + '.cho'); }
     else if (k === 'ccs') { saveBlob(base + '.ccs', JSON.stringify(clean, null, 1), 'application/json'); toast('Saved ' + base + '.ccs'); }
+    else if (k === 'pdf' || k === 'jpg') {
+      if (!window.CCSPDF) { toast('Still loading…'); return; }
+      try {
+        const pages = window.CCSPDF.layout(clean, { getChord: F.vwChord });
+        if (k === 'pdf') { saveBlob(base + '.pdf', window.CCSPDF.toPDF(pages), 'application/pdf'); toast('Saved ' + base + '.pdf (' + pages.length + (pages.length > 1 ? ' pages)' : ' page)')); }
+        else { const cv = window.CCSPDF.toCanvas(pages, 2); const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92)); saveBlob(base + '.jpg', blob, 'image/jpeg'); toast('Saved ' + base + '.jpg'); }
+      } catch (e) { console.error(e); toast('Could not make the file. Try again.'); }
+    }
     else if (k === 'json') { saveBlob(base + '.json', JSON.stringify(clean, null, 1), 'application/json'); toast('Saved ' + base + '.json'); }
   }
   document.addEventListener('change', async e => {

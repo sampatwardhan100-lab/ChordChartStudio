@@ -1,0 +1,114 @@
+/* Chord Chart Studio facelift: PDF and JPG export with no libraries.
+   One layout routine makes a list of drawing ops per page; one backend writes a vector PDF, the other paints canvases. */
+(function () {
+  'use strict';
+  const PW = 595, PH = 842, MX = 40, MT = 44, MB = 46, ROW = 38;
+  const mctx = (() => { const c = document.createElement('canvas'); return c.getContext('2d'); })();
+  const fontCss = (sz, bold, ital) => (ital ? 'italic ' : '') + (bold ? 'bold ' : '') + sz + 'px Helvetica, Arial, sans-serif';
+  const mw = (s, sz, bold, ital) => { mctx.font = fontCss(sz, bold, ital); return mctx.measureText(String(s)).width; };
+  const MODS = ['_H', '_S', '_T'];
+  function splitChord(raw) {
+    let b = String(raw || ''), mods = ''; MODS.forEach(m => { if (b.indexOf(m) >= 0) { b = b.replace(m, ''); mods += m; } }); if (b.indexOf('.') >= 0) { b = b.replace('.', ''); mods += '.'; }
+    return { base: b, mods };
+  }
+  // opts: { getChord(raw) -> display string, meta: string[] }
+  function layout(song, opts) {
+    opts = opts || {}; const gc = opts.getChord || (x => x); const pages = []; let ops, y;
+    const newPage = () => { ops = []; pages.push(ops); y = MT; };
+    const T = (x, yy, s, sz, o) => ops.push(Object.assign({ t: 'text', x, y: yy, s: String(s), sz }, o || {}));
+    const L = (x1, y1, x2, y2, w) => ops.push({ t: 'line', x1, y1, x2, y2, w: w || 1 });
+    const D = (x, yy, r) => ops.push({ t: 'dot', x, y: yy, r: r || 1.6 });
+    const W = PW - 2 * MX;
+    newPage();
+    T(PW / 2, y + 18, String(song.title || 'Untitled'), 22, { bold: 1, align: 'c' }); y += 30;
+    if (song.artist) { T(PW / 2, y + 10, String(song.artist), 12, { align: 'c', gray: 1 }); y += 18; }
+    const meta = [song.key && ('Key ' + song.key), song.tempo && (song.tempo + ' BPM'), song.timeSignature, Number(song.capo) ? 'Capo ' + song.capo : ''].filter(Boolean).join('   ·   ');
+    if (meta) { T(PW / 2, y + 10, meta, 10, { align: 'c', gray: 1 }); y += 16; }
+    (opts.notes || []).forEach(n => { T(PW / 2, y + 9, n, 9, { align: 'c', gray: 1, ital: 1 }); y += 13; });
+    y += 14;
+    const bpl = Math.max(2, Math.min(8, Number(song.barsPerLine) || 4));
+    (song.sections || []).forEach(sec => {
+      if (y + 16 + ROW > PH - MB) newPage();
+      T(MX, y + 11, String(sec.name || 'Section').toUpperCase(), 10, { bold: 1 }); y += 20;
+      (sec.lines || []).forEach((line, li) => {
+        if (!line.length) return;
+        const brk = line[0] && line[0].pageBreak;
+        if ((brk && y > MT + 20) || y + ROW > PH - MB) { newPage(); if (li > 0 || brk) { T(MX, y + 9, String(sec.name || '').toUpperCase() + ' (cont.)', 8, { gray: 1 }); y += 14; } }
+        const n = Math.max(line.length, bpl), bw = W / n, top = y + 6, bot = y + ROW - 6;
+        line.forEach((bar, i) => {
+          const x0 = MX + i * bw, x1 = x0 + bw;
+          const lb = bar.leftBar || (i === 0 ? '|' : ''), rb = bar.rightBar || '|';
+          const edge = (x, kind, left) => {
+            if (!kind) return; const dbl = kind === '||', rep = kind === '|:' || kind === ':|';
+            L(x, top, x, bot, rep || dbl ? 2 : 1);
+            if (dbl) L(x + (left ? 3.5 : -3.5), top, x + (left ? 3.5 : -3.5), bot, 1);
+            if (rep) { const dx = left ? 6 : -6; D(x + dx, (top + bot) / 2 - 4); D(x + dx, (top + bot) / 2 + 4); L(x + (left ? 3.5 : -3.5), top, x + (left ? 3.5 : -3.5), bot, 1); }
+          };
+          if (i === 0 || lb) edge(x0, lb || '|', true);
+          edge(x1, rb, false);
+          if (bar.topText) T(x0 + 5, top - 1, String(bar.topText).slice(0, 18), 7, { ital: 1, gray: 1 });
+          const slots = (bar.slots && bar.slots.length ? bar.slots : ['']); const sw = bw / slots.length;
+          slots.forEach((raw, k) => {
+            if (!raw) return; const cx = x0 + sw * (k + 0.5), { base, mods } = splitChord(raw);
+            const disp = gc(base), m = /^([A-G])([#b♯♭]?)(.*)$/.exec(disp); const parts = [];
+            if (m) { parts.push([m[1], 15, 0]); if (m[2]) parts.push([m[2] === '#' ? '♯' : m[2] === 'b' ? '♭' : m[2], 10, -5]); if (m[3]) parts.push([m[3], 10, -5]); } else parts.push([disp, 15, 0]);
+            let tot = parts.reduce((a, p) => a + mw(p[0], p[1], 1), 0), x = cx - tot / 2; const base0 = (top + bot) / 2 + 5;
+            if (mods.indexOf('_H') >= 0 || mods.indexOf('_S') >= 0) { T(x - 1, base0 - 11, mods.indexOf('_H') >= 0 ? 'H' : 'S', 7, { bold: 1, align: 'r' }); }
+            parts.forEach(p => { T(x, base0 + p[2], p[0], p[1], { bold: 1, acc: /^[♯♭]$/.test(p[0]) ? 1 : 0 }); x += mw(p[0], p[1], 1); });
+            if (mods.indexOf('.') >= 0) D(x + 3, base0 - 2, 1.4);
+            if (mods.indexOf('_T') >= 0) T(x + 2, base0 - 8, '⌒', 9, { gray: 1 });
+          });
+        });
+        y += ROW;
+      });
+      y += 10;
+    });
+    const N = pages.length; pages.forEach((p, i) => { ops = p; T(PW / 2, PH - 22, 'Chord Chart Studio  ·  ' + (i + 1) + ' / ' + N, 7, { align: 'c', gray: 1 }); });
+    return pages;
+  }
+  /* ---------- PDF backend (Helvetica, vector) ---------- */
+  const WIN = { '♯': '#', '♭': 'b', '⌒': '~', '’': "'", '‘': "'", '“': '"', '”': '"', '–': '-', '—': '-', '·': '\xB7', '°': '\xB0', 'ø': '\xF8', '…': '...' };
+  const enc = s => { let o = ''; for (const ch of String(s)) { const c = WIN[ch] !== undefined ? WIN[ch] : ch; for (const cc of c) { const k = cc.charCodeAt(0); o += (k < 256 ? cc : '?'); } } return o.replace(/([\\()])/g, '\\$1'); };
+  function toPDF(pages) {
+    const f2 = n => (Math.round(n * 100) / 100).toString();
+    const objs = []; const add = s => { objs.push(s); return objs.length; };
+    add('<< /Type /Catalog /Pages 2 0 R >>'); add(''); // 2 = pages, filled later
+    add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+    add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+    add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>');
+    const kids = [];
+    pages.forEach(ops => {
+      let c = '';
+      ops.forEach(o => {
+        if (o.t === 'text') {
+          const bold = o.bold, f = o.ital ? 'F3' : bold ? 'F2' : 'F1'; const w = mw(o.s, o.sz, bold, o.ital); const x = o.align === 'c' ? o.x - w / 2 : o.align === 'r' ? o.x - w : o.x;
+          c += (o.gray ? '0.4 g ' : '0 g ') + 'BT /' + f + ' ' + f2(o.sz) + ' Tf ' + f2(x) + ' ' + f2(PH - o.y) + ' Td (' + enc(o.s) + ') Tj ET\n';
+        } else if (o.t === 'line') c += '0 G ' + f2(o.w) + ' w ' + f2(o.x1) + ' ' + f2(PH - o.y1) + ' m ' + f2(o.x2) + ' ' + f2(PH - o.y2) + ' l S\n';
+        else if (o.t === 'dot') c += '0 g ' + f2(o.x - o.r) + ' ' + f2(PH - o.y - o.r) + ' ' + f2(o.r * 2) + ' ' + f2(o.r * 2) + ' re f\n';
+      });
+      const cid = add('<< /Length ' + c.length + ' >>\nstream\n' + c + 'endstream');
+      kids.push(add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents ' + cid + ' 0 R >>'));
+    });
+    objs[1] = '<< /Type /Pages /Count ' + kids.length + ' /Kids [' + kids.map(k => k + ' 0 R').join(' ') + '] >>';
+    let out = '%PDF-1.4\n', offs = [];
+    objs.forEach((o, i) => { offs.push(out.length); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
+    const xr = out.length; out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xr + '\n%%EOF';
+    const u = new Uint8Array(out.length); for (let i = 0; i < out.length; i++) u[i] = out.charCodeAt(i) & 255; return u;
+  }
+  /* ---------- canvas backend (JPG) ---------- */
+  function toCanvas(pages, scale) {
+    scale = scale || 2; const cv = document.createElement('canvas'); cv.width = PW * scale; cv.height = PH * scale * pages.length; const g = cv.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.scale(scale, scale);
+    pages.forEach((ops, pi) => {
+      g.save(); g.translate(0, PH * pi);
+      ops.forEach(o => {
+        if (o.t === 'text') { g.font = fontCss(o.sz, o.bold, o.ital); g.fillStyle = o.gray ? '#666' : '#000'; g.textAlign = o.align === 'c' ? 'center' : o.align === 'r' ? 'right' : 'left'; g.textBaseline = 'alphabetic'; g.fillText(o.s, o.x, o.y); }
+        else if (o.t === 'line') { g.strokeStyle = '#000'; g.lineWidth = o.w; g.beginPath(); g.moveTo(o.x1, o.y1); g.lineTo(o.x2, o.y2); g.stroke(); }
+        else if (o.t === 'dot') { g.fillStyle = '#000'; g.beginPath(); g.arc(o.x, o.y, o.r, 0, 6.2832); g.fill(); }
+      });
+      g.restore();
+    });
+    return cv;
+  }
+  window.CCSPDF = { layout, toPDF, toCanvas, PW, PH };
+})();
