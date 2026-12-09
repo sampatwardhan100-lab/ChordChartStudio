@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.7p';
+  const VERSION = '12.0.0-alpha.7q';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -482,7 +482,7 @@
     h += '<div class="card"><h3>Songs' + (S.libLoading ? ' · loading' : '') + '</h3>';
     if (S.libErr) h += '<div class="err" style="margin:8px">' + esc(S.libErr) + '</div>';
     const SORTS = [['recent', 'Recent'], ['title', 'Title A–Z'], ['artist', 'Artist A–Z'], ['key', 'Key'], ['mine', 'Mine first']];
-    h += list.length ? list.map(x => '<div class="itemrow"><button class="item' + (S.cur && S.cur.id === x.id ? ' cur' : '') + '" data-song="' + esc(x.id) + '"><span class="art">' + esc((x.title || '?')[0]) + '</span><span class="t"><b>' + esc(x.title || 'Untitled') + (x.ownerUid !== S.user.uid ? '<span class="badge">' + esc(myRole(x)) + '</span>' : '') + '</b><small>' + esc(x.artist || '') + (x.updatedAt ? ' · ' + ago(x.updatedAt) : '') + '</small></span><span class="k">' + esc(x.key || '') + '</span></button><button class="more" data-lm="' + esc(x.id) + '" aria-label="Song options">⋯</button></div>').join('') : '<div class="list-empty">' + (S.libLoading ? 'Loading your songs…' : 'No songs yet. Tap New song to start.') + '</div>';
+    h += list.length ? list.map(x => '<div class="itemrow swp"><div class="swbg"><button data-lm="' + esc(x.id) + '"><i class="fas fa-ellipsis"></i> Options</button></div><div class="swfg"><button class="item' + (S.cur && S.cur.id === x.id ? ' cur' : '') + '" data-song="' + esc(x.id) + '"><span class="art">' + esc((x.title || '?')[0]) + '</span><span class="t"><b>' + esc(x.title || 'Untitled') + (x.ownerUid !== S.user.uid ? '<span class="badge">' + esc(myRole(x)) + '</span>' : '') + '</b><small>' + esc(x.artist || '') + (x.updatedAt ? ' · ' + ago(x.updatedAt) : '') + '</small></span><span class="k">' + esc(x.key || '') + '</span></button><button class="more" data-lm="' + esc(x.id) + '" aria-label="Song options">⋯</button></div></div>').join('') : '<div class="list-empty">' + (S.libLoading ? 'Loading your songs…' : 'No songs yet. Tap New song to start.') + '</div>';
     h += '</div>';
     if (S.user) h += '<div class="card"><h3>This device</h3><div class="itemrow"><button class="item' + (S.cur && S.cur.mode === 'draft' ? ' cur' : '') + '" data-draft="1"><span class="art"><i class="fas fa-mobile-screen"></i></span><span class="t"><b>' + esc(loadDraftTitle() || 'Draft') + '</b><small>Draft saved on this device</small></span></button><button class="more" data-dm="1" aria-label="Draft options">⋯</button></div></div><div class="legend">Long-press or right-click a song for more options.</div>';
     return h;

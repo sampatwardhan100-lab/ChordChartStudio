@@ -203,21 +203,48 @@
   }
 
 
-  /* ---------------------------------------------------------- setlist: hold the grip and drag to reorder (same idea as Classic) */
-  let gd = null;
-  document.addEventListener('pointerdown', e => {
-    const g = e.target.closest && e.target.closest('[data-grip]'); if (!g) return; const row = g.closest('[data-slidx]'); if (!row) return; e.preventDefault();
-    try { g.setPointerCapture(e.pointerId); } catch (x) {}
-    gd = { item: g.dataset.grip, from: +row.dataset.slidx, over: +row.dataset.slidx, id: e.pointerId, y: e.clientY, x: e.clientX, raf: 0, scroller: g.closest('.view') || g.closest('[id^=v-]') };
-    row.classList.add('dragging'); const tick = () => { if (!gd) return; const sc = gd.scroller; if (sc) { const r = sc.getBoundingClientRect(); const z = 80; let d = 0; if (gd.y < r.top + z) d = -Math.min(16, (r.top + z - gd.y) / z * 16 + 1.5); else if (gd.y > r.bottom - z) d = Math.min(16, (gd.y - (r.bottom - z)) / z * 16 + 1.5); if (d) sc.scrollTop += d; } slOver(); gd.raf = requestAnimationFrame(tick); }; gd.raf = requestAnimationFrame(tick);
-  });
+  /* ---------------------------------------------------------- gestures: swipe left on a row to reveal its action; in a setlist, press and hold a song, then drag to reorder */
+  let gd = null, sw = null, swOpen = null, swGhost = 0; const SWW = 92;
+  const swSet = (row, px, anim) => { const fg = row.querySelector(':scope > .swfg'); if (!fg) return; fg.style.transition = anim ? 'transform .2s ease' : 'none'; fg.style.transform = px ? 'translateX(' + px + 'px)' : ''; };
+  const swClose = () => { if (swOpen) { swSet(swOpen, 0, true); swOpen.classList.remove('open'); swOpen = null; } };
   function slOver() { if (!gd) return; const el = document.elementFromPoint(gd.x, gd.y); const row = el && el.closest && el.closest('[data-slidx]'); if (!row) return; const o = +row.dataset.slidx; if (o === gd.over) return; gd.over = o; $$('[data-slidx]').forEach(r => { r.classList.toggle('dropat', +r.dataset.slidx === o && o !== gd.from); }); }
-  document.addEventListener('pointermove', e => { if (gd && e.pointerId === gd.id) { gd.x = e.clientX; gd.y = e.clientY; e.preventDefault(); } }, { passive: false });
-  document.addEventListener('touchmove', e => { if (gd) e.preventDefault(); }, { passive: false });
-  const gdEnd = async e => { if (!gd || e.pointerId !== gd.id) return; const d = gd; gd = null; cancelAnimationFrame(d.raf); $$('[data-slidx]').forEach(r => r.classList.remove('dragging', 'dropat'));
-    if (e.type === 'pointercancel' || d.over === d.from || !L.open) return;
-    try { await slEdit(L.open, items => { const i = items.findIndex(x => x.id === d.item); if (i < 0 || d.over < 0 || d.over >= items.length) return items; const t = items.splice(i, 1)[0]; items.splice(d.over, 0, t); return items; }); } catch (x) { toast(C.friendlyError(x)); } };
-  document.addEventListener('pointerup', gdEnd); document.addEventListener('pointercancel', gdEnd);
+  function gdStart(st) {
+    const row = st.row; gd = { item: row.dataset.item, from: +row.dataset.slidx, over: +row.dataset.slidx, id: st.id, y: st.y, x: st.x, raf: 0, scroller: row.closest('.view') || row.closest('[id^=v-]') };
+    row.classList.add('dragging'); try { navigator.vibrate && navigator.vibrate(14); } catch (e) {}
+    const tick = () => { if (!gd) return; const sc = gd.scroller; if (sc) { const r = sc.getBoundingClientRect(); const z = 80; let d = 0; if (gd.y < r.top + z) d = -Math.min(16, (r.top + z - gd.y) / z * 16 + 1.5); else if (gd.y > r.bottom - z) d = Math.min(16, (gd.y - (r.bottom - z)) / z * 16 + 1.5); if (d) sc.scrollTop += d; } slOver(); gd.raf = requestAnimationFrame(tick); }; gd.raf = requestAnimationFrame(tick);
+  }
+  document.addEventListener('pointerdown', e => {
+    const fg = e.target.closest && e.target.closest('.swfg'); const row = fg && fg.closest('.swp');
+    if (swOpen && (!row || row !== swOpen) && !(e.target.closest && e.target.closest('.swbg'))) swClose();
+    if (!row || (e.pointerType === 'mouse' && e.button !== 0)) return; if (e.target.closest('select,input,textarea,.swbg')) return;
+    sw = { row, id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, mode: null, base: row.classList.contains('open') ? -SWW : 0, timer: 0 };
+    if (row.dataset.slidx != null && S.user) sw.timer = setTimeout(() => { if (sw && !sw.mode) { sw.mode = 'drag'; try { row.setPointerCapture(sw.id); } catch (x) {} gdStart(sw); } }, 380);
+  });
+  document.addEventListener('pointermove', e => {
+    if (gd && e.pointerId === gd.id) { gd.x = e.clientX; gd.y = e.clientY; e.preventDefault(); if (sw) { sw.x = e.clientX; sw.y = e.clientY; } return; }
+    if (!sw || e.pointerId !== sw.id) return; const dx = e.clientX - sw.x0, dy = e.clientY - sw.y0; sw.x = e.clientX; sw.y = e.clientY;
+    if (!sw.mode) {
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.4) { sw.mode = 'swipe'; clearTimeout(sw.timer); try { sw.row.setPointerCapture(sw.id); } catch (x) {} if (swOpen && swOpen !== sw.row) swClose(); }
+      else if (Math.abs(dy) > 8 || Math.abs(dx) > 8) { clearTimeout(sw.timer); sw = null; return; }
+    }
+    if (sw.mode === 'swipe') { e.preventDefault(); const w = sw.row.getBoundingClientRect().width; const tx = Math.max(-w, Math.min(0, sw.base + dx)); sw.tx = tx; swSet(sw.row, tx, false); }
+  }, { passive: false });
+  document.addEventListener('touchmove', e => { if (gd || (sw && sw.mode === 'swipe')) e.preventDefault(); }, { passive: false });
+  const swEnd = async e => {
+    if (e.type === 'pointerup' || e.type === 'pointercancel') { if (sw && e.pointerId === sw.id) clearTimeout(sw.timer); }
+    if (gd && e.pointerId === gd.id) { const d = gd; gd = null; sw = null; swGhost = Date.now() + 450; cancelAnimationFrame(d.raf); $$('[data-slidx]').forEach(r => r.classList.remove('dragging', 'dropat'));
+      if (e.type === 'pointercancel' || d.over === d.from || !L.open) return;
+      try { await slEdit(L.open, items => { const i = items.findIndex(x => x.id === d.item); if (i < 0 || d.over < 0 || d.over >= items.length) return items; const t = items.splice(i, 1)[0]; items.splice(d.over, 0, t); return items; }); } catch (x) { toast(C.friendlyError(x)); } return; }
+    if (!sw || e.pointerId !== sw.id) return; const s = sw; sw = null;
+    if (s.mode === 'swipe') {
+      swGhost = Date.now() + 450; const w = s.row.getBoundingClientRect().width, tx = s.tx == null ? s.base : s.tx; const bg = s.row.querySelector(':scope > .swbg > button');
+      if (e.type !== 'pointercancel' && s.row.dataset.swfull && tx < -w * 0.62 && bg) { swSet(s.row, -w, true); setTimeout(() => bg.click(), 120); return; }
+      if (tx < -SWW * 0.5 && e.type !== 'pointercancel') { swSet(s.row, -SWW, true); s.row.classList.add('open'); swOpen = s.row; } else { swSet(s.row, 0, true); s.row.classList.remove('open'); if (swOpen === s.row) swOpen = null; }
+    }
+  };
+  document.addEventListener('pointerup', swEnd); document.addEventListener('pointercancel', swEnd);
+  document.addEventListener('click', e => { if (Date.now() < swGhost && e.target.closest && e.target.closest('.swp') && !e.target.closest('.swbg')) { e.stopPropagation(); e.preventDefault(); return; } const r = e.target.closest && e.target.closest('.swp.open'); if (r && e.target.closest('.swfg')) { e.stopPropagation(); e.preventDefault(); swClose(); } }, true);
+  document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.swp[data-slidx]')) e.preventDefault(); });
 
   /* ---------------------------------------------------------- practice tools: metronome with count-in, tap tempo, auto-scroll (from Classic) */
   const PR = { bpm: 120, beats: 4, songBpm: 0, metOn: false, scrolling: false, countIn: true, speed: (() => { try { return Math.min(200, Math.max(5, Number(localStorage.getItem('ccs_scroll_speed')) || 40)); } catch (e) { return 40; } })(), ctx: null, timer: null, next: 0, beat: 0, raf: 0, pos: 0, last: 0, taps: [], delay: null };
@@ -423,12 +450,12 @@
         '<div class="saverow"><button class="btn" data-sl="perform" data-id="' + esc(d.id) + '"' + (items.length ? '' : ' disabled') + '><i class="fas fa-guitar"></i> Perform</button>' + (ed ? '<button class="btn alt" data-sl="add" data-id="' + esc(d.id) + '"><i class="fas fa-plus"></i> Add songs</button>' : '<span></span>') + '</div>' +
         '<div class="saverow"><button class="btn alt" data-sl="share" data-id="' + esc(d.id) + '"><i class="fas fa-user-group"></i> Share</button><button class="btn alt" data-sl="offline" data-id="' + esc(d.id) + '"' + (items.length ? '' : ' disabled') + '><i class="fas fa-cloud-arrow-down"></i> <span id="slOffTxt">Save offline</span></button></div>' +
         '<div class="saverow">' + (ed ? '<button class="btn alt" data-sl="titles" data-id="' + esc(d.id) + '"><i class="fas fa-paste"></i> Add from titles</button>' : '<span></span>') + '<button class="btn alt" data-sl="expccs" data-id="' + esc(d.id) + '"' + (items.length ? '' : ' disabled') + '><i class="fas fa-file-export"></i> Export .ccs</button></div>' +
-        '<div class="card slist" style="padding:4px 8px">' + (items.length ? items.map((it, i) => '<div class="rowline" data-slidx="' + i + '">' + (ed && items.length > 1 ? '<span class="grip" data-grip="' + esc(it.id) + '" role="button" aria-label="Hold and drag to reorder ' + esc(it.title) + '">⠿</span>' : '') + '<b style="width:22px;color:var(--ink3)">' + (i + 1) + '</b><span class="thumb" data-th="' + esc(it.songId) + '"><i class="fas fa-music"></i></span><button class="grow" data-sl="song" data-sid="' + esc(it.songId) + '" style="text-align:left"><b>' + esc(it.title) + '</b><small>' + esc(it.artist || '') + (it.key ? ' · ' + esc(it.key) : '') + '</small></button>' +
-          (ed ? '<div class="slctl"><select data-sl="capo" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '" aria-label="Capo">' + Array.from({ length: 12 }, (_, c) => '<option value="' + c + '"' + ((+it.capo || 0) === c ? ' selected' : '') + '>' + (c ? 'Capo ' + c : 'No capo') + '</option>').join('') + '</select><button class="mini-btn" data-sl="up" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="Move up">▲</button><button class="mini-btn" data-sl="down" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '"' + (i === items.length - 1 ? ' disabled' : '') + ' aria-label="Move down">▼</button><button class="mini-btn d" data-sl="rm" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '" aria-label="Remove">✕</button></div>' : '') + '</div>').join('') : '<div class="list-empty">No songs yet. Tap Add songs.</div>') + '</div>' +
+        '<div class="legend" style="padding:0 2px 6px">' + (ed && items.length ? 'Hold a song and drag to reorder. Swipe left to remove.' : '') + '</div><div class="card slist" style="padding:4px 8px">' + (items.length ? items.map((it, i) => '<div class="swp slrow" data-slidx="' + i + '" data-item="' + esc(it.id) + '"' + (ed ? ' data-swfull="1"' : '') + '>' + (ed ? '<div class="swbg"><button class="d" data-sl="rm" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '"><i class="fas fa-trash"></i> Remove</button></div>' : '') + '<div class="swfg"><button class="slmain" data-sl="song" data-sid="' + esc(it.songId) + '"><b class="n">' + (i + 1) + '</b><span class="sltxt"><b>' + esc(it.title) + '</b><small>' + esc(it.artist || '') + (it.key ? ' · ' + esc(it.key) : '') + '</small></span><span class="thumb" data-th="' + esc(it.songId) + '"><i class="fas fa-music"></i></span></button>' +
+          (ed ? '<label class="capochip">Capo <select data-sl="capo" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '" aria-label="Capo">' + Array.from({ length: 12 }, (_, c) => '<option value="' + c + '"' + ((+it.capo || 0) === c ? ' selected' : '') + '>' + (c || '–') + '</option>').join('') + '</select></label>' : (+it.capo ? '<span class="capochip">Capo ' + (+it.capo) + '</span>' : '')) + '</div></div>').join('') : '<div class="list-empty">No songs yet. Tap Add songs.</div>') + '</div>' +
         '<div class="card" style="padding:8px"><button class="btn alt" style="margin:0" data-sl="' + (own ? 'delete' : 'leave') + '" data-id="' + esc(d.id) + '">' + (own ? 'Delete this setlist' : 'Leave this setlist') + '</button></div>';
     }
     return '<button class="btn" data-sl="new"><i class="fas fa-plus"></i> New setlist</button>' + (L.err ? '<div class="err">' + esc(L.err) + '</div>' : '') +
-      '<div class="card"><h3>Setlists' + (L.loading ? ' · loading' : '') + '</h3>' + (L.lists.length ? L.lists.map(l => '<button class="item" data-sl="open" data-id="' + esc(l.id) + '"><span class="art"><i class="fas fa-list-ol"></i></span><span class="t"><b>' + esc(l.title) + '</b><small>' + (l.items || []).length + ' songs' + (l.updatedAt ? ' · ' + ago(l.updatedAt) : '') + '</small></span></button>').join('') : '<div class="list-empty">' + (L.loading ? 'Loading…' : 'No setlists yet. Make one for your next gig.') + '</div>') + '</div>';
+      '<div class="card"><h3>Setlists' + (L.loading ? ' · loading' : '') + '</h3>' + (L.lists.length ? L.lists.map(l => '<div class="swp"><div class="swbg"><button class="d" data-sl="' + (l.ownerUid === S.user.uid ? 'delete' : 'leave') + '" data-id="' + esc(l.id) + '"><i class="fas fa-trash"></i> ' + (l.ownerUid === S.user.uid ? 'Delete' : 'Leave') + '</button></div><div class="swfg"><button class="item" data-sl="open" data-id="' + esc(l.id) + '"><span class="art"><i class="fas fa-list-ol"></i></span><span class="t"><b>' + esc(l.title) + '</b><small>' + (l.items || []).length + ' songs' + (l.updatedAt ? ' · ' + ago(l.updatedAt) : '') + '</small></span></button></div></div>').join('') : '<div class="list-empty">' + (L.loading ? 'Loading…' : 'No setlists yet. Make one for your next gig.') + '</div>') + '</div>';
   }
   async function slExport(id) {
     const d = L.doc && L.doc.id === id ? L.doc : L.lists.find(l => l.id === id); if (!d) return; toast('Collecting songs…'); const songs = [], miss = [];
