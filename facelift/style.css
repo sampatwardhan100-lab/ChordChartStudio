@@ -610,3 +610,8 @@ html[data-cstyle=cards] body.dark .bar:not(.sel){background:rgba(148,163,184,.16
 .pv-table{border-top:2px solid currentColor;border-bottom:2px solid currentColor}.pv-table .pv-bar{border-left:1.5px solid currentColor}.pv-table .pv-bar:last-child{border-right:1.5px solid currentColor}
 .pv-open .pv-bar{border-left:1px solid currentColor}.pv-open .pv-bar:last-child{border-right:1px solid currentColor}
 .pv-cards{gap:3px}.pv-cards .pv-bar{background:rgba(148,163,184,.25);border-radius:5px}
+
+/* beat grid: each slot is an equal share of the bar, chord starts at its own beat (same as exports) */
+.paper .bar .slots{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0;flex-wrap:nowrap;width:100%}
+.paper .bar .slot{min-width:0;text-align:left;white-space:nowrap}
+.paper .bar .slot.empty{min-width:0;text-align:left}
