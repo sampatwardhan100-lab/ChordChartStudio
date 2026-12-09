@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.7';
+  const VERSION = '12.0.0-alpha.7c';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19,7 +19,7 @@
     auth: 'loading', user: null, guest: false, authMode: 'signin', authErr: '', authInfo: '', authBusy: false,
     songs: [], invites: [], libErr: '', libLoading: false, query: '', filter: 'all',
     view: 'chart', sel: null, slot: 0, clip: null, hist: [], fut: [], flat: false, kp: { root: '', q: '', bass: '' },
-    cur: null, dark: false, sort: (function () { try { return localStorage.getItem('ccs_sort') || 'recent'; } catch (e) { return 'recent'; } })(), dock: false, dockFull: (function () { try { return localStorage.getItem('ccs_dockfull') === '1'; } catch (e) { return false; } })(), dockTab: 'keys', anchor: null, rangeMode: false, selKind: 'bars', keepAnchor: false, typing: false, bassMode: false, typeMode: false, autoKeys: true,
+    cur: null, dark: false, sort: (function () { try { return localStorage.getItem('ccs_sort') || 'recent'; } catch (e) { return 'recent'; } })(), dock: false, dockFull: (function () { try { return localStorage.getItem('ccs_dockfull') === '1'; } catch (e) { return false; } })(), dockTab: 'keys', anchor: null, rangeMode: false, selKind: 'bars', keepAnchor: false, lineTools: null, typing: false, bassMode: false, typeMode: false, autoKeys: true,
     ink: { on: false, seen: false, color: '#111827', size: 4, erase: false }, midi: { on: false, name: '', status: 'off' }
   };
   let libUnsubs = [], authUnsub = null;
@@ -264,7 +264,7 @@
     if (op === 'keys') { closeSheets(); setTimeout(openKeypad, 120); return; }
     if (op === 'props') { closeSheets(); if (!S.sel) { toast('Tap a bar first.'); return; } if (window.__fl.barProps) window.__fl.barProps(); return; }
     if (op === 'range') { toggleRange(); if (fromSheet) closeSheets(); return; }
-    if (op === 'sel-line' || op === 'sel-sec' || op === 'desel' || op === 'kind-bars' || op === 'kind-lines') { selectGroup(op); if (fromSheet) openBarSheet(); return; }
+    if (op === 'sel-line' || op === 'sel-sec' || op === 'desel' || op === 'kind-bars' || op === 'kind-lines') { hideLineTools(); selectGroup(op); if (fromSheet) openBarSheet(); return; }
     if (op === 'lb+' || op === 'lb-') { const p = selBar(); if (p) setLineCount(p.si, p.li, op === 'lb+' ? 1 : -1); if (fromSheet) openBarSheet(); return; }
     selOp(op); if (fromSheet) closeSheets();
   }
@@ -341,7 +341,7 @@
       h += '<div class="sec">' + (ed ? '<input class="secin" data-secname="' + si + '" value="' + esc(sec.name) + '" aria-label="Section name" autocomplete="off"><button class="secmenu" data-sec="' + si + '" aria-label="Section options">⋯</button>' : '<b>' + esc(sec.name) + '</b>') + '</div>';
       sec.lines.forEach((line, li) => {
         h += '<div class="row" style="grid-template-columns:repeat(' + Math.max(1, line.length) + ',minmax(0,1fr))">' + line.map(b => { n++; return barHTML(b).replace(/<\/div>$/, '<span class="n">' + n + '</span></div>'); }).join('') + '</div>';
-        if (ed && S.sel && line.some(b => b.bid === S.sel)) h += lineBarHTML(si, li, line.length);
+        if (ed && S.lineTools && S.lineTools.si === si && S.lineTools.li === li) h += lineBarHTML(si, li, line.length);
       });
       if (ed) h += '<button class="addline" data-addline="' + si + '">+ ADD LINE</button>';
     });
@@ -349,7 +349,7 @@
     return h + '</div>';
   }
   function lineBarHTML(si, li, n) {
-    return '<div class="linebar" data-si="' + si + '" data-li="' + li + '"><span>Line</span><button data-lb="-" data-si="' + si + '" data-li="' + li + '" aria-label="Remove a bar from this line">−</button><b>' + n + ' bar' + (n === 1 ? '' : 's') + '</b><button data-lb="+" data-si="' + si + '" data-li="' + li + '" aria-label="Add a bar to this line">+</button><button data-op="sel-line" class="wide">Select line</button><button data-lb="menu" data-si="' + si + '" data-li="' + li + '" class="wide2">Line options</button></div>';
+    return '<div class="linebar" data-si="' + si + '" data-li="' + li + '"><span>Line</span><button data-lb="-" data-si="' + si + '" data-li="' + li + '" aria-label="Remove a bar from this line">−</button><b>' + n + ' bar' + (n === 1 ? '' : 's') + '</b><button data-lb="+" data-si="' + si + '" data-li="' + li + '" aria-label="Add a bar to this line">+</button><button data-op="more" class="wide2">Bar menu</button><button data-op="sel-line" class="wide">Select line</button><button data-lb="menu" data-si="' + si + '" data-li="' + li + '" class="wide2">Line options</button></div>';
   }
   function setLineCount(si, li, delta) {
     const sel = S.sel;
@@ -645,7 +645,7 @@
       else if (S.view === 'chart' && S.sel && canEdit() && (l === 'c' || l === 'x' || l === 'v' || l === 'd')) { e.preventDefault(); selOp(l === 'c' ? 'copy' : l === 'x' ? 'cut' : l === 'd' ? 'dup' : 'paste-after'); }
       return;
     }
-    if (k === 'Escape') { if (S.anchor || S.rangeMode || S.selKind === 'lines') { selectGroup('desel'); return; } closeSheets(); closeDock(); return; }
+    if (k === 'Escape') { if (S.lineTools) { hideLineTools(); return; } if (S.anchor || S.rangeMode || S.selKind === 'lines') { selectGroup('desel'); return; } closeSheets(); closeDock(); return; }
     if (e.altKey || S.view !== 'chart' || !S.cur || !S.cur.song || !canEdit()) return;
     if ($('#auth.on') || document.querySelector('.sheet.on')) return;
     const eat = () => { e.preventDefault(); const a = document.activeElement; if (a && a.tagName === 'BUTTON') a.blur(); };
@@ -842,6 +842,13 @@
     $('#secForm').innerHTML = '<label>Name</label><input class="fld" data-secname="' + si + '" value="' + esc(sec.name) + '"><button class="btn alt" data-secop="dup" data-si="' + si + '">Duplicate section</button><button class="btn alt" data-secop="up" data-si="' + si + '">Move up</button><button class="btn alt" data-secop="down" data-si="' + si + '">Move down</button><button class="btn" style="background:#fee2e2;color:var(--danger)" data-secop="del" data-si="' + si + '">Delete section</button>';
     openSheet('#sheetSec');
   }
+  function showLineTools(bid) {
+    if (!canEdit()) return; if (S.dock) closeDock(); $$('.bartools').forEach(x => x.remove());
+    S.sel = bid; S.slot = 0; S.typing = false; S.anchor = null; S.selKind = 'bars'; S.rangeMode = false;
+    const p = locate(S.cur.song, bid); if (!p) return; S.lineTools = { si: p.si, li: p.li }; render(); buzz(12);
+    const el = $('.linebar'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  function hideLineTools() { if (S.lineTools) { S.lineTools = null; $$('.linebar').forEach(x => x.remove()); } }
   function openLibSheet(id) { if (window.__fl.libSheet) window.__fl.libSheet(id); }
   function openDraftSheet() { if (window.__fl.draftSheet) window.__fl.draftSheet(); }
   function focusTitle() { showView('chart'); const i = $('.h1in'); if (i) { $('#v-chart').scrollTop = 0; i.focus(); try { i.select(); } catch (x) {} } }
@@ -851,6 +858,8 @@
 
   document.addEventListener('click', async e => {
     if (e.target.closest('.ttl') && !e.target.closest('#gig')) { focusTitle(); return; }
+    if (!e.target.closest('.linebar')) hideLineTools();
+    if (!e.target.closest('.bartools')) $$('.bartools').forEach(x => x.remove());
     const t = e.target.closest('button,.bar,.scrim,a,[data-sec]'); if (!t) return;
     if (t.id === 'scrim') { closeSheets(); return; }
     if (t.tagName === 'A') return;
@@ -959,10 +968,10 @@
   })();
   // long-press / right-click: bar actions sheet on the chart, options sheet in the library
   let lp = null, sx = 0, sy = 0;
-  document.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; if (e.target.closest('#gig')) return; const b = e.target.closest('.bar'), it = e.target.closest('.item[data-song],.item[data-draft]'); if ((b && !e.shiftKey) || it) lp = setTimeout(() => { lp = null; buzz(22); if (b) { if (S.anchor || S.selKind === 'lines') { S.sel = b.dataset.bid; render(); } else selectBar(b.dataset.bid, 0); openBarSheet(); } else if (it.dataset.song) openLibSheet(it.dataset.song); else openDraftSheet(); }, 480); });
+  document.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; if (e.target.closest('#gig')) return; const b = e.target.closest('.bar'), it = e.target.closest('.item[data-song],.item[data-draft]'); if ((b && !e.shiftKey) || it) lp = setTimeout(() => { lp = null; buzz(22); if (b) { ghostUntil = Date.now() + 700; if (S.anchor || S.selKind === 'lines') { S.sel = b.dataset.bid; render(); openBarSheet(); } else showLineTools(b.dataset.bid); } else if (it.dataset.song) openLibSheet(it.dataset.song); else openDraftSheet(); }, 480); });
   document.addEventListener('pointermove', e => { if (lp && (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10)) { clearTimeout(lp); lp = null; } });
   ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => { clearTimeout(lp); lp = null; }));
-  document.addEventListener('contextmenu', e => { if (e.target.closest('#gig')) return; const b = e.target.closest('.bar'), it = e.target.closest('.item[data-song],.item[data-draft]'); if (b) { e.preventDefault(); if (!(S.anchor && !S.rangeMode)) selectBar(b.dataset.bid, 0); openBarSheet(); } else if (it) { e.preventDefault(); if (it.dataset.song) openLibSheet(it.dataset.song); else openDraftSheet(); } });
+  document.addEventListener('contextmenu', e => { if (e.target.closest('#gig')) return; const b = e.target.closest('.bar'), it = e.target.closest('.item[data-song],.item[data-draft]'); if (b) { e.preventDefault(); if (S.anchor && !S.rangeMode) { S.sel = b.dataset.bid; render(); openBarSheet(); } else showLineTools(b.dataset.bid); } else if (it) { e.preventDefault(); if (it.dataset.song) openLibSheet(it.dataset.song); else openDraftSheet(); } });
   document.addEventListener('keydown', onKey);
   window.addEventListener('beforeunload', () => saveDraftNow());
   bindInk();
