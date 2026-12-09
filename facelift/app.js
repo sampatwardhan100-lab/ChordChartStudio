@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.7x';
+  const VERSION = '12.0.0-alpha.7y';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -549,7 +549,7 @@
     const u = S.user; let h = '<div class="card"><h3>Account</h3>';
     if (u) h += '<div class="kv"><span>Name</span><b>' + esc(C.userLabel(u)) + '</b></div><div class="kv"><span>Email</span><b>' + esc(u.email || '') + '</b></div><div style="padding:10px"><button class="btn alt" data-signout="1">Sign out</button></div>';
     else h += '<div style="padding:12px"><p style="margin:0 0 10px;color:var(--ink2)">You are using a draft on this device. Sign in to keep songs in the cloud and share them.</p><button class="btn" data-goauth="1">Sign in or create account</button></div>';
-    h += '</div><div class="card"><h3>Editing</h3><div class="kv"><span>Open chord keypad when I tap a bar</span><button class="chip" data-act="autokeys">' + (S.autoKeys ? 'On' : 'Off') + '</button></div></div>' + (window.__fl.youExtra ? window.__fl.youExtra() : '');
+    h += '</div>' + (window.__fl.settingsHTML ? window.__fl.settingsHTML() : '') + '<div class="card"><h3>Editing</h3><div class="kv"><span>Open chord keypad when I tap a bar</span><button class="chip" data-act="autokeys">' + (S.autoKeys ? 'On' : 'Off') + '</button></div></div>' + (window.__fl.youExtra ? window.__fl.youExtra() : '');
     h += '<div class="card"><h3>About</h3><div class="kv"><span>Facelift</span><b>' + VERSION + '</b></div><div class="kv"><span>Stages live</span><b>S1 sign-in · S2 chart editing</b></div><div style="padding:10px"><a class="lnk" href="../">Open the full Classic app</a></div></div>';
     return h;
   }
@@ -1099,6 +1099,6 @@
     if (window.ccsFb || window.ccsFbFailed) start(); else { window.addEventListener('ccsfb', start, { once: true }); setTimeout(start, 6500); }
   }
   window.__ccsFacelift = { S, VERSION };
-  window.__fl = Object.assign(window.__fl || {}, { barEdges, edgeType, S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, vwChord, fmtView, vwActive, vwSave, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
+  window.__fl = Object.assign(window.__fl || {}, { vwNote, barEdges, edgeType, S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, vwChord, fmtView, vwActive, vwSave, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
   boot();
 })();

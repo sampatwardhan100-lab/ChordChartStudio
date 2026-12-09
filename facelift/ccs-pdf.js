@@ -2,7 +2,7 @@
    One layout routine makes a list of drawing ops per page; one backend writes a vector PDF, the other paints canvases. */
 (function () {
   'use strict';
-  const PW = 595, PH = 842, MX = 40, MT = 44, MB = 46, ROW = 38;
+  const MX = 40, MT = 44, MB = 46, ROW = 38;
   const mctx = (() => { const c = document.createElement('canvas'); return c.getContext('2d'); })();
   const fontCss = (sz, bold, ital) => (ital ? 'italic ' : '') + (bold ? 'bold ' : '') + sz + 'px Helvetica, Arial, sans-serif';
   const mw = (s, sz, bold, ital) => { mctx.font = fontCss(sz, bold, ital); return mctx.measureText(String(s)).width; };
@@ -13,11 +13,12 @@
   }
   // opts: { getChord(raw) -> display string, meta: string[] }
   function layout(song, opts) {
-    opts = opts || {}; const gc = opts.getChord || (x => x); const pages = []; let ops, y;
+    opts = opts || {}; const gc = opts.getChord || (x => x); const pages = []; let ops, y; const style = opts.style || 'open', letter = opts.paper === 'letter', PW = 595 + (letter ? 17 : 0), PH = letter ? 792 : 842; pages.pw = PW; pages.ph = PH; let barNo = 0;
     const newPage = () => { ops = []; pages.push(ops); y = MT; };
     const T = (x, yy, s, sz, o) => ops.push(Object.assign({ t: 'text', x, y: yy, s: String(s), sz }, o || {}));
     const L = (x1, y1, x2, y2, w) => ops.push({ t: 'line', x1, y1, x2, y2, w: w || 1 });
     const D = (x, yy, r) => ops.push({ t: 'dot', x, y: yy, r: r || 1.6 });
+    const RR = (x, yy, w, h, r, fill) => ops.push({ t: 'rrect', x, y: yy, w, h, r, fill });
     const W = PW - 2 * MX;
     newPage();
     T(PW / 2, y + 18, String(song.title || 'Untitled'), 22, { bold: 1, align: 'c' }); y += 30;
@@ -36,12 +37,14 @@
         const brk = li > 0 && line[0] && line[0].pageBreak;
         if ((brk && y > MT + 20) || y + ROW > PH - MB) { newPage(); if (li > 0 || brk) { T(MX, y + 9, String(sec.name || '').toUpperCase() + ' (cont.)', 8, { gray: 1 }); y += 14; } }
         const n = Math.max(line.length, bpl), bw = W / n, top = y + 6, bot = y + ROW - 6;
+        if (style === 'table') { L(MX, top, MX + bw * line.length, top, 1.4); L(MX, bot, MX + bw * line.length, bot, 1.4); }
+        if (style === 'cards') line.forEach((bar, i) => RR(MX + i * bw + 1.5, top, bw - 3, bot - top, 7, 0.945));
         line.forEach((bar, i) => {
           const x0 = MX + i * bw, x1 = x0 + bw;
           const mid = (top + bot) / 2;
           const draw = (x, t) => {
             if (!t) return; const th = 2.6, tn = 1.1;
-            if (t === 's') L(x, top, x, bot, tn);
+            if (t === 's') { if (style !== 'cards') L(x, top, x, bot, style === 'table' ? 1.3 : tn); }
             else if (t === 'd') { L(x - 2.4, top, x - 2.4, bot, tn); L(x + 2.4, top, x + 2.4, bot, tn); }
             else if (t === 'er') { L(x, top, x, bot, th); L(x - 4.6, top, x - 4.6, bot, tn); D(x - 9, mid - 4.5); D(x - 9, mid + 4.5); }
             else if (t === 'sr') { L(x, top, x, bot, th); L(x + 4.6, top, x + 4.6, bot, tn); D(x + 9, mid - 4.5); D(x + 9, mid + 4.5); }
@@ -51,6 +54,7 @@
           const et = (R, Lf) => { const re = R === ':|', rs = Lf === '|:'; return re && rs ? 'rr' : re ? 'er' : rs ? 'sr' : (R === '||' || Lf === '||') ? 'd' : (R === '|' || Lf === '|') ? 's' : ''; };
           if (i === 0) draw(x0, lbv === '|:' ? 'sr' : lbv === '||' ? 'd' : lbv === '|' ? 's' : '');
           draw(x1, nx ? et(rbv, nx.leftBar == null ? '|' : nx.leftBar) : (rbv === ':|' ? 'er' : rbv === '||' ? 'd' : 's'));
+          barNo++; if (opts.barNums) T(x0 + 4, bot - 2, String(barNo), 6, { gray: 1 });
           if (bar.topText) T(x0 + 5, top - 1, String(bar.topText).slice(0, 18), 7, { ital: 1, gray: 1 });
           const slots = (bar.slots && bar.slots.length ? bar.slots : ['']); const sw = bw / slots.length;
           slots.forEach((raw, k) => {
@@ -75,6 +79,7 @@
   const WIN = { '♯': '#', '♭': 'b', '⌒': '~', '’': "'", '‘': "'", '“': '"', '”': '"', '–': '-', '—': '-', '·': '\xB7', '°': '\xB0', 'ø': '\xF8', '…': '...' };
   const enc = s => { let o = ''; for (const ch of String(s)) { const c = WIN[ch] !== undefined ? WIN[ch] : ch; for (const cc of c) { const k = cc.charCodeAt(0); o += (k < 256 ? cc : '?'); } } return o.replace(/([\\()])/g, '\\$1'); };
   function toPDF(pages) {
+    const PW = pages.pw || 595, PH = pages.ph || 842;
     const f2 = n => (Math.round(n * 100) / 100).toString();
     const objs = []; const add = s => { objs.push(s); return objs.length; };
     add('<< /Type /Catalog /Pages 2 0 R >>'); add(''); // 2 = pages, filled later
@@ -89,6 +94,7 @@
           const bold = o.bold, f = o.ital ? 'F3' : bold ? 'F2' : 'F1'; const w = mw(o.s, o.sz, bold, o.ital); const x = o.align === 'c' ? o.x - w / 2 : o.align === 'r' ? o.x - w : o.x;
           c += (o.gray ? '0.4 g ' : '0 g ') + 'BT /' + f + ' ' + f2(o.sz) + ' Tf ' + f2(x) + ' ' + f2(PH - o.y) + ' Td (' + enc(o.s) + ') Tj ET\n';
         } else if (o.t === 'line') c += '0 G ' + f2(o.w) + ' w ' + f2(o.x1) + ' ' + f2(PH - o.y1) + ' m ' + f2(o.x2) + ' ' + f2(PH - o.y2) + ' l S\n';
+        else if (o.t === 'rrect') { const x = o.x, yb = PH - o.y - o.h, w = o.w, h = o.h, r = Math.min(o.r, w / 2, h / 2), k = r * 0.5523; c += f2(o.fill) + ' ' + f2(o.fill + 0.015) + ' ' + f2(o.fill + 0.03) + ' rg ' + f2(x + r) + ' ' + f2(yb) + ' m ' + f2(x + w - r) + ' ' + f2(yb) + ' l ' + f2(x + w - r + k) + ' ' + f2(yb) + ' ' + f2(x + w) + ' ' + f2(yb + r - k) + ' ' + f2(x + w) + ' ' + f2(yb + r) + ' c ' + f2(x + w) + ' ' + f2(yb + h - r) + ' l ' + f2(x + w) + ' ' + f2(yb + h - r + k) + ' ' + f2(x + w - r + k) + ' ' + f2(yb + h) + ' ' + f2(x + w - r) + ' ' + f2(yb + h) + ' c ' + f2(x + r) + ' ' + f2(yb + h) + ' l ' + f2(x + r - k) + ' ' + f2(yb + h) + ' ' + f2(x) + ' ' + f2(yb + h - r + k) + ' ' + f2(x) + ' ' + f2(yb + h - r) + ' c ' + f2(x) + ' ' + f2(yb + r) + ' l ' + f2(x) + ' ' + f2(yb + r - k) + ' ' + f2(x + r - k) + ' ' + f2(yb) + ' ' + f2(x + r) + ' ' + f2(yb) + ' c f\n'; }
         else if (o.t === 'dot') c += '0 g ' + f2(o.x - o.r) + ' ' + f2(PH - o.y - o.r) + ' ' + f2(o.r * 2) + ' ' + f2(o.r * 2) + ' re f\n';
       });
       const cid = add('<< /Length ' + c.length + ' >>\nstream\n' + c + 'endstream');
@@ -102,18 +108,19 @@
   }
   /* ---------- canvas backend (JPG) ---------- */
   function toCanvas(pages, scale) {
-    scale = scale || 2; const cv = document.createElement('canvas'); cv.width = PW * scale; cv.height = PH * scale * pages.length; const g = cv.getContext('2d');
+    const PW = pages.pw || 595, PH = pages.ph || 842; scale = scale || 2; const cv = document.createElement('canvas'); cv.width = PW * scale; cv.height = PH * scale * pages.length; const g = cv.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.scale(scale, scale);
     pages.forEach((ops, pi) => {
       g.save(); g.translate(0, PH * pi);
       ops.forEach(o => {
         if (o.t === 'text') { g.font = fontCss(o.sz, o.bold, o.ital); g.fillStyle = o.gray ? '#666' : '#000'; g.textAlign = o.align === 'c' ? 'center' : o.align === 'r' ? 'right' : 'left'; g.textBaseline = 'alphabetic'; g.fillText(o.s, o.x, o.y); }
         else if (o.t === 'line') { g.strokeStyle = '#000'; g.lineWidth = o.w; g.beginPath(); g.moveTo(o.x1, o.y1); g.lineTo(o.x2, o.y2); g.stroke(); }
+        else if (o.t === 'rrect') { const v = Math.round(o.fill * 255); g.fillStyle = 'rgb(' + v + ',' + (v + 4) + ',' + (v + 8) + ')'; g.beginPath(); const r = Math.min(o.r, o.w / 2, o.h / 2); g.moveTo(o.x + r, o.y); g.arcTo(o.x + o.w, o.y, o.x + o.w, o.y + o.h, r); g.arcTo(o.x + o.w, o.y + o.h, o.x, o.y + o.h, r); g.arcTo(o.x, o.y + o.h, o.x, o.y, r); g.arcTo(o.x, o.y, o.x + o.w, o.y, r); g.closePath(); g.fill(); }
         else if (o.t === 'dot') { g.fillStyle = '#000'; g.beginPath(); g.arc(o.x, o.y, o.r, 0, 6.2832); g.fill(); }
       });
       g.restore();
     });
     return cv;
   }
-  window.CCSPDF = { layout, toPDF, toCanvas, PW, PH };
+  window.CCSPDF = { layout, toPDF, toCanvas };
 })();

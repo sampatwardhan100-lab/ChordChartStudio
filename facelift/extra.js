@@ -406,6 +406,7 @@
     const M = window.CCSM, v = S.vw; const el = mkSheet('sheetView', 'tall');
     const chips = (k, vals, cur) => '<div class="chiprow">' + vals.map(a => '<button data-vw="' + k + '" data-v="' + esc(a[0]) + '"' + (cur === a[0] ? ' class="on"' : '') + '>' + esc(a[1]) + '</button>').join('') + '</div>';
     el.innerHTML = '<div class="grab"></div><h2>View</h2><div class="legend" style="padding:0 2px 6px">Changes how chords are shown on this device. Your song is never changed.</div>' +
+      '<div class="panel-h">Chart style</div><div class="chiprow">' + window.CCSSET.STYLES.map(s => '<button data-st="style:' + s[0] + '"' + (window.CCSSET.get().style === s[0] ? ' class="on"' : '') + '>' + s[1] + '</button>').join('') + '</div>' +
       '<div class="panel-h">Chord notation</div>' + chips('mode', M.CCS_NOTATIONS.map(n => [n[0], n[2] + ' (' + n[1] + ')']), v.mode) +
       '<div class="panel-h">Instrument</div>' + chips('instr', Object.keys(M.CCS_INSTR).map(k => [k, M.CCS_INSTR[k].short]), v.instr) + '<div class="legend" style="padding:2px 2px 0">' + esc(v.mode !== 'standard' ? 'Instrument view works with letter notation.' : M.CCS_INSTR[v.instr].label) + '</div>' +
       '<div class="panel-h">Chord style</div>' + chips('style', [['std', 'Cmaj7 Cm7'], ['jazz', 'CΔ7 C-7'], ['words', 'Cmaj7 Cmin7']], v.style) +
@@ -483,7 +484,7 @@
     const song = C.sanitizeSong(JSON.parse(sn.data().content), C.getFreshSong); if (G.cache) G.cache[id] = song; return song;
   }
   function makeThumb(song) {
-    const pages = window.CCSPDF.layout(song, { getChord: F.vwChord }); const cv = window.CCSPDF.toCanvas(pages.slice(0, 1), 1);
+    const pages = window.CCSPDF.layout(song, F.pdfOpts()); const cv = window.CCSPDF.toCanvas(pages.slice(0, 1), 1);
     const c = document.createElement('canvas'); c.width = 216; c.height = 156; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 216, 156); g.drawImage(cv, 0, 0, cv.width, Math.round(cv.width * 156 / 216), 0, 0, 216, 156); return c.toDataURL('image/jpeg', 0.82);
   }
   function thumbPut(id) { $$('#v-set [data-th]').forEach(el => { if (el.dataset.th === id && TH[id]) el.innerHTML = '<img alt="" src="' + TH[id] + '">'; }); }
@@ -780,7 +781,7 @@
     else if (k === 'pdf' || k === 'jpg') {
       if (!window.CCSPDF) { toast('Still loading…'); return; }
       try {
-        const pages = window.CCSPDF.layout(clean, { getChord: F.vwChord });
+        const pages = window.CCSPDF.layout(clean, F.pdfOpts());
         if (k === 'pdf') { saveBlob(base + '.pdf', window.CCSPDF.toPDF(pages), 'application/pdf'); toast('Saved ' + base + '.pdf (' + pages.length + (pages.length > 1 ? ' pages)' : ' page)')); }
         else { const cv = window.CCSPDF.toCanvas(pages, 2); const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92)); saveBlob(base + '.jpg', blob, 'image/jpeg'); toast('Saved ' + base + '.jpg'); }
       } catch (e) { console.error(e); toast('Could not make the file. Try again.'); }
@@ -788,7 +789,7 @@
     else if (k === 'print') {
       if (!window.CCSPDF) { toast('Still loading…'); return; }
       try {
-        const pages = window.CCSPDF.layout(clean, { getChord: F.vwChord }); const cv = window.CCSPDF.toCanvas(pages, 3), ph = cv.height / pages.length, imgs = [];
+        const pages = window.CCSPDF.layout(clean, F.pdfOpts()); const cv = window.CCSPDF.toCanvas(pages, 3), ph = cv.height / pages.length, imgs = [];
         for (let i = 0; i < pages.length; i++) { const c = document.createElement('canvas'); c.width = cv.width; c.height = ph; c.getContext('2d').drawImage(cv, 0, i * ph, cv.width, ph, 0, 0, cv.width, ph); imgs.push(c.toDataURL('image/jpeg', 0.93)); }
         // printed from the page itself (iOS Safari prints the whole page, not an iframe): everything else is hidden while printing
         let pr = document.getElementById('printRoot'); if (pr) pr.remove(); pr = document.createElement('div'); pr.id = 'printRoot'; pr.innerHTML = imgs.map(u => '<img alt="" src="' + u + '">').join(''); document.body.appendChild(pr);
@@ -838,12 +839,36 @@
     if (k === 'copy') { toast((await copyText(io.songToText(clean))) ? 'Copied as text' : 'Copy failed'); return; }
     if (k === 'text') { if (navigator.share) { try { await navigator.share({ title: s.title || 'Chord chart', text: io.songToText(clean) }); closeSheets(); } catch (e) {} } else toast((await copyText(io.songToText(clean))) ? 'Copied as text' : 'Copy failed'); return; }
     let file = null;
-    if (k === 'pdf') { const pages = window.CCSPDF.layout(clean, { getChord: F.vwChord }); file = new File([window.CCSPDF.toPDF(pages)], base + '.pdf', { type: 'application/pdf' }); }
-    else if (k === 'jpg') { const cv = window.CCSPDF.toCanvas(window.CCSPDF.layout(clean, { getChord: F.vwChord }), 2); const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92)); file = new File([blob], base + '.jpg', { type: 'image/jpeg' }); }
+    if (k === 'pdf') { const pages = window.CCSPDF.layout(clean, F.pdfOpts()); file = new File([window.CCSPDF.toPDF(pages)], base + '.pdf', { type: 'application/pdf' }); }
+    else if (k === 'jpg') { const cv = window.CCSPDF.toCanvas(window.CCSPDF.layout(clean, F.pdfOpts()), 2); const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92)); file = new File([blob], base + '.jpg', { type: 'image/jpeg' }); }
     else if (k === 'ccs') file = new File([JSON.stringify(clean, null, 1)], base + '.ccs', { type: 'application/json' });
     if (!file) return;
     if (canShareFiles(file)) { try { await navigator.share({ files: [file], title: s.title || 'Chord chart' }); closeSheets(); } catch (e) {} }
     else { saveBlob(file.name, file, file.type); toast('Saved ' + file.name); }
+  }
+  // what exports, print and thumbnails use: the chosen chart style, paper size, bar numbers and the View options in effect
+  F.pdfOpts = () => { const st = window.CCSSET.get(); let note = ''; try { const m = /<span>Showing: ([^<]*)<\/span>/.exec(F.vwNote ? F.vwNote() : ''); if (m) note = 'Showing: ' + m[1].replace(/&middot;|&amp;/g, ' ').trim(); } catch (e) {} return { getChord: F.vwChord, style: st.style, paper: st.paper, barNums: st.barNums, notes: note ? [note] : [] }; };
+
+  /* ------------------------------------------------- settings page (You tab) */
+  function stylePreview(k) {
+    const bar = (c, lb) => '<i class="pv-bar">' + (c ? '<b>' + c + '</b>' : '') + '</i>';
+    return '<span class="pv pv-' + k + '">' + bar('C') + bar('Am') + bar('F') + bar('G') + '</span>';
+  }
+  F.settingsHTML = function () {
+    const st = window.CCSSET.get(); const chip = (grp, v, lab) => '<button data-st="' + grp + ':' + v + '"' + (String(st[grp]) === String(v) ? ' class="on"' : '') + '>' + lab + '</button>';
+    return '<div class="card"><h3>Chart style</h3><div class="stylegrid">' + window.CCSSET.STYLES.map(s => '<button data-st="style:' + s[0] + '" class="stylecard' + (st.style === s[0] ? ' on' : '') + '">' + stylePreview(s[0]) + '<b>' + s[1] + '</b><small>' + s[2] + '</small></button>').join('') + '</div>' +
+      '<div class="legend" style="padding:6px 12px 12px">Your chart, Gig mode thumbnails, PDF, picture and Print all follow this style.</div></div>' +
+      '<div class="card"><h3>Appearance</h3><div class="kv"><span>App theme</span><span class="chiprow" style="margin:0">' + chip('theme', 'auto', 'Auto') + chip('theme', 'light', 'Light') + chip('theme', 'dark', 'Dark') + '</span></div>' +
+      '<div class="kv"><span>Chord notation, instrument, simplify</span><button class="chip" data-vw="open">Open View</button></div></div>' +
+      '<div class="card"><h3>Print &amp; export</h3><div class="kv"><span>Paper size</span><span class="chiprow" style="margin:0">' + chip('paper', 'a4', 'A4') + chip('paper', 'letter', 'Letter') + '</span></div>' +
+      '<div class="kv"><span>Bar numbers on printouts</span><button class="chip" data-st="barNums:' + (st.barNums ? 'off' : 'on') + '">' + (st.barNums ? 'On' : 'Off') + '</button></div>' +
+      '<div class="legend" style="padding:4px 12px 12px">Applies to Print, PDF, picture and setlist thumbnails. Chord notation follows your View options.</div></div>';
+  };
+  function stAct(spec) {
+    const [k, v] = spec.split(':'); const set = window.CCSSET.set;
+    if (k === 'barNums') set('barNums', v === 'on'); else set(k, v);
+    for (const id in TH) delete TH[id];
+    F.render(); if (S.view === 'you') $('#v-you').innerHTML = F.youHTML(); if (S.view === 'set') paintSet();
   }
   F.quickShare = quickShare;
   F.ioSheet = ioSheet; F.textToSongs = textToSongs;
@@ -851,6 +876,7 @@
   F.HOOKS.push((e, t, d) => {
     if (d.io && t.tagName === 'BUTTON') { ioAct(d.io); return true; }
     if (d.qs && t.tagName === 'BUTTON') { qsAct(d.qs); return true; }
+    if (d.st && t.tagName === 'BUTTON') { stAct(d.st); return true; }
     if (d.vw) { viewAct(d); return true; }
     if (d.nt && t.tagName === 'BUTTON') { ntAct(d, t); return true; }
     if (d.ss && t.tagName === 'BUTTON') { slShareAct(d); return true; }
