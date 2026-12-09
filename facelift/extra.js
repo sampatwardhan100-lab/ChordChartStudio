@@ -290,6 +290,90 @@
   document.addEventListener('pointerdown', e => { if (PR.raf && e.target.closest && e.target.closest('#v-chart')) prStopScroll(); }, true);
   document.addEventListener('wheel', () => { if (PR.raf) prStopScroll(); }, { passive: true });
 
+
+  /* ---------------------------------------------------------- notes: shared comments + private notes, and version history (from Classic) */
+  const N = { id: null, mode: '', uid: '', unC: null, unP: null, comments: [], priv: { notes: {}, general: '' }, tab: 'shared', showRes: false, timer: null };
+  const nCloud = () => !!(S.cur && S.cur.mode === 'cloud' && S.cur.id && S.user);
+  const nKey = () => (nCloud() ? 'c:' + S.cur.id : 'l:draft');
+  function nLoadLocal() { try { const o = JSON.parse(localStorage.getItem('ccs_pn_' + nKey()) || 'null'); if (o && o.notes) return o; } catch (e) {} return { notes: {}, general: '' }; }
+  function nSync() {
+    const key = (S.cur ? S.cur.mode + ':' + (S.cur.id || '') : '') + '|' + (S.user ? S.user.uid : '');
+    if (N.key === key) return; N.key = key;
+    try { N.unC && N.unC(); N.unP && N.unP(); } catch (e) {} N.unC = N.unP = null; N.comments = []; N.priv = nLoadLocal();
+    if (nCloud()) { const f = fb(), id = S.cur.id;
+      try { N.unC = f.onSnapshot(f.collection(f.db, SONGS, id, 'comments'), snap => { const l = []; snap.forEach(d => l.push(Object.assign({ id: d.id }, d.data()))); l.sort((a, b) => (a.ts || 0) - (b.ts || 0)); N.comments = l; nPaintBadges(); nPaintList(); }, () => {}); } catch (e) {}
+      try { N.unP = f.onSnapshot(f.doc(f.db, SONGS, id, 'private', S.user.uid), snap => { if (!snap.exists() || (snap.metadata && snap.metadata.hasPendingWrites)) return; try { const o = JSON.parse(snap.data().json); if (o && o.notes) { N.priv = o; nPaintBadges(); } } catch (e) {} }, () => {}); } catch (e) {}
+    }
+    setTimeout(nPaintBadges, 0);
+  }
+  F.onRender = nSync;
+  F.badges = bid => { const c = N.comments.filter(x => x.bid === bid && !x.resolved).length, p = !!(N.priv.notes && N.priv.notes[bid]); return (c || p) ? '<span class="nbadge">' + (c ? '<i class="c">' + c + '</i>' : '') + (p ? '<i class="p">●</i>' : '') + '</span>' : ''; };
+  function nPaintBadges() { $$('.bar[data-bid]').forEach(b => { const old = b.querySelector('.nbadge'); const h = F.badges(b.dataset.bid); if (old) old.remove(); if (h) b.insertAdjacentHTML('afterbegin', h); }); }
+  function nBars() { const o = {}; let n = 0; const s = S.cur && S.cur.song; if (!s) return o; s.sections.forEach(sec => sec.lines.forEach(l => l.forEach(b => { n++; o[b.bid] = { sec: sec.name, n }; }))); return o; }
+  function nPersist() {
+    try { localStorage.setItem('ccs_pn_' + nKey(), JSON.stringify(N.priv)); } catch (e) {}
+    if (nCloud()) { const f = fb(), id = S.cur.id, uid = S.user.uid; clearTimeout(N.timer); N.timer = setTimeout(() => { f.setDoc(f.doc(f.db, SONGS, id, 'private', uid), { json: JSON.stringify(N.priv), ts: Date.now() }).catch(() => {}); }, 600); }
+    nPaintBadges();
+  }
+  function notesSheet() {
+    if (!S.cur || !S.cur.song) { toast('Open a song first.'); return; } nSync();
+    const el = mkSheet('sheetNotes', 'tall'); const cloud = nCloud(); if (!cloud) N.tab = 'private'; const bars = nBars(); const lab = S.sel && bars[S.sel] ? bars[S.sel].sec + ' · bar ' + bars[S.sel].n : '';
+    const mine = Object.entries(N.priv.notes || {}).filter(([b]) => bars[b]).sort((a, b) => bars[a[0]].n - bars[b[0]].n);
+    let h = '<div class="grab"></div><h2>Notes</h2><div class="seg"><button data-nt="tab" data-v="shared"' + (N.tab === 'shared' ? ' class="on"' : '') + (cloud ? '' : ' disabled') + '>Comments</button><button data-nt="tab" data-v="private"' + (N.tab === 'private' ? ' class="on"' : '') + '>Only me</button></div>' +
+      '<div class="legend" style="padding:4px 2px 8px">' + (N.tab === 'shared' ? 'Everyone with access can read these.' : 'Only you can see these. They are never shared.') + (lab ? ' <b>Selected: ' + esc(lab) + '</b>' : ' Select a bar to attach a note to it.') + '</div>';
+    if (N.tab === 'shared') {
+      if (!cloud) h += '<div class="legend">Save this song to your cloud library to comment together.</div>';
+      else h += '<div id="nList"></div><label class="prchk"><input type="checkbox" data-ntf="res"' + (N.showRes ? ' checked' : '') + '> Show resolved</label><textarea id="nTxt" class="fld" rows="2" placeholder="' + esc(lab ? 'Comment on ' + lab + '…' : 'Comment on the song…') + '" style="margin-top:6px"></textarea><button class="btn" data-nt="post" style="margin-top:6px">Post comment</button>';
+    } else {
+      h += (S.sel && bars[S.sel] ? '<div class="panel-h">My note on ' + esc(lab) + '</div><textarea class="fld" rows="3" data-ntf="bar" placeholder="e.g. watch the drummer here, play softly, capo 2…">' + esc((N.priv.notes || {})[S.sel] || '') + '</textarea>' : '<div class="legend">Select a bar in the chart to write a private note on it.</div>') +
+        '<div class="panel-h">My notes for the whole song</div><textarea class="fld" rows="4" data-ntf="gen" placeholder="Cues, reminders, tuning…">' + esc(N.priv.general || '') + '</textarea>' +
+        (mine.length ? '<div class="panel-h">All my bar notes</div>' + mine.map(([b, t]) => '<button class="rowline" data-nt="jump" data-bid="' + esc(b) + '" style="text-align:left;width:100%"><span class="grow"><b>' + esc(bars[b].sec) + ' · bar ' + bars[b].n + '</b><small>' + esc(String(t).slice(0, 80)) + '</small></span></button>').join('') : '');
+    }
+    el.innerHTML = h + '<button class="btn alt" data-nt="done" style="margin-top:8px">Done</button>'; openSheet('#sheetNotes'); nPaintList();
+  }
+  function nPaintList() {
+    const box = $('#nList'); if (!box || !$('#sheetNotes.on')) return; const bars = nBars(); const me = S.user && S.user.uid; const owner = S.cur && S.cur.role === 'owner';
+    const l = N.comments.filter(c => N.showRes || !c.resolved);
+    box.innerHTML = l.length ? l.map(c => '<div class="cmt' + (c.resolved ? ' done' : '') + '"><div class="cmh"><span class="art" style="width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:' + C.colorFor(c.uid) + ';color:#fff;font-size:10px;font-weight:800">' + esc(C.initials(c.name)) + '</span><b>' + esc(c.name) + '</b><small>' + esc(F.ago(c.ts)) + '</small></div>' +
+      (c.bid && bars[c.bid] ? '<button class="cmj" data-nt="jump" data-bid="' + esc(c.bid) + '">' + esc(bars[c.bid].sec) + ' · bar ' + bars[c.bid].n + '</button>' : '') + '<div class="cmt-t">' + esc(c.text) + '</div><div class="cma"><button data-nt="resolve" data-cid="' + esc(c.id) + '" data-v="' + (c.resolved ? '0' : '1') + '">' + (c.resolved ? 'Reopen' : 'Resolve') + '</button>' + (c.uid === me || owner ? '<button class="d" data-nt="delc" data-cid="' + esc(c.id) + '">Delete</button>' : '') + '</div></div>').join('') : '<div class="legend" style="text-align:center;padding:14px 0">No comments yet.</div>';
+  }
+  async function ntAct(d, t) {
+    const f = fb(); const k = d.nt;
+    try {
+      if (k === 'open') { closeSheets(); setTimeout(notesSheet, 120); return; }
+      if (k === 'done') { closeSheets(); return; }
+      if (k === 'tab') { N.tab = d.v; notesSheet(); return; }
+      if (k === 'jump') { closeSheets(); F.selBar && F.setSel && F.setSel(d.bid, 0, true); F.render(); setTimeout(() => { const e = document.querySelector('.bar[data-bid="' + CSS.escape(d.bid) + '"]'); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 80); return; }
+      if (k === 'post') { const ta = $('#nTxt'); const tx = ((ta && ta.value) || '').trim(); if (!tx) return; await f.setDoc(f.doc(f.db, SONGS, S.cur.id, 'comments', C.ccsRid()), { bid: S.sel || '', text: tx.slice(0, 2000), uid: S.user.uid, name: uname(), ts: Date.now(), resolved: false }); ta.value = ''; return; }
+      if (k === 'resolve') { await f.updateDoc(f.doc(f.db, SONGS, S.cur.id, 'comments', d.cid), { resolved: d.v === '1' }); return; }
+      if (k === 'delc') { await f.deleteDoc(f.doc(f.db, SONGS, S.cur.id, 'comments', d.cid)); return; }
+      if (k === 'history') { closeSheets(); setTimeout(historySheet, 120); return; }
+      if (k === 'restore') { await restoreVersion(d.vid); return; }
+    } catch (e) { err(e); }
+  }
+  document.addEventListener('input', e => {
+    const t = e.target; if (!t.dataset || !t.dataset.ntf) return;
+    if (t.dataset.ntf === 'bar' && S.sel) { const n = Object.assign({}, N.priv.notes || {}); if (t.value.trim()) n[S.sel] = t.value; else delete n[S.sel]; N.priv = Object.assign({}, N.priv, { notes: n }); nPersist(); }
+    else if (t.dataset.ntf === 'gen') { N.priv = Object.assign({}, N.priv, { general: t.value }); nPersist(); }
+  });
+  document.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.ntf === 'res') { N.showRes = t.checked; nPaintList(); } });
+  async function historySheet() {
+    if (!nCloud()) { toast('History is kept for songs in your cloud library.'); return; }
+    const f = fb(); const el = mkSheet('sheetHist', 'tall'); el.innerHTML = '<div class="grab"></div><h2>Version history</h2><div class="legend">Loading…</div>'; openSheet('#sheetHist');
+    try {
+      const snap = await f.getDocs(f.collection(f.db, SONGS, S.cur.id, 'versions')); const l = []; snap.forEach(d => l.push(Object.assign({ id: d.id }, d.data()))); l.sort((a, b) => b.ts - a.ts); N.versions = l.slice(0, 30);
+      const can = F.canEdit();
+      el.innerHTML = '<div class="grab"></div><h2>Version history</h2><div class="legend" style="padding:0 2px 8px">Restore points are saved automatically about every 10 minutes while the song is edited. Restoring is a normal change, so Undo brings the newer version back. Nothing is deleted.</div>' +
+        (N.versions.length ? N.versions.map(v => '<div class="rowline"><span class="grow"><b>' + esc(new Date(v.ts).toLocaleString()) + '</b><small>by ' + esc(v.byName || '') + (v.title ? ' · ' + esc(v.title) : '') + '</small></span>' + (can ? '<button class="mini-btn" data-nt="restore" data-vid="' + esc(v.id) + '">Restore</button>' : '') + '</div>').join('') : '<div class="legend" style="text-align:center;padding:14px 0">No restore points yet.</div>') + '<button class="btn alt" data-nt="done" style="margin-top:8px">Done</button>';
+    } catch (e) { el.innerHTML = '<div class="grab"></div><h2>Version history</h2><div class="err">' + esc(C.friendlyError(e)) + '</div>'; }
+  }
+  async function restoreVersion(vid) {
+    const v = (N.versions || []).find(x => x.id === vid); if (!v) return;
+    try { const r = C.sanitizeSong(JSON.parse(v.content), C.getFreshSong); if (!r) throw new Error('bad'); const keepId = S.cur.song && S.cur.song.id; mutate(s => { Object.keys(s).forEach(k => delete s[k]); Object.assign(s, r); if (keepId != null) s.id = keepId; }); closeSheets(); toast('Restored. Undo brings back the newer version.'); }
+    catch (e) { toast('That restore point is damaged.'); }
+  }
+  Object.assign(F, { notesSheet, historySheet });
+
   /* ---------------------------------------------------------- view options (display only) */
   function viewSheet() {
     const M = window.CCSM, v = S.vw; const el = mkSheet('sheetView', 'tall');
@@ -539,6 +623,7 @@
   /* ---------------------------------------------------------- click hook */
   F.HOOKS.push((e, t, d) => {
     if (d.vw) { viewAct(d); return true; }
+    if (d.nt && t.tagName === 'BUTTON') { ntAct(d, t); return true; }
     if (d.ss && t.tagName === 'BUTTON') { slShareAct(d); return true; }
     if (d.pr) { if (t.tagName === 'INPUT') return true; prAct(d, t); return true; }
     if (e.target.closest && e.target.closest('#gig')) return true;

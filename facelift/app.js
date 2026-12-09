@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.7j';
+  const VERSION = '12.0.0-alpha.7k';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -274,6 +274,7 @@
   }
   function doOp(op, fromSheet) {
     if (op === 'split') { closeSheets(); splitSection(); return; }
+    if (op === 'note') { closeSheets(); setTimeout(() => window.__fl.notesSheet && window.__fl.notesSheet(), 120); return; }
     if (op === 'desel') { hideLineTools(); clearSel(); return; }
     if (op === 'more') { openBarSheet(); return; }
     if (op === 'keys') { closeSheets(); setTimeout(openKeypad, 120); return; }
@@ -300,7 +301,7 @@
     h += '<div class="actions ' + (o.cols === 3 ? 'c3' : '') + '">';
     if (!lines) h += B('copy', I('copy'), 'Copy') + B('cut', I('scissors'), 'Cut') + B('dup', I('clone'), 'Duplicate') + B('paste-after', I('paste'), 'Paste after', '', noClip) + B('paste-before', I('paste'), 'Paste before', '', noClip) + B('paste-replace', I('right-left'), 'Replace', '', noClip) +
       B('insert-before', I('plus'), 'Insert before') + B('insert-after', I('plus'), 'Insert after') + B('left', T('←'), 'Move left') + B('right', T('→'), 'Move right') + B('clear', I('eraser'), 'Clear chords') + B('delete', I('trash'), 'Delete', 'd') +
-      B('rep-start', T('|:'), 'Repeat start') + B('rep-end', T(':|'), 'Repeat end') + B('dbl', T('‖'), 'Double bar') + B('plain', T('|'), 'Plain barlines') + B('split', I('scissors'), 'New section here') + B('props', I('sliders'), 'Bar options');
+      B('rep-start', T('|:'), 'Repeat start') + B('rep-end', T(':|'), 'Repeat end') + B('dbl', T('‖'), 'Double bar') + B('plain', T('|'), 'Plain barlines') + B('split', I('scissors'), 'New section here') + B('note', I('comment-dots'), 'Notes') + B('props', I('sliders'), 'Bar options');
     else h += B('copy', I('copy'), 'Copy') + B('cut', I('scissors'), 'Cut') + B('dup', I('clone'), 'Duplicate') + B('paste-after', I('paste'), 'Paste below', '', noClip) + B('paste-before', I('paste'), 'Paste above', '', noClip) + B('paste-replace', I('right-left'), 'Replace', '', noClip) +
       B('insert-before', I('arrow-up'), 'Line above') + B('insert-after', I('arrow-down'), 'Line below') + B('up', T('↑'), 'Move up') + B('down', T('↓'), 'Move down') + B('clear', I('eraser'), 'Clear chords') + B('delete', I('trash'), 'Delete', 'd') +
       B('lb+', T('+'), 'Add a bar') + B('lb-', T('−'), 'Remove a bar') + B('split', I('scissors'), 'New section here') + B('props', I('sliders'), 'Bar options');
@@ -369,7 +370,7 @@
     const cls = ['bar', 'lb' + (l === '||' ? 'd' : l === '|:' ? 'r' : l === '' ? 'n' : 's'), 'rb' + (r === '||' ? 'd' : r === ':|' ? 'r' : r === '|' ? 's' : 'n')]; if (ccsVolta(b.topText)) cls.push('volta'); if (sel) cls.push('sel'); else if (RS.has(b.bid)) cls.push('rsel');
     const slots = (b.slots && b.slots.length ? b.slots : ['']).map((x, i) => '<span class="slot' + (x ? '' : ' empty') + (sel && i === S.slot ? ' on' : '') + '" data-slot="' + i + '">' + (x ? fmtView(x) : '·') + '</span>').join('');
     const ts = b.timeSignature ? (() => { const m = String(b.timeSignature).split('/'); return '<span class="ts"><b>' + esc(m[0] || '') + '</b><b>' + esc(m[1] || '') + '</b></span>'; })() : '';
-    return '<div class="' + cls.join(' ') + '" data-bid="' + esc(b.bid) + '" tabindex="0">' + ts + ttHTML(b) + (r === ':|' && b.repeatCount ? '<span class="rc">' + esc(b.repeatCount) + '</span>' : '') + '<div class="slots">' + slots + '</div></div>';
+    return '<div class="' + cls.join(' ') + '" data-bid="' + esc(b.bid) + '" tabindex="0">' + ts + ttHTML(b) + (window.__fl.badges ? window.__fl.badges(b.bid) : '') + (r === ':|' && b.repeatCount ? '<span class="rc">' + esc(b.repeatCount) + '</span>' : '') + '<div class="slots">' + slots + '</div></div>';
   }
   const ccsVolta = t => /(?:^|\s)\d(?:\s*[\/,&-]\s*\d)*\.(?=\s|$)/.test(String(t || ''));
   function ttHTML(b) {
@@ -420,7 +421,7 @@
     $('#undoBtn').disabled = !S.hist.length || !canEdit(); $('#redoBtn').disabled = !S.fut.length || !canEdit();
     $('#undoBtn').style.opacity = S.hist.length ? 1 : .35; $('#redoBtn').style.opacity = S.fut.length ? 1 : .35;
     $('#infoChip').textContent = s ? ('Key ' + (s.key || '–') + ' · ♩ ' + (s.tempo || '–')) : '';
-    paintStatus(); paintTools(); paintKp(); paintLists();
+    paintStatus(); paintTools(); paintKp(); paintLists(); if (window.__fl.onRender) { try { window.__fl.onRender(); } catch (e) {} }
     $('#kbBtn').style.display = (S.view === 'chart' && s && canEdit()) ? '' : 'none';
     const sbh = $('#selbarHost'); if (sbh) { const html = (S.view === 'chart' && s && canEdit()) ? selbarHTML() : ''; sbh.innerHTML = html; document.body.classList.toggle('selon', !!html); }
     paintInk(); paintInkbar();
@@ -842,7 +843,7 @@
     const c = S.cur; if (!c || !c.song) return; const clean = C.ccsStrip(c.song); const name = ((clean.title || 'chart').replace(/[^\w\- ]+/g, '').trim() || 'chart') + '.json';
     const blob = new Blob([JSON.stringify(clean, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); toast('Downloaded ' + name);
   }
-  function openMore() { $('#moreActs').innerHTML = '<button data-act="save"><i class="fas fa-floppy-disk"></i><span>Save</span></button><button data-act="saveas"><i class="fas fa-copy"></i><span>Save as…</span></button>' + toolButtons().replace('<button data-act="saveas"><i class="fas fa-copy"></i><span>Save as…</span></button>', '') + '<button data-act="keys"><i class="fas fa-keyboard"></i><span>Chords</span></button><button data-vw="open"><i class="fas fa-eye"></i><span>View</span></button><button data-pr="open"><i class="fas fa-stopwatch"></i><span>Practice</span></button><div class="legend" style="grid-column:1/-1;text-align:center;margin:6px 0 0">Facelift ' + VERSION + '</div>'; openSheet('#sheetMore'); }
+  function openMore() { $('#moreActs').innerHTML = '<button data-newsong="1"><i class="fas fa-file-circle-plus"></i><span>New song</span></button><button data-act="save"><i class="fas fa-floppy-disk"></i><span>Save</span></button><button data-act="saveas"><i class="fas fa-copy"></i><span>Save as…</span></button>' + toolButtons().replace('<button data-act="saveas"><i class="fas fa-copy"></i><span>Save as…</span></button>', '') + '<button data-act="keys"><i class="fas fa-keyboard"></i><span>Chords</span></button><button data-vw="open"><i class="fas fa-eye"></i><span>View</span></button><button data-pr="open"><i class="fas fa-stopwatch"></i><span>Practice</span></button><button data-nt="open"><i class="fas fa-comment-dots"></i><span>Notes</span></button><button data-nt="history"><i class="fas fa-clock-rotate-left"></i><span>History</span></button><div class="legend" style="grid-column:1/-1;text-align:center;margin:6px 0 0">Facelift ' + VERSION + '</div>'; openSheet('#sheetMore'); }
   async function doAct(a) {
     if (a === 'autokeys') { S.autoKeys = !S.autoKeys; try { localStorage.setItem('ccs_autokeys', S.autoKeys ? '1' : '0'); } catch (e) {} $('#v-you').innerHTML = youHTML(); return; }
     if (a === 'save') { closeSheets(); saveNow(); }

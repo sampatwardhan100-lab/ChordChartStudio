@@ -19,3 +19,5 @@ Things found while building the facelift. Classic is **not** changed. Ask for an
 - View sheet that groups notation, instrument, chord style and easy mode in one place.
 
 (Add new findings below, newest last.)
+
+- 7k: comments and private notes in the facelift use the same Firestore paths as Classic (`comments`, `private/<uid>`, `versions`), so notes written in one show in the other. Private notes for an unsaved draft use a separate local key (`ccs_pn_l:draft`).

@@ -485,3 +485,11 @@ body.dockopen #selbarHost{display:none}
 #gig .gpop .mini-btn{background:rgba(255,255,255,.12);color:inherit;border:0;border-radius:10px}#gig .gpop .btn{background:rgba(255,255,255,.14);color:inherit}#gig .gpop .btn.on{background:#16a34a}
 #gig .gpop .pdots i{border-color:rgba(255,255,255,.4)}
 #gig #gmet.on{background:#16a34a;color:#fff}#gig #gmet.beat{outline:3px solid #ef4444}
+
+.nbadge{position:absolute;top:-9px;right:2px;display:flex;gap:2px;z-index:3;pointer-events:none}
+.nbadge i{font-style:normal;font-size:9px;font-weight:800;color:#fff;line-height:15px;min-width:15px;text-align:center;border-radius:8px;padding:0 4px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.nbadge i.c{background:#2563eb}.nbadge i.p{background:#f59e0b}
+.cmt{border:1px solid #bfdbfe;border-radius:12px;padding:8px 10px;margin:6px 0;background:#fff;font-size:14px}.cmt.done{background:#f8fafc;opacity:.7;border-color:#e2e8f0}
+.cmh{display:flex;align-items:center;gap:6px;margin-bottom:2px}.cmh small{color:#94a3b8}.cmt-t{white-space:pre-wrap;word-break:break-word}
+.cmj{font-size:11px;font-weight:800;text-transform:uppercase;color:#1d4ed8;text-decoration:underline;margin:2px 0}
+.cma{display:flex;gap:14px;margin-top:4px}.cma button{font-size:11px;font-weight:800;text-transform:uppercase;color:#15803d;padding:4px 0}.cma button.d{color:#b91c1c}
