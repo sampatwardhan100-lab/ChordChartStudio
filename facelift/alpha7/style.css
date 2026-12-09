@@ -455,3 +455,10 @@ body.dark #gigChip{background:#e2e8f0;color:#0f172a}
 body.selon #v-chart{padding-bottom:calc(150px + var(--sab))}
 body.selon .fab{display:none}
 body.dockopen #selbarHost{display:none}
+
+/* alpha.7b: one-line meta row */
+.metarow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:2px 0 8px}
+.mf{display:flex;flex-direction:column;align-items:stretch;gap:2px;font-size:10px;letter-spacing:.08em}
+.mf input,.mf select{width:100%;height:34px;font-size:16px;padding:0 2px;background:transparent;border-color:transparent;border-bottom:1.5px solid #e2e8f0;border-radius:0;text-align:center;-webkit-appearance:none;appearance:none}
+.mf input:focus,.mf select:focus{border-bottom-color:var(--accent);background:rgba(37,99,235,.06)}
+.mf{text-align:center}

@@ -69,3 +69,7 @@ Still not in the facelift: setlist sharing, PDF-in-sheet, imports/export formats
 - Front-of-chart editing of key/tempo/time/capo; header title focuses title.
 - Gig: start sheet (song or setlist), GIG toggle (hold to exit), song prev/next/list, wake-lock re-request, multi-touch guard.
 - Cache-busting query strings on all assets; version shown in More sheet.
+
+## New direction (alpha.7 → step 1)
+Rebuilding features in a new codebase kept missing Classic's behaviour. The facelift is now **Classic's own code** (`index.html`, version `11.1.4-facelift.N`) restyled step by step. alpha.7 is kept in `alpha7/` as a reference for pieces worth porting (drag-expand keypad, range/line selection, Gig mode). See `PARITY.md`.
+Steps: 1 base copy ✔ · 2 design tokens + tab bar + header · 3 library/setlists · 4 chart screen + keypad · 5 Gig · 6 port alpha.7 improvements.
