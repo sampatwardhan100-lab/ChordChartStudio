@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.7e';
+  const VERSION = '12.0.0-alpha.7f';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -331,10 +331,15 @@
   function barHTML(b) {
     const sel = b.bid === S.sel;
     const l = b.leftBar == null ? '|' : b.leftBar, r = b.rightBar || '';
-    const cls = ['bar', 'lb' + (l === '||' ? 'd' : l === '|:' ? 'r' : l === '' ? 'n' : 's'), 'rb' + (r === '||' ? 'd' : r === ':|' ? 'r' : r === '|' ? 's' : 'n')]; if (sel) cls.push('sel'); else if (RS.has(b.bid)) cls.push('rsel');
+    const cls = ['bar', 'lb' + (l === '||' ? 'd' : l === '|:' ? 'r' : l === '' ? 'n' : 's'), 'rb' + (r === '||' ? 'd' : r === ':|' ? 'r' : r === '|' ? 's' : 'n')]; if (ccsVolta(b.topText)) cls.push('volta'); if (sel) cls.push('sel'); else if (RS.has(b.bid)) cls.push('rsel');
     const slots = (b.slots && b.slots.length ? b.slots : ['']).map((x, i) => '<span class="slot' + (x ? '' : ' empty') + (sel && i === S.slot ? ' on' : '') + '" data-slot="' + i + '">' + (x ? fmtChord(x) : '·') + '</span>').join('');
     const ts = b.timeSignature ? (() => { const m = String(b.timeSignature).split('/'); return '<span class="ts"><b>' + esc(m[0] || '') + '</b><b>' + esc(m[1] || '') + '</b></span>'; })() : '';
-    return '<div class="' + cls.join(' ') + '" data-bid="' + esc(b.bid) + '" tabindex="0">' + ts + (b.topText ? '<span class="tt">' + esc(b.topText) + '</span>' : '') + (r === ':|' && b.repeatCount ? '<span class="rc">' + esc(b.repeatCount) + '</span>' : '') + '<div class="slots">' + slots + '</div></div>';
+    return '<div class="' + cls.join(' ') + '" data-bid="' + esc(b.bid) + '" tabindex="0">' + ts + ttHTML(b) + (r === ':|' && b.repeatCount ? '<span class="rc">' + esc(b.repeatCount) + '</span>' : '') + '<div class="slots">' + slots + '</div></div>';
+  }
+  const ccsVolta = t => /(?:^|\s)\d(?:\s*[\/,&-]\s*\d)*\.(?=\s|$)/.test(String(t || ''));
+  function ttHTML(b) {
+    const parts = []; if (b.tempo) parts.push('<span class="ttk">♩ = ' + esc(b.tempo) + '</span>'); if (b.keyChange) parts.push('<span class="ttk">Key: ' + esc(String(b.keyChange).replace(/#/g, '♯').replace(/^(.)b/, '$1♭')) + '</span>'); if (b.topText) parts.push(esc(b.topText));
+    return parts.length ? '<span class="tt">' + parts.join(' ') + '</span>' : '';
   }
   function chartHTML() {
     const c = S.cur; if (!c || !c.song) return '<div class="empty-note">' + (c && c.status === 'loading' ? 'Opening song…<br><small>If this takes more than a few seconds, check your connection.</small>' : 'No song open.') + '</div>';

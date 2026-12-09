@@ -462,3 +462,7 @@ body.dockopen #selbarHost{display:none}
 .mf input,.mf select{width:100%;height:34px;font-size:16px;padding:0 2px;background:transparent;border-color:transparent;border-bottom:1.5px solid #e2e8f0;border-radius:0;text-align:center;-webkit-appearance:none;appearance:none}
 .mf input:focus,.mf select:focus{border-bottom-color:var(--accent);background:rgba(37,99,235,.06)}
 .mf{text-align:center}
+
+.bar .tt .ttk{color:#0f172a;margin-right:6px}
+.bar.volta::before{content:'';position:absolute;left:0;right:0;top:0;height:9px;border-top:2px solid currentColor;border-left:2px solid currentColor;pointer-events:none}
+.panel-h.sm{font-size:11px;opacity:.65;margin-top:6px;text-transform:none;letter-spacing:0}

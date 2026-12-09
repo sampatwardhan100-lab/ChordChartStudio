@@ -160,12 +160,26 @@
     closeSheets();
   }
   const TS = ['', '4/4', '3/4', '6/8', '2/4', '12/8', '5/4', '7/8'];
-  const TOPS = ['Vamp', 'Fine', 'To Coda', 'Coda', 'D.S.', 'D.C.', 'Segno', '1.', '2.', 'Solo', 'Break', 'Rit.', 'x2'];
+  const ENDS = ['1.', '2.', '3.', '1/2.'], NAVS = ['Segno', 'Coda', 'To Coda', 'Fine', 'D.S.', 'D.C.', 'D.S. al Coda', 'D.C. al Coda', 'D.S. al Fine', 'D.C. al Fine'], WORDS = ['Vamp', 'Solo', 'Break', 'Rit.'];
+  const KEYS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Am', 'Em', 'Bm', 'F#m', 'C#m', 'Dm', 'Gm', 'Cm', 'Fm', 'Bbm'];
+  const hasTok = (cur, tok) => new RegExp('(^|\\s)' + tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=\\s|$)', 'i').test(String(cur || ''));
+  // toggle one word (Segno, D.S., 1. ...) in the text above a bar; picking an ending replaces any other ending (same rule as Classic)
+  function toggleTop(cur, tok) {
+    const t0 = String(cur || '').trim(); let t = t0;
+    if (hasTok(t0, tok)) return t0.replace(new RegExp('(^|\\s)' + tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=\\s|$)', 'i'), ' ').replace(/\s+/g, ' ').trim();
+    if (/^\d(?:\/\d)*\.$/.test(tok)) t = t.replace(/(^|\s)\d(?:\s*[\/,&-]\s*\d)*\.(?=\s|$)/, ' ').trim();
+    return (t + ' ' + tok).trim().slice(0, 40);
+  }
   function barProps() {
     const sb = F.selBar(); if (!sb) return; const b = sb.bar; const el = mkSheet('sheetProps', 'tall'); const n = allBids().indexOf(S.sel) + 1;
     const chips = (kind, vals, cur, lab) => '<div class="chiprow">' + vals.map(v => '<button data-bp="' + kind + '" data-v="' + esc(v) + '"' + ((cur || '') === v ? ' class="on"' : '') + '>' + esc(lab ? lab(v) : (v || 'None')) + '</button>').join('') + '</div>';
     el.innerHTML = '<div class="grab"></div><h2>Bar ' + n + ' options</h2><div class="panel-h">Time signature</div>' + chips('ts', TS, b.timeSignature) +
-      '<div class="panel-h">Text above bar</div><input class="fld" data-bptext="1" value="' + esc(b.topText || '') + '" placeholder="e.g. Vamp, To Coda, D.S." autocomplete="off" style="margin-bottom:6px">' + '<div class="chiprow">' + TOPS.map(t => '<button data-bp="tt" data-v="' + esc(t) + '"' + (b.topText === t ? ' class="on"' : '') + '>' + esc(t) + '</button>').join('') + '</div>' +
+      '<div class="panel-h">Text above bar</div><input class="fld" data-bptext="1" value="' + esc(b.topText || '') + '" placeholder="e.g. Vamp, To Coda, D.S." autocomplete="off" style="margin-bottom:6px">' +
+      '<div class="panel-h sm">Endings</div><div class="chiprow">' + ENDS.map(t => '<button data-bp="tt" data-v="' + esc(t) + '"' + (hasTok(b.topText, t) ? ' class="on"' : '') + '>' + esc(t === '1/2.' ? '1–2.' : t) + '</button>').join('') + '</div>' +
+      '<div class="panel-h sm">Jumps and markers</div><div class="chiprow">' + NAVS.map(t => '<button data-bp="tt" data-v="' + esc(t) + '"' + (hasTok(b.topText, t) ? ' class="on"' : '') + '>' + esc(t) + '</button>').join('') + '</div>' +
+      '<div class="panel-h sm">Words</div><div class="chiprow">' + WORDS.map(t => '<button data-bp="tt" data-v="' + esc(t) + '"' + (hasTok(b.topText, t) ? ' class="on"' : '') + '>' + esc(t) + '</button>').join('') + '</div>' +
+      '<div class="panel-h">Tempo from this bar</div><div class="rowline" style="border:0;gap:8px"><b style="font-size:20px">♩ =</b><input class="fld" data-bptempo="1" inputmode="numeric" maxlength="3" value="' + esc(b.tempo || '') + '" placeholder="BPM" style="flex:1;margin:0" autocomplete="off"><button class="mini-btn" data-bp="tempo-clear">Clear</button></div>' +
+      '<div class="panel-h">Key from this bar</div>' + chips('kc', [''].concat(KEYS), b.keyChange || '', v => v || 'No change') +
       '<div class="panel-h">Left barline</div>' + chips('lb', ['', '|', '||', '|:'], b.leftBar == null ? '|' : b.leftBar, v => ({ '': 'None', '|': '|', '||': '||', '|:': '|:' }[v])) +
       '<div class="panel-h">Right barline</div>' + chips('rb', ['', '|', '||', ':|'], b.rightBar || '', v => ({ '': 'None', '|': '|', '||': '||', ':|': ':|' }[v])) +
       (b.rightBar === ':|' ? '<div class="panel-h">Plays</div>' + chips('rc', ['', 'x2', 'x3', 'x4', 'x8'], b.repeatCount, v => v || 'None') : '') +
@@ -178,7 +192,9 @@
     if (d.bp === 'done') { closeSheets(); return; }
     mutate(s => { const p = locate(s, bid); if (!p) return false; const b = s.sections[p.si].lines[p.li][p.bi];
       if (d.bp === 'ts') { if (v) b.timeSignature = v; else delete b.timeSignature; }
-      else if (d.bp === 'tt') { if (b.topText === v) delete b.topText; else b.topText = v; }
+      else if (d.bp === 'tt') { const t = toggleTop(b.topText, v); if (t) b.topText = t; else delete b.topText; }
+      else if (d.bp === 'kc') { if (v) b.keyChange = v; else delete b.keyChange; }
+      else if (d.bp === 'tempo-clear') { delete b.tempo; }
       else if (d.bp === 'lb') b.leftBar = v;
       else if (d.bp === 'rb') { b.rightBar = v; if (v !== ':|') delete b.repeatCount; }
       else if (d.bp === 'rc') { if (v) b.repeatCount = v; else delete b.repeatCount; }
@@ -456,6 +472,7 @@
   document.addEventListener('input', e => {
     const t = e.target;
     if (t.id === 'pkQ') { const pos = t.selectionStart; pickSheet(L.open, t.value); const q = $('#pkQ'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } }
+    else if (t.dataset && t.dataset.bptempo) { const v = t.value.replace(/[^0-9]/g, '').slice(0, 3); if (v !== t.value) t.value = v; const n = +v; if (v && (n < 20 || n > 400)) return; mutate(s => { const p = locate(s, S.sel); if (!p) return false; const b = s.sections[p.si].lines[p.li][p.bi]; if (v) b.tempo = v; else delete b.tempo; }, { noHist: !!F.__bpt2 }); F.__bpt2 = true; }
     else if (t.dataset && t.dataset.bptext) { const v = t.value; mutate(s => { const p = locate(s, S.sel); if (!p) return false; const b = s.sections[p.si].lines[p.li][p.bi]; if (v) b.topText = v.slice(0, 40); else delete b.topText; }, { noHist: !!F.__bpt }); F.__bpt = true; }
   });
 
