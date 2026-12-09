@@ -202,6 +202,28 @@
     barProps();
   }
 
+  /* ---------------------------------------------------------- view options (display only) */
+  function viewSheet() {
+    const M = window.CCSM, v = S.vw; const el = mkSheet('sheetView', 'tall');
+    const chips = (k, vals, cur) => '<div class="chiprow">' + vals.map(a => '<button data-vw="' + k + '" data-v="' + esc(a[0]) + '"' + (cur === a[0] ? ' class="on"' : '') + '>' + esc(a[1]) + '</button>').join('') + '</div>';
+    el.innerHTML = '<div class="grab"></div><h2>View</h2><div class="legend" style="padding:0 2px 6px">Changes how chords are shown on this device. Your song is never changed.</div>' +
+      '<div class="panel-h">Chord notation</div>' + chips('mode', M.CCS_NOTATIONS.map(n => [n[0], n[2] + ' (' + n[1] + ')']), v.mode) +
+      '<div class="panel-h">Instrument</div>' + chips('instr', Object.keys(M.CCS_INSTR).map(k => [k, M.CCS_INSTR[k].short]), v.instr) + '<div class="legend" style="padding:2px 2px 0">' + esc(v.mode !== 'standard' ? 'Instrument view works with letter notation.' : M.CCS_INSTR[v.instr].label) + '</div>' +
+      '<div class="panel-h">Chord style</div>' + chips('style', [['std', 'Cmaj7 Cm7'], ['jazz', 'CΔ7 C-7'], ['words', 'Cmaj7 Cmin7']], v.style) +
+      '<div class="panel-h">Easy mode</div>' + chips('simplify', [['0', 'Off'], ['1', 'Simplify extensions']], v.simplify ? '1' : '0') +
+      '<div class="legend" style="padding:6px 2px 0">' + ((Number(S.cur && S.cur.song && S.cur.song.capo) || 0) ? 'Capo ' + S.cur.song.capo + ' is set, so letter chords are shown as capo shapes.' : 'Capo: set it in the Capo box on the chart page.') + '</div>' +
+      '<button class="btn alt" data-vw="reset" style="margin-top:8px">Reset to normal</button><button class="btn" data-vw="done" style="margin-top:6px">Done</button>';
+    openSheet('#sheetView');
+  }
+  function viewAct(d) {
+    const v = S.vw, k = d.vw;
+    if (k === 'open') { closeSheets(); setTimeout(viewSheet, 120); return; }
+    if (k === 'done') { closeSheets(); return; }
+    if (k === 'reset') { S.vw = { mode: 'standard', style: 'std', simplify: false, instr: 'C' }; }
+    else if (k === 'simplify') v.simplify = d.v === '1'; else if (k === 'mode') v.mode = d.v; else if (k === 'style') v.style = d.v; else if (k === 'instr') v.instr = d.v;
+    F.vwSave(); F.render(); viewSheet();
+  }
+
   /* ---------------------------------------------------------- setlists */
   const L = { lists: [], err: '', open: null, doc: null, unsubs: [], loading: false };
   function slSubscribe() {
@@ -291,7 +313,7 @@
     const l = b.leftBar == null ? '|' : b.leftBar, r = b.rightBar || '';
     const cls = ['bar', 'lb' + (l === '||' ? 'd' : l === '|:' ? 'r' : l === '' ? 'n' : 's'), 'rb' + (r === '||' ? 'd' : r === ':|' ? 'r' : r === '|' ? 's' : 'n')];
     const ts = b.timeSignature ? (() => { const m = String(b.timeSignature).split('/'); return '<span class="ts"><b>' + esc(m[0] || '') + '</b><b>' + esc(m[1] || '') + '</b></span>'; })() : '';
-    return '<div class="' + cls.join(' ') + '">' + ts + (b.topText ? '<span class="tt">' + esc(b.topText) + '</span>' : '') + (r === ':|' && b.repeatCount ? '<span class="rc">' + esc(b.repeatCount) + '</span>' : '') + '<div class="slots">' + slotsOf(b).map(x => x ? '<span class="slot">' + F.fmtChord(x) + '</span>' : '').join('') + '</div></div>';
+    return '<div class="' + cls.join(' ') + '">' + ts + (b.topText ? '<span class="tt">' + esc(b.topText) + '</span>' : '') + (r === ':|' && b.repeatCount ? '<span class="rc">' + esc(b.repeatCount) + '</span>' : '') + '<div class="slots">' + slotsOf(b).map(x => x ? '<span class="slot">' + F.fmtView(x) + '</span>' : '').join('') + '</div></div>';
   }
   function gigBlocks(song) {
     const blocks = [];
@@ -425,6 +447,7 @@
 
   /* ---------------------------------------------------------- click hook */
   F.HOOKS.push((e, t, d) => {
+    if (d.vw) { viewAct(d); return true; }
     if (e.target.closest && e.target.closest('#gig')) return true;
     if (d.ask) { if (d.ask === 'yes') { const fn = yesFn; yesFn = null; closeSheets(); fn && fn(); } else closeSheets(); return true; }
     if (d.pd) { if (d.pd === 'reset') { try { localStorage.removeItem('ccs_pedal'); } catch (x) {} learn = null; toast('Pedal keys reset'); } else learn = learn === d.pd ? null : d.pd; $('#v-you').innerHTML = F.youHTML(); return true; }

@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.7g';
+  const VERSION = '12.0.0-alpha.7h';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -311,6 +311,33 @@
   function addSection() { mutate(s => { const n = Math.max(1, Math.min(8, s.barsPerLine || 4)); s.sections.push({ id: Date.now(), name: 'Section ' + (s.sections.length + 1), lines: [Array.from({ length: n }, emptyBar)] }); }); }
 
   /* ------------------------------------------------------------ chord helpers */
+  // ---- view options (display only, the song data is never changed): notation, chord style, simplify, instrument
+  const VW0 = { mode: 'standard', style: 'std', simplify: false, instr: 'C' };
+  S.vw = (() => { try { return Object.assign({}, VW0, JSON.parse(localStorage.getItem('ccs_vw') || '{}')); } catch (e) { return Object.assign({}, VW0); } })();
+  const vwActive = () => S.vw.mode !== 'standard' || S.vw.style !== 'std' || S.vw.simplify || S.vw.instr !== 'C';
+  function vwSave() { try { localStorage.setItem('ccs_vw', JSON.stringify(S.vw)); } catch (e) {} }
+  function vwChord(raw) {
+    if (!raw || !window.CCSM || !vwActive() && !(S.cur && S.cur.song && Number(S.cur.song.capo))) return raw;
+    const M = window.CCSM, song = (S.cur && S.cur.song) || {}, capo = Number(song.capo) || 0, v = S.vw; let c = raw;
+    try {
+      if (v.mode === 'solfege') c = M.chordToStyle(capo > 0 ? M.transposeChordString(c, -capo) : c, song.key, 'solfege');
+      else if (v.mode !== 'standard') c = M.chordToStyle(c, song.key, v.mode);
+      else if (M.CCS_INSTR[v.instr].st - capo !== 0) c = M.ccsShiftChord(c, M.CCS_INSTR[v.instr].st - capo, song.key);
+      if (v.simplify && v.mode === 'standard') {
+        const mods = ['_H', '_S', '_T', '.']; let found = ''; mods.forEach(m => { if (c.includes(m)) { found += m; c = c.replace(m, ''); } });
+        c = c.split('/').map(p => { const m = p.match(/^([A-G][#b♯♭]?)(min|m(?!aj)|dim|aug|sus)?/i); return m ? m[1] + (m[2] ? m[2].toLowerCase().replace('min', 'm') : '') : p; }).join('/') + found;
+      }
+      if (v.mode === 'standard' && v.style !== 'std') c = M.ccsChordStyle(c, v.style);
+    } catch (e) { return raw; }
+    return c;
+  }
+  const fmtView = x => fmtChord(vwChord(x));
+  function vwNote() {
+    if (!vwActive() && !(S.cur && S.cur.song && Number(S.cur.song.capo))) return '';
+    const v = S.vw, M = window.CCSM, bits = []; const n = (M.CCS_NOTATIONS.find(x => x[0] === v.mode) || [])[2]; if (v.mode !== 'standard') bits.push(n); if (v.instr !== 'C' && v.mode === 'standard') bits.push(v.instr + ' instruments'); if (v.style !== 'std') bits.push('chord style'); if (v.simplify) bits.push('simplified');
+    const capo = Number(S.cur.song.capo) || 0; if (capo && v.mode === 'standard') bits.push('capo ' + capo + ' shapes'); if (!bits.length) return '';
+    return '<div class="vwnote"><span>Showing: ' + esc(bits.join(' · ')) + '</span><button data-vw="open">Change</button></div>';
+  }
   // slot marks (same codes as Classic): _H hold, _S stop, _T tie to next, '.' dotted
   function splitMods(ch) { let base = String(ch || ''), mods = ''; ['_H', '_S', '_T'].forEach(m => { if (base.indexOf(m) >= 0) { base = base.replace(m, ''); mods += m; } }); if (base.indexOf('.') >= 0) { base = base.replace('.', ''); mods += '.'; } return { base, mods }; }
   function fmtChord(ch) {
@@ -322,7 +349,7 @@
   function fmtBase(ch) {
     if (!ch) return '';
     const m = /^([A-G])([#b♯♭]?)(.*)$/.exec(ch);
-    if (!m) return esc(ch);
+    if (!m) return esc(String(ch).replace(/#/g, '♯').replace(/b(?=[1-7])/g, '♭'));
     const acc = m[2] === '#' ? '♯' : m[2] === 'b' ? '♭' : m[2];
     let rest = m[3] || '', slash = '';
     const si = rest.indexOf('/'); if (si >= 0) { slash = rest.slice(si); rest = rest.slice(0, si); }
@@ -340,7 +367,7 @@
     const sel = b.bid === S.sel;
     const l = b.leftBar == null ? '|' : b.leftBar, r = b.rightBar || '';
     const cls = ['bar', 'lb' + (l === '||' ? 'd' : l === '|:' ? 'r' : l === '' ? 'n' : 's'), 'rb' + (r === '||' ? 'd' : r === ':|' ? 'r' : r === '|' ? 's' : 'n')]; if (ccsVolta(b.topText)) cls.push('volta'); if (sel) cls.push('sel'); else if (RS.has(b.bid)) cls.push('rsel');
-    const slots = (b.slots && b.slots.length ? b.slots : ['']).map((x, i) => '<span class="slot' + (x ? '' : ' empty') + (sel && i === S.slot ? ' on' : '') + '" data-slot="' + i + '">' + (x ? fmtChord(x) : '·') + '</span>').join('');
+    const slots = (b.slots && b.slots.length ? b.slots : ['']).map((x, i) => '<span class="slot' + (x ? '' : ' empty') + (sel && i === S.slot ? ' on' : '') + '" data-slot="' + i + '">' + (x ? fmtView(x) : '·') + '</span>').join('');
     const ts = b.timeSignature ? (() => { const m = String(b.timeSignature).split('/'); return '<span class="ts"><b>' + esc(m[0] || '') + '</b><b>' + esc(m[1] || '') + '</b></span>'; })() : '';
     return '<div class="' + cls.join(' ') + '" data-bid="' + esc(b.bid) + '" tabindex="0">' + ts + ttHTML(b) + (r === ':|' && b.repeatCount ? '<span class="rc">' + esc(b.repeatCount) + '</span>' : '') + '<div class="slots">' + slots + '</div></div>';
   }
@@ -354,7 +381,7 @@
     const s = c.song, ed = canEdit(); let n = 0; let h = '';
     const rids = S.sel ? rangeIds() : []; RS = new Set(rids.length > 1 ? rids : []);
     if (c.mode === 'cloud' && !ed && c.role !== 'loading') h += '<div class="ro">View only: you can read this song but not edit it.</div>';
-    h += '<div class="paper' + (S.ink.on ? ' inking' : '') + '"><svg class="ink" preserveAspectRatio="none" aria-hidden="true"></svg>';
+    h += '<div class="paper' + (S.ink.on ? ' inking' : '') + '"><svg class="ink" preserveAspectRatio="none" aria-hidden="true"></svg>' + vwNote();
     h += ed ? '<input class="h1in" data-fld="title" value="' + esc(s.title) + '" placeholder="Song title" aria-label="Song title" autocomplete="off" autocapitalize="characters">' : '<h1>' + esc(s.title || 'Untitled') + '</h1>';
     h += ed ? '<input class="artin" data-fld="artist" value="' + esc(s.artist) + '" placeholder="Artist" aria-label="Artist" autocomplete="off">' : '<div class="meta">' + esc((s.artist || '').toUpperCase()) + '</div>';
     if (ed) {
@@ -815,7 +842,7 @@
     const c = S.cur; if (!c || !c.song) return; const clean = C.ccsStrip(c.song); const name = ((clean.title || 'chart').replace(/[^\w\- ]+/g, '').trim() || 'chart') + '.json';
     const blob = new Blob([JSON.stringify(clean, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); toast('Downloaded ' + name);
   }
-  function openMore() { $('#moreActs').innerHTML = '<button data-act="save"><i class="fas fa-floppy-disk"></i><span>Save</span></button><button data-act="saveas"><i class="fas fa-copy"></i><span>Save as…</span></button>' + toolButtons().replace('<button data-act="saveas"><i class="fas fa-copy"></i><span>Save as…</span></button>', '') + '<button data-act="keys"><i class="fas fa-keyboard"></i><span>Chords</span></button><div class="legend" style="grid-column:1/-1;text-align:center;margin:6px 0 0">Facelift ' + VERSION + '</div>'; openSheet('#sheetMore'); }
+  function openMore() { $('#moreActs').innerHTML = '<button data-act="save"><i class="fas fa-floppy-disk"></i><span>Save</span></button><button data-act="saveas"><i class="fas fa-copy"></i><span>Save as…</span></button>' + toolButtons().replace('<button data-act="saveas"><i class="fas fa-copy"></i><span>Save as…</span></button>', '') + '<button data-act="keys"><i class="fas fa-keyboard"></i><span>Chords</span></button><button data-vw="open"><i class="fas fa-eye"></i><span>View</span></button><div class="legend" style="grid-column:1/-1;text-align:center;margin:6px 0 0">Facelift ' + VERSION + '</div>'; openSheet('#sheetMore'); }
   async function doAct(a) {
     if (a === 'autokeys') { S.autoKeys = !S.autoKeys; try { localStorage.setItem('ccs_autokeys', S.autoKeys ? '1' : '0'); } catch (e) {} $('#v-you').innerHTML = youHTML(); return; }
     if (a === 'save') { closeSheets(); saveNow(); }
@@ -1052,6 +1079,6 @@
     if (window.ccsFb || window.ccsFbFailed) start(); else { window.addEventListener('ccsfb', start, { once: true }); setTimeout(start, 6500); }
   }
   window.__ccsFacelift = { S, VERSION };
-  window.__fl = Object.assign(window.__fl || {}, { S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
+  window.__fl = Object.assign(window.__fl || {}, { S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, vwChord, fmtView, vwActive, vwSave, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
   boot();
 })();

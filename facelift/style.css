@@ -473,3 +473,4 @@ body.dockopen #selbarHost{display:none}
 .cm.tie::after{content:'';position:absolute;left:55%;bottom:-9px;width:calc(100% + 16px);height:9px;border-bottom:2px solid currentColor;border-left:2px solid currentColor;border-right:2px solid currentColor;border-radius:0 0 60% 60%}
 .keys.marks{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0 2px}
 .keys.marks button{min-height:34px}
+.vwnote{display:flex;align-items:center;gap:8px;justify-content:space-between;margin:-4px 0 10px;padding:6px 10px;border-radius:10px;background:#eef2ff;color:#3730a3;font-size:12px;font-weight:700}.vwnote button{font-weight:800;color:#2563eb;padding:2px 6px}
