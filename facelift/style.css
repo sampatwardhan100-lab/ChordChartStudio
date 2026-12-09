@@ -612,6 +612,17 @@ html[data-cstyle=cards] body.dark .bar:not(.sel){background:rgba(148,163,184,.16
 .pv-cards{gap:3px}.pv-cards .pv-bar{background:rgba(148,163,184,.25);border-radius:5px}
 
 /* beat grid: each slot is an equal share of the bar, chord starts at its own beat (same as exports) */
-.paper .bar .slots{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0;flex-wrap:nowrap;width:100%}
-.paper .bar .slot{min-width:0;text-align:left;white-space:nowrap}
-.paper .bar .slot.empty{min-width:0;text-align:left}
+.bar .slots{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0;flex-wrap:nowrap;width:100%;justify-content:stretch}
+.bar .slot{min-width:0;text-align:left;white-space:nowrap}
+.bar .slot.empty{min-width:0;text-align:left}
+#gig .slots{display:grid;gap:0;justify-content:stretch}
+
+/* free beat positions */
+.bar .slots.abs{display:block;position:relative;min-height:1.7em}
+.bar .slots.abs .slot{position:absolute;left:calc(var(--p)*100%);top:0}
+.bar.sel .slots:not(.abs){background:linear-gradient(90deg,rgba(100,116,139,.35) 1px,transparent 1px) 0 100%/calc(100%/var(--nb)) 5px repeat-x}
+.bar.sel .slots.abs{background:linear-gradient(90deg,rgba(100,116,139,.35) 1px,transparent 1px) 0 100%/calc(100%/var(--nb)) 5px repeat-x}
+.beatrow{grid-template-columns:repeat(var(--kc),1fr)}
+.ajbtn{min-width:34px;min-height:30px;border-radius:9px;background:var(--bg);font-size:15px;opacity:.55}.ajbtn.on{opacity:1;background:#fef3c7}
+.kpj{display:block;height:3px;background:#f59e0b;border-radius:2px;transform-origin:left;animation:kpj linear forwards;margin:0 0 4px}
+@keyframes kpj{from{transform:scaleX(1)}to{transform:scaleX(0)}}

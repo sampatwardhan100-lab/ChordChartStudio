@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.7z';
+  const VERSION = '12.0.0-alpha.7A';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -115,6 +115,10 @@
       for (let li = 0; li < sec.lines.length; li++) { const bi = sec.lines[li].findIndex(b => b.bid === bid); if (bi >= 0) return { si, li, bi }; } }
     return null;
   }
+  /* beat model: bar.pos[k] = where slot k starts, in beats from the bar start (0 = beat 1, 1.5 = the & of 2). No pos = slots split the bar evenly. */
+  const beatsOf = b => { const ts = String((b && b.timeSignature) || (S.cur && S.cur.song && S.cur.song.timeSignature) || '4/4'); const n = parseInt(ts, 10); return n > 0 && n <= 16 ? n : 4; };
+  const hasPos = b => Array.isArray(b.pos) && b.pos.some(v => v != null);
+  const slotFrac = (b, k, n) => { const v = b.pos && b.pos[k]; return v != null ? Math.max(0, Math.min(0.97, v / beatsOf(b))) : k / n; };
   const emptyBar = () => ({ leftBar: '|', rightBar: '', slots: [''] });
   function mutate(fn, opts) {
     const c = S.cur; if (!c || !c.song) return false;
@@ -381,9 +385,10 @@
     const sel = b.bid === S.sel; const EDG = barEdges(b, next, first); if (prevB) { const t = edgeType(prevB.rightBar || '', b.leftBar == null ? '|' : b.leftBar); if (t === 'sr' || t === 'rr') EDG.cls += ' pl'; }
     const l = b.leftBar == null ? '|' : b.leftBar, r = b.rightBar || '';
     const cls = ['bar', 'lb' + (l === '||' ? 'd' : l === '|:' ? 'r' : l === '' ? 'n' : 's'), 'rb' + (r === '||' ? 'd' : r === ':|' ? 'r' : r === '|' ? 's' : 'n')]; if (ccsVolta(b.topText)) cls.push('volta'); cls.push(EDG.cls.trim()); if (sel) cls.push('sel'); else if (RS.has(b.bid)) cls.push('rsel');
-    const slots = (b.slots && b.slots.length ? b.slots : ['']).map((x, i) => '<span class="slot' + (x ? '' : ' empty') + (sel && i === S.slot ? ' on' : '') + '" data-slot="' + i + '">' + (x ? fmtView(x) : '·') + '</span>').join('');
+    const n0 = (b.slots && b.slots.length ? b.slots : ['']).length, abs = hasPos(b);
+    const slots = (b.slots && b.slots.length ? b.slots : ['']).map((x, i) => '<span class="slot' + (x ? '' : ' empty') + (sel && i === S.slot ? ' on' : '') + '" data-slot="' + i + '"' + (abs ? ' style="--p:' + slotFrac(b, i, n0).toFixed(4) + '"' : '') + '>' + (x ? fmtView(x) : '·') + '</span>').join('');
     const ts = b.timeSignature ? (() => { const m = String(b.timeSignature).split('/'); return '<span class="ts"><b>' + esc(m[0] || '') + '</b><b>' + esc(m[1] || '') + '</b></span>'; })() : '';
-    return '<div class="' + cls.join(' ') + '" data-bid="' + esc(b.bid) + '" tabindex="0">' + EDG.html + ts + ttHTML(b) + (window.__fl.badges ? window.__fl.badges(b.bid) : '') + (r === ':|' && b.repeatCount ? '<span class="rc">' + esc(b.repeatCount) + '</span>' : '') + '<div class="slots">' + slots + '</div></div>';
+    return '<div class="' + cls.join(' ') + '" data-bid="' + esc(b.bid) + '" tabindex="0">' + EDG.html + ts + ttHTML(b) + (window.__fl.badges ? window.__fl.badges(b.bid) : '') + (r === ':|' && b.repeatCount ? '<span class="rc">' + esc(b.repeatCount) + '</span>' : '') + '<div class="slots' + (abs ? ' abs' : '') + '" style="--nb:' + beatsOf(b) + '">' + slots + '</div></div>';
   }
   const ccsVolta = t => /(?:^|\s)\d(?:\s*[\/,&-]\s*\d)*\.(?=\s|$)/.test(String(t || ''));
   function ttHTML(b) {
@@ -626,10 +631,12 @@
     const slots = slotsOf(sb.bar); if (S.slot >= slots.length) S.slot = slots.length - 1;
     S.kp = parseChord(slots[S.slot]);
     let h = '';
-    h += '<div class="kphead"><b>' + esc(sec.name) + '</b><span>line ' + (sb.li + 1) + '/' + sec.lines.length + '</span><span class="barstep"><button data-lb="-" data-si="' + sb.si + '" data-li="' + sb.li + '" aria-label="Fewer bars in this line">−</button><b>' + line.length + ' bars</b><button data-lb="+" data-si="' + sb.si + '" data-li="' + sb.li + '" aria-label="More bars in this line">+</button></span><span class="grow"></span>' + (inline ? '' : '<button class="tabbtn" data-dk="' + (S.dockTab === 'edit' ? 'keys' : 'edit') + '">' + (S.dockTab === 'edit' ? 'Chords' : 'Edit') + '</button><button class="done" data-k="close">Done</button>') + '</div>';
+    h += '<div class="kphead"><b>' + esc(sec.name) + '</b><span>line ' + (sb.li + 1) + '/' + sec.lines.length + '</span><span class="barstep"><button data-lb="-" data-si="' + sb.si + '" data-li="' + sb.li + '" aria-label="Fewer bars in this line">−</button><b>' + line.length + ' bars</b><button data-lb="+" data-si="' + sb.si + '" data-li="' + sb.li + '" aria-label="More bars in this line">+</button></span><span class="grow"></span><button class="ajbtn' + (window.CCSSET.get().autoJump ? ' on' : '') + '" data-k="ajump" aria-label="Auto jump to next bar" title="Auto jump to next bar">⚡</button>' + (inline ? '' : '<button class="tabbtn" data-dk="' + (S.dockTab === 'edit' ? 'keys' : 'edit') + '">' + (S.dockTab === 'edit' ? 'Chords' : 'Edit') + '</button><button class="done" data-k="close">Done</button>') + '</div>';
     if (!inline && S.dockTab === 'edit') return h + editPanelHTML({ cols: 4 });
     if (full) [ci - 1, ci, ci + 1].forEach(k => { const x = flat[k]; if (!x) return; h += '<div class="kpline' + (k !== ci ? ' dim' : '') + '" style="grid-template-columns:repeat(' + Math.max(1, x.l.length) + ',minmax(0,1fr))">' + x.l.map((b, i) => '<div class="mini' + (b.bid === S.sel ? ' on' : '') + '" data-sb="' + esc(b.bid) + '"><i>' + (x.n0 + i + 1) + '</i>' + slotsOf(b).map((t, q) => '<span class="ms' + (b.bid === S.sel && q === S.slot ? ' on' : '') + '" data-ms="' + q + '">' + (t ? fmtChord(t) : '·') + '</span>').join('') + '</div>').join('') + '</div>'; });
-    h += '<div class="kprow"><span class="now">' + (slots[S.slot] ? fmtChord(slots[S.slot]) : '<em>empty</em>') + '</span><div class="chips">' + slots.map((x, i) => '<button data-sl="' + i + '"' + (i === S.slot ? ' class="on"' : '') + '>' + (i + 1) + '</button>').join('') + (slots.length < 8 ? '<button data-addslot="1" aria-label="Add slot">+</button>' : '') + (slots.length > 1 ? '<button data-delslot="1" aria-label="Remove slot" style="color:var(--danger)">−</button>' : '') + '</div></div>';
+    if (S.jumpOn) h += '<i class="kpj" style="animation-duration:' + S.jumpDur + 's"></i>';
+    h += '<div class="kprow"><span class="now">' + (slots[S.slot] ? fmtChord(slots[S.slot]) : '<em>empty</em>') + '</span><div class="chips">' + slots.map((x, i) => '<button data-sl="' + i + '"' + (i === S.slot ? ' class="on"' : '') + '>' + (i + 1) + '</button>').join('') + '<button data-k="beat" class="' + (S.beatRow ? 'on' : '') + '" aria-label="Place on a beat" title="Place on a beat">♩</button>' + (slots.length < 8 ? '<button data-addslot="1" aria-label="Add slot">+</button>' : '') + (slots.length > 1 ? '<button data-delslot="1" aria-label="Remove slot" style="color:var(--danger)">−</button>' : '') + '</div></div>';
+    if (S.beatRow) h += beatRowHTML(sb.bar, slots);
     if (S.typeMode) h += '<div class="kptype"><input id="kpText" class="fld" value="' + esc(splitMods(slots[S.slot] || '').base) + '" placeholder="Type a chord, e.g. F#m7, then Enter" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next"></div>';
     const R = S.flat ? FLAT : SHARP;
     h += '<div class="keys roots">' + R.map(r => '<button data-r="' + r + '"' + (r === S.kp.root ? ' class="on"' : '') + '>' + pretty(r) + '</button>').join('') + '</div>';
@@ -639,6 +646,20 @@
     { const mm = S.kp.mods || ''; const M = (m, lab, tip) => '<button class="q' + (mm.indexOf(m) >= 0 ? ' on' : '') + '" data-mod="' + m + '" title="' + tip + '">' + lab + '</button>'; h += '<div class="keys marks">' + M('_H', 'Hold', 'Hold this chord') + M('_S', 'Stop', 'Stop (short hit)') + M('.', 'Dot', 'Dotted') + M('_T', 'Tie', 'Tie to the next chord') + '</div>'; }
     h += '<div class="krow" style="--kc:' + (ext ? 6 : 7) + '"><button data-k="prev">‹ Bar</button><button data-k="next">Bar ›</button>' + (ext ? '' : '<button data-k="bassmode"' + (S.bassMode ? ' class="on"' : '') + '>/ Bass</button>') + '<button data-k="flat">♯/♭</button><button data-k="same" aria-label="Repeat previous chord">%</button><button data-k="type"' + (S.typeMode ? ' class="on"' : '') + ' aria-label="Type with the device keyboard">⌨</button><button data-k="clear" class="clr">⌫</button></div>';
     return h;
+  }
+  const OFFS = [[0, 'on'], [0.25, 'e'], [0.333, '⅓'], [0.5, '&'], [0.667, '⅔'], [0.75, 'a']];
+  function curPos(b, k, n) { const v = b.pos && b.pos[k]; return v != null ? v : null; }
+  function beatRowHTML(b, slots) {
+    const nb = beatsOf(b), p = curPos(b, S.slot, slots.length), bi = p == null ? -1 : Math.floor(p + 1e-6), off = p == null ? 0 : p - bi;
+    let h = '<div class="keys beatrow" style="--kc:' + Math.min(nb + 1, 9) + '"><button class="q' + (p == null ? ' on' : '') + '" data-bt="auto">Auto</button>';
+    for (let i = 0; i < nb; i++) h += '<button class="q' + (i === bi ? ' on' : '') + '" data-bt="' + i + '">' + (i + 1) + '</button>';
+    h += '</div><div class="keys beatrow" style="--kc:6">' + OFFS.map(o => '<button class="q' + (p != null && Math.abs(off - o[0]) < 0.01 ? ' on' : '') + '" data-bo="' + o[0] + '">' + o[1] + '</button>').join('') + '</div>';
+    return h;
+  }
+  function setPos(fn) {
+    const sb = selBar(); if (!sb || !canEdit()) return; const n = slotsOf(sb.bar).length, k = S.slot;
+    mutate(s => { const q = locate(s, S.sel); const b = s.sections[q.si].lines[q.li][q.bi]; const cur = b.pos && b.pos[k] != null ? b.pos[k] : null; const v = fn(cur, beatsOf(b), n, k); if (!Array.isArray(b.pos)) b.pos = []; while (b.pos.length < n) b.pos.push(null); b.pos[k] = v; if (!b.pos.some(x => x != null)) delete b.pos; });
+    render();
   }
   function paintKp() {
     const ok = !!(S.cur && S.cur.song && canEdit());
@@ -670,10 +691,18 @@
     const sb = selBar(); if (!sb) { toast('Tap a bar first.'); return; } const cur = slotsOf(sb.bar)[S.slot] || ''; if (!cur) { toast('Type a chord first.'); return; }
     const { base, mods } = splitMods(cur); let m = mods.split(/(?=_|\.)/).filter(Boolean); const on = m.includes(mod);
     m = m.filter(x => x !== mod); if (!on) { if (mod === '_H') m = m.filter(x => x !== '_S'); if (mod === '_S') m = m.filter(x => x !== '_H'); m.push(mod); }
-    S.typing = false; setSlotText(S.sel, S.slot, base + m.join('')); buzz(6);
+    S.typing = false; setSlotText(S.sel, S.slot, base + m.join('')); buzz(6); jumpArm();
   }
-  function applyKp() { if (!S.sel) return; S.typing = false; setSlotText(S.sel, S.slot, chordStr(S.kp)); buzz(6); }
-  function setSel(bid, slot, quiet) { S.sel = bid; S.slot = slot || 0; S.typing = false; if (!S.keepAnchor) { S.anchor = null; S.selKind = 'bars'; S.rangeMode = false; } render(); ensureVisible(); if (!quiet) buzz(5); }
+  let jumpT = null;
+  function jumpClear() { if (jumpT) { clearTimeout(jumpT); jumpT = null; } if (S.jumpOn) { S.jumpOn = false; $$('.kpj').forEach(e => e.remove()); } }
+  function jumpArm() {
+    jumpClear(); const st = window.CCSSET.get(); if (!st.autoJump || !canEdit() || !S.sel) return;
+    const sel = S.sel, slot = S.slot, sb = selBar(); if (!sb || !slotsOf(sb.bar)[slot]) return;
+    S.jumpOn = true; S.jumpDur = Math.max(1, Number(st.jumpDelay) || 1); paintKp();
+    jumpT = setTimeout(() => { jumpT = null; S.jumpOn = false; if (S.sel === sel && S.slot === slot) moveBar(1, true); else $$('.kpj').forEach(e => e.remove()); }, S.jumpDur * 1000);
+  }
+  function applyKp() { if (!S.sel) return; S.typing = false; setSlotText(S.sel, S.slot, chordStr(S.kp)); buzz(6); jumpArm(); }
+  function setSel(bid, slot, quiet) { jumpClear(); S.sel = bid; S.slot = slot || 0; S.typing = false; if (!S.keepAnchor) { S.anchor = null; S.selKind = 'bars'; S.rangeMode = false; } render(); ensureVisible(); if (!quiet) buzz(5); }
   function moveBar(dir, create) {
     const ids = allBids(); if (!ids.length) return; let i = ids.indexOf(S.sel); if (i < 0) i = dir > 0 ? -1 : 0; let n = i + dir;
     if (n >= ids.length) {
@@ -974,13 +1003,17 @@
     if (d.r != null && t.closest('.kp')) { S.kp = { root: d.r, q: S.kp.q && S.kp.root ? S.kp.q : '', bass: '', mods: S.kp.root ? S.kp.mods : '' }; applyKp(); return; }
     if (d.q != null && t.classList.contains('q') && t.closest('.kp')) { if (!S.kp.root) { toast('Pick a root note first.'); return; } S.kp.q = d.q; applyKp(); return; }
     if (d.b != null && t.closest('.kp')) { if (!S.kp.root) { toast('Pick a root note first.'); return; } S.kp.bass = d.b; applyKp(); return; }
-    if (d.sl != null) { S.slot = +d.sl; S.typing = false; render(); return; }
+    if (d.bt != null && t.closest('.kp')) { jumpClear(); setPos((cur, nb, n, k) => d.bt === 'auto' ? null : Number(d.bt) + (cur == null ? 0 : cur - Math.floor(cur + 1e-6))); return; }
+    if (d.bo != null && t.closest('.kp')) { jumpClear(); setPos((cur, nb, n, k) => (cur == null ? Math.floor(k / n * nb) : Math.floor(cur + 1e-6)) + Number(d.bo)); return; }
+    if (d.sl != null) { jumpClear(); S.slot = +d.sl; S.typing = false; render(); return; }
     if (d.addslot) { const p = selBar(); if (p) { mutate(s => { const q = locate(s, S.sel); s.sections[q.si].lines[q.li][q.bi].slots.push(''); }); S.slot = (selBar().bar.slots.length - 1); S.typing = false; render(); } return; }
-    if (d.delslot) { const p = selBar(); if (p && p.bar.slots.length > 1) { mutate(s => { const q = locate(s, S.sel); s.sections[q.si].lines[q.li][q.bi].slots.splice(S.slot, 1); }); S.slot = Math.max(0, Math.min(S.slot, selBar().bar.slots.length - 1)); S.typing = false; render(); } return; }
+    if (d.delslot) { const p = selBar(); if (p && p.bar.slots.length > 1) { mutate(s => { const q = locate(s, S.sel); { const bb = s.sections[q.si].lines[q.li][q.bi]; bb.slots.splice(S.slot, 1); if (bb.pos) { bb.pos.splice(S.slot, 1); if (!bb.pos.some(v => v != null)) delete bb.pos; } } }); S.slot = Math.max(0, Math.min(S.slot, selBar().bar.slots.length - 1)); S.typing = false; render(); } return; }
     if (d.mod && t.closest('.kp')) { toggleMod(d.mod); return; }
     if (d.k) {
       if (d.k === 'close') { closeSheets(); closeDock(); }
       else if (d.k === 'clear') { if (S.sel) { S.typing = false; setSlotText(S.sel, S.slot, ''); } }
+      else if (d.k === 'beat') { S.beatRow = !S.beatRow; jumpClear(); paintKp(); }
+      else if (d.k === 'ajump') { const on = !window.CCSSET.get().autoJump; window.CCSSET.set('autoJump', on); jumpClear(); paintKp(); toast(on ? 'Auto jump on' : 'Auto jump off'); }
       else if (d.k === 'flat') { S.flat = !S.flat; paintKp(); toast(S.flat ? 'Showing flats' : 'Showing sharps'); }
       else if (d.k === 'bassmode') { S.bassMode = !S.bassMode; paintKp(); }
       else if (d.k === 'same') { const ids = allBids(), i = ids.indexOf(S.sel); let prev = ''; const song = S.cur.song; if (S.slot > 0) { const sb = selBar(); prev = slotsOf(sb.bar)[S.slot - 1] || ''; } else if (i > 0) { const p = locate(song, ids[i - 1]); const slots = slotsOf(song.sections[p.si].lines[p.li][p.bi]); prev = slots[slots.length - 1] || ''; } if (prev) { S.typing = false; setSlotText(S.sel, S.slot, prev); } else toast('No previous chord to repeat.'); }

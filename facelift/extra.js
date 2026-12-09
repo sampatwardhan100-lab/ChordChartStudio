@@ -862,11 +862,14 @@
       '<div class="kv"><span>Chord notation, instrument, simplify</span><button class="chip" data-vw="open">Open View</button></div></div>' +
       '<div class="card"><h3>Print &amp; export</h3><div class="kv"><span>Paper size</span><span class="chiprow" style="margin:0">' + chip('paper', 'a4', 'A4') + chip('paper', 'letter', 'Letter') + '</span></div>' +
       '<div class="kv"><span>Bar numbers on printouts</span><button class="chip" data-st="barNums:' + (st.barNums ? 'off' : 'on') + '">' + (st.barNums ? 'On' : 'Off') + '</button></div>' +
-      '<div class="legend" style="padding:4px 12px 12px">Applies to Print, PDF, picture and setlist thumbnails. Chord notation follows your View options.</div></div>';
+      '<div class="legend" style="padding:4px 12px 12px">Applies to Print, PDF, picture and setlist thumbnails. Chords land on the same beat as in the chart.</div></div>' +
+      '<div class="card"><h3>Chord typing</h3><div class="kv"><span>Auto jump to next bar</span><button class="chip" data-st="autoJump:' + (st.autoJump ? 'off' : 'on') + '">' + (st.autoJump ? 'On' : 'Off') + '</button></div>' +
+      '<div class="kv"><span>Wait before jumping</span><span class="chiprow" style="margin:0">' + chip('jumpDelay', 1, '1 s') + chip('jumpDelay', 2, '2 s') + chip('jumpDelay', 3, '3 s') + '</span></div>' +
+      '<div class="legend" style="padding:4px 12px 12px">After you tap a chord on the keypad, the next bar opens by itself. The wait lets you add a quality, bass note or mark first. Tapping anything else cancels the jump.</div></div>';
   };
   function stAct(spec) {
     const [k, v] = spec.split(':'); const set = window.CCSSET.set;
-    if (k === 'barNums') set('barNums', v === 'on'); else set(k, v);
+    if (k === 'barNums' || k === 'autoJump') set(k, v === 'on'); else if (k === 'jumpDelay') set(k, Number(v)); else set(k, v);
     for (const id in TH) delete TH[id];
     F.render(); if (S.view === 'you') $('#v-you').innerHTML = F.youHTML(); if (S.view === 'set') paintSet();
   }

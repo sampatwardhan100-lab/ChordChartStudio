@@ -58,10 +58,10 @@
           if (bar.topText) T(x0 + 5, top - 1, String(bar.topText).slice(0, 18), 7, { ital: 1, gray: 1 });
           const slots = (bar.slots && bar.slots.length ? bar.slots : ['']); const PADX = 7, sw = (bw - PADX * 2) / slots.length;
           slots.forEach((raw, k) => {
-            if (!raw) return; const sx = x0 + PADX + sw * k, { base, mods } = splitChord(raw);
+            if (!raw) return; const pv = bar.pos && bar.pos[k], nb = (parseInt(bar.timeSignature || song.timeSignature, 10) > 0 && parseInt(bar.timeSignature || song.timeSignature, 10) <= 16) ? parseInt(bar.timeSignature || song.timeSignature, 10) : 4; const fr = pv != null ? Math.max(0, Math.min(0.97, pv / nb)) : k / slots.length; const sx = x0 + PADX + (bw - PADX * 2) * fr, { base, mods } = splitChord(raw);
             const disp = gc(base), m = /^([A-G])([#b♯♭]?)(.*)$/.exec(disp); const parts = [];
             if (m) { parts.push([m[1], 15, 0]); if (m[2]) parts.push([m[2] === '#' ? '♯' : m[2] === 'b' ? '♭' : m[2], 10, -5]); if (m[3]) parts.push([m[3], 10, -5]); } else parts.push([disp, 15, 0]);
-            let tot = parts.reduce((a, p) => a + mw(p[0], p[1], 1), 0); const fit = slots.length > 1 && tot > sw - 3 ? Math.max(0.6, (sw - 3) / tot) : 1; if (fit < 1) { parts.forEach(p => { p[1] = Math.round(p[1] * fit * 10) / 10; }); tot = parts.reduce((a, p) => a + mw(p[0], p[1], 1), 0); } let x = sx; const base0 = (top + bot) / 2 + 5;
+            let tot = parts.reduce((a, p) => a + mw(p[0], p[1], 1), 0); const nxt = slots.reduce((m, r2, k2) => { if (!r2 || k2 === k) return m; const pv2 = bar.pos && bar.pos[k2], f2 = pv2 != null ? Math.max(0, Math.min(0.97, pv2 / nb)) : k2 / slots.length; return f2 > fr ? Math.min(m, f2) : m; }, 1.0); const room = (bw - PADX * 2) * (nxt - fr); const fit = slots.length > 1 && tot > room - 3 ? Math.max(0.6, (room - 3) / tot) : 1; if (fit < 1) { parts.forEach(p => { p[1] = Math.round(p[1] * fit * 10) / 10; }); tot = parts.reduce((a, p) => a + mw(p[0], p[1], 1), 0); } let x = sx; const base0 = (top + bot) / 2 + 5;
             if (mods.indexOf('_H') >= 0 || mods.indexOf('_S') >= 0) { T(x - 1, base0 - 11, mods.indexOf('_H') >= 0 ? 'H' : 'S', 7, { bold: 1, align: 'r' }); }
             parts.forEach(p => { T(x, base0 + p[2], p[0], p[1], { bold: 1, acc: /^[♯♭]$/.test(p[0]) ? 1 : 0 }); x += mw(p[0], p[1], 1); });
             if (mods.indexOf('.') >= 0) D(x + 3, base0 - 2, 1.4);
