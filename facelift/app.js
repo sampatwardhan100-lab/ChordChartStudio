@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.7r';
+  const VERSION = '12.0.0-alpha.7s';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -364,13 +364,26 @@
 
   /* ------------------------------------------------------------ rendering: chart */
   let RS = new Set();
-  function barHTML(b) {
-    const sel = b.bid === S.sel;
+  // one marking per barline: the end of a bar and the start of the next are combined (a double bar or repeat is never mixed with a plain line)
+  function edgeType(R, L) {
+    const re = R === ':|', rs = L === '|:';
+    if (re && rs) return 'rr'; if (re) return 'er'; if (rs) return 'sr'; if (R === '||' || L === '||') return 'd'; if (R === '|' || L === '|') return 's'; return '';
+  }
+  function barEdges(b, next, first) {
     const l = b.leftBar == null ? '|' : b.leftBar, r = b.rightBar || '';
-    const cls = ['bar', 'lb' + (l === '||' ? 'd' : l === '|:' ? 'r' : l === '' ? 'n' : 's'), 'rb' + (r === '||' ? 'd' : r === ':|' ? 'r' : r === '|' ? 's' : 'n')]; if (ccsVolta(b.topText)) cls.push('volta'); if (sel) cls.push('sel'); else if (RS.has(b.bid)) cls.push('rsel');
+    const lt = first ? (l === '|:' ? 'sr' : l === '||' ? 'd' : l === '|' ? 's' : '') : '';
+    const rt = next ? edgeType(r, next.leftBar == null ? '|' : next.leftBar) : (r === ':|' ? 'er' : r === '||' ? 'd' : 's');
+    const pl = first ? (lt === 'sr' ? ' pl' : '') : '', pr = (rt === 'er' || rt === 'rr') ? ' pr' : '';
+    return { html: (lt ? '<i class="bd bl t-' + lt + '"></i>' : '') + (rt ? '<i class="bd br t-' + rt + '"></i>' : ''), cls: ' bov' + pl + pr + (!first && prevRT(b) ? ' pl' : '') };
+  }
+  const _pv = new WeakMap(); const prevRT = b => _pv.get(b);
+  function barHTML(b, next, first, prevB) {
+    const sel = b.bid === S.sel; const EDG = barEdges(b, next, first); if (prevB) { const t = edgeType(prevB.rightBar || '', b.leftBar == null ? '|' : b.leftBar); if (t === 'sr' || t === 'rr') EDG.cls += ' pl'; }
+    const l = b.leftBar == null ? '|' : b.leftBar, r = b.rightBar || '';
+    const cls = ['bar', 'lb' + (l === '||' ? 'd' : l === '|:' ? 'r' : l === '' ? 'n' : 's'), 'rb' + (r === '||' ? 'd' : r === ':|' ? 'r' : r === '|' ? 's' : 'n')]; if (ccsVolta(b.topText)) cls.push('volta'); cls.push(EDG.cls.trim()); if (sel) cls.push('sel'); else if (RS.has(b.bid)) cls.push('rsel');
     const slots = (b.slots && b.slots.length ? b.slots : ['']).map((x, i) => '<span class="slot' + (x ? '' : ' empty') + (sel && i === S.slot ? ' on' : '') + '" data-slot="' + i + '">' + (x ? fmtView(x) : '·') + '</span>').join('');
     const ts = b.timeSignature ? (() => { const m = String(b.timeSignature).split('/'); return '<span class="ts"><b>' + esc(m[0] || '') + '</b><b>' + esc(m[1] || '') + '</b></span>'; })() : '';
-    return '<div class="' + cls.join(' ') + '" data-bid="' + esc(b.bid) + '" tabindex="0">' + ts + ttHTML(b) + (window.__fl.badges ? window.__fl.badges(b.bid) : '') + (r === ':|' && b.repeatCount ? '<span class="rc">' + esc(b.repeatCount) + '</span>' : '') + '<div class="slots">' + slots + '</div></div>';
+    return '<div class="' + cls.join(' ') + '" data-bid="' + esc(b.bid) + '" tabindex="0">' + EDG.html + ts + ttHTML(b) + (window.__fl.badges ? window.__fl.badges(b.bid) : '') + (r === ':|' && b.repeatCount ? '<span class="rc">' + esc(b.repeatCount) + '</span>' : '') + '<div class="slots">' + slots + '</div></div>';
   }
   const ccsVolta = t => /(?:^|\s)\d(?:\s*[\/,&-]\s*\d)*\.(?=\s|$)/.test(String(t || ''));
   function ttHTML(b) {
@@ -397,7 +410,7 @@
       h += '<div class="sec">' + (ed ? '<input class="secin" data-secname="' + si + '" value="' + esc(sec.name) + '" aria-label="Section name" autocomplete="off"><button class="secmenu" data-sec="' + si + '" aria-label="Section options">⋯</button>' : '<b>' + esc(sec.name) + '</b>') + '</div>';
       sec.lines.forEach((line, li) => {
         if (line[0] && line[0].pageBreak && (si > 0 || li > 0)) h += '<div class="pgbrk"><span><i class="fas fa-scissors"></i> New page starts here</span></div>';
-        h += '<div class="row" style="grid-template-columns:repeat(' + Math.max(1, line.length) + ',minmax(0,1fr))">' + line.map(b => { n++; return barHTML(b).replace(/<\/div>$/, '<span class="n">' + n + '</span></div>'); }).join('') + '</div>';
+        h += '<div class="row" style="grid-template-columns:repeat(' + Math.max(1, line.length) + ',minmax(0,1fr))">' + line.map((b, bi) => { n++; return barHTML(b, line[bi + 1], bi === 0, line[bi - 1]).replace(/<\/div>$/, '<span class="n">' + n + '</span></div>'); }).join('') + '</div>';
         if (ed && S.lineTools && S.lineTools.si === si && S.lineTools.li === li) h += lineBarHTML(si, li, line.length);
       });
       if (ed) h += '<button class="addline" data-addline="' + si + '">+ ADD LINE</button>';
@@ -1082,6 +1095,6 @@
     if (window.ccsFb || window.ccsFbFailed) start(); else { window.addEventListener('ccsfb', start, { once: true }); setTimeout(start, 6500); }
   }
   window.__ccsFacelift = { S, VERSION };
-  window.__fl = Object.assign(window.__fl || {}, { S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, vwChord, fmtView, vwActive, vwSave, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
+  window.__fl = Object.assign(window.__fl || {}, { barEdges, edgeType, S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, vwChord, fmtView, vwActive, vwSave, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
   boot();
 })();

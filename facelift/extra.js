@@ -552,16 +552,16 @@
     if (!G.on || G.idx !== idx) return;
     G.song = song || null; if (!song) G.err = 'Can’t open “' + it.title + '”. You may no longer have access, or you are offline.'; G.capo = it.capo != null ? it.capo : (song ? song.capo : 0);
   }
-  function gbar(b) {
-    const l = b.leftBar == null ? '|' : b.leftBar, r = b.rightBar || '';
+  function gbar(b, bi, line) {
+    const l = b.leftBar == null ? '|' : b.leftBar, r = b.rightBar || ''; const EDG = F.barEdges(b, line[bi + 1], bi === 0); const pb = line[bi - 1]; if (pb) { const t = F.edgeType(pb.rightBar || '', l); if (t === 'sr' || t === 'rr') EDG.cls += ' pl'; }
     const cls = ['bar', 'lb' + (l === '||' ? 'd' : l === '|:' ? 'r' : l === '' ? 'n' : 's'), 'rb' + (r === '||' ? 'd' : r === ':|' ? 'r' : r === '|' ? 's' : 'n')];
     const ts = b.timeSignature ? (() => { const m = String(b.timeSignature).split('/'); return '<span class="ts"><b>' + esc(m[0] || '') + '</b><b>' + esc(m[1] || '') + '</b></span>'; })() : '';
-    return '<div class="' + cls.join(' ') + '">' + ts + (b.topText ? '<span class="tt">' + esc(b.topText) + '</span>' : '') + (r === ':|' && b.repeatCount ? '<span class="rc">' + esc(b.repeatCount) + '</span>' : '') + '<div class="slots">' + slotsOf(b).map(x => x ? '<span class="slot">' + F.fmtView(x) + '</span>' : '').join('') + '</div></div>';
+    return '<div class="' + cls.join(' ') + EDG.cls + '">' + EDG.html + ts + (b.topText ? '<span class="tt">' + esc(b.topText) + '</span>' : '') + (r === ':|' && b.repeatCount ? '<span class="rc">' + esc(b.repeatCount) + '</span>' : '') + '<div class="slots">' + slotsOf(b).map(x => x ? '<span class="slot">' + F.fmtView(x) + '</span>' : '').join('') + '</div></div>';
   }
   function gigBlocks(song) {
     const blocks = [];
     blocks.push('<div class="gh"><div class="gt">' + esc(song.title || 'Untitled') + '</div>' + (song.artist ? '<div class="ga">' + esc(song.artist) + '</div>' : '') + '<div class="gm">' + [song.key ? 'Key ' + esc(song.key) : '', song.tempo ? '♩ ' + esc(song.tempo) : '', esc(song.timeSignature || ''), Number(G.capo) ? 'Capo ' + esc(G.capo) : ''].filter(Boolean).join(' · ') + '</div></div>');
-    song.sections.forEach(sec => sec.lines.forEach((line, li) => { const row = '<div class="row" style="grid-template-columns:repeat(' + Math.max(1, line.length) + ',minmax(0,1fr))">' + line.map(gbar).join('') + '</div>'; blocks.push((li === 0 ? '<div class="gs">' + esc(sec.name) + '</div>' : '') + row); }));
+    song.sections.forEach(sec => sec.lines.forEach((line, li) => { const row = '<div class="row" style="grid-template-columns:repeat(' + Math.max(1, line.length) + ',minmax(0,1fr))">' + line.map((b, bi) => gbar(b, bi, line)).join('') + '</div>'; blocks.push((li === 0 ? '<div class="gs">' + esc(sec.name) + '</div>' : '') + row); }));
     return blocks;
   }
   function gigPaginate() {

@@ -38,15 +38,19 @@
         const n = Math.max(line.length, bpl), bw = W / n, top = y + 6, bot = y + ROW - 6;
         line.forEach((bar, i) => {
           const x0 = MX + i * bw, x1 = x0 + bw;
-          const lb = bar.leftBar || (i === 0 ? '|' : ''), rb = bar.rightBar || '|';
-          const edge = (x, kind, left) => {
-            if (!kind) return; const dbl = kind === '||', rep = kind === '|:' || kind === ':|';
-            L(x, top, x, bot, rep || dbl ? 2 : 1);
-            if (dbl) L(x + (left ? 3.5 : -3.5), top, x + (left ? 3.5 : -3.5), bot, 1);
-            if (rep) { const dx = left ? 6 : -6; D(x + dx, (top + bot) / 2 - 4); D(x + dx, (top + bot) / 2 + 4); L(x + (left ? 3.5 : -3.5), top, x + (left ? 3.5 : -3.5), bot, 1); }
+          const mid = (top + bot) / 2;
+          const draw = (x, t) => {
+            if (!t) return; const th = 2.6, tn = 1.1;
+            if (t === 's') L(x, top, x, bot, tn);
+            else if (t === 'd') { L(x - 2.4, top, x - 2.4, bot, tn); L(x + 2.4, top, x + 2.4, bot, tn); }
+            else if (t === 'er') { L(x, top, x, bot, th); L(x - 4.6, top, x - 4.6, bot, tn); D(x - 9, mid - 4.5); D(x - 9, mid + 4.5); }
+            else if (t === 'sr') { L(x, top, x, bot, th); L(x + 4.6, top, x + 4.6, bot, tn); D(x + 9, mid - 4.5); D(x + 9, mid + 4.5); }
+            else if (t === 'rr') { L(x - 2.4, top, x - 2.4, bot, tn); L(x + 2.4, top, x + 2.4, bot, tn); D(x - 7, mid - 4.5); D(x - 7, mid + 4.5); D(x + 7, mid - 4.5); D(x + 7, mid + 4.5); }
           };
-          if (i === 0 || lb) edge(x0, lb || '|', true);
-          edge(x1, rb, false);
+          const lbv = bar.leftBar == null ? '|' : bar.leftBar, rbv = bar.rightBar || '', nx = line[i + 1];
+          const et = (R, Lf) => { const re = R === ':|', rs = Lf === '|:'; return re && rs ? 'rr' : re ? 'er' : rs ? 'sr' : (R === '||' || Lf === '||') ? 'd' : (R === '|' || Lf === '|') ? 's' : ''; };
+          if (i === 0) draw(x0, lbv === '|:' ? 'sr' : lbv === '||' ? 'd' : lbv === '|' ? 's' : '');
+          draw(x1, nx ? et(rbv, nx.leftBar == null ? '|' : nx.leftBar) : (rbv === ':|' ? 'er' : rbv === '||' ? 'd' : 's'));
           if (bar.topText) T(x0 + 5, top - 1, String(bar.topText).slice(0, 18), 7, { ital: 1, gray: 1 });
           const slots = (bar.slots && bar.slots.length ? bar.slots : ['']); const sw = bw / slots.length;
           slots.forEach((raw, k) => {
