@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.7s';
+  const VERSION = '12.0.0-alpha.7u';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -393,6 +393,7 @@
   function chartHTML() {
     const c = S.cur; if (!c || !c.song) return '<div class="empty-note">' + (c && c.status === 'loading' ? 'Opening song…<br><small>If this takes more than a few seconds, check your connection.</small>' : 'No song open.') + '</div>';
     const s = c.song, ed = canEdit(); let n = 0; let h = '';
+    if (s.pdfRef && window.__fl.scoreCard) return window.__fl.scoreCard(s);
     const rids = S.sel ? rangeIds() : []; RS = new Set(rids.length > 1 ? rids : []);
     if (c.mode === 'cloud' && !ed && c.role !== 'loading') h += '<div class="ro">View only: you can read this song but not edit it.</div>';
     h += '<div class="paper' + (S.ink.on ? ' inking' : '') + '"><svg class="ink" preserveAspectRatio="none" aria-hidden="true"></svg>' + vwNote();

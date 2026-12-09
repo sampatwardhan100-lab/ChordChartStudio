@@ -31,3 +31,7 @@ Things found while building the facelift. Classic is **not** changed. Ask for an
 ## 7r (MIDI / MusicXML)
 - Classic has no "export chart as MIDI". Facelift 7r adds one (`songToMidi` in `ccs-io.js`: block chords + bass, tempo, time signature, section markers, repeats expanded). Classic's MIDI/MusicXML importers were copied unchanged into `ccs-imp.js`.
 - Classic's MIDI reader splits a 3/4 bar with two chords into eight slots instead of two (the 1.5-beat grid does not fit its 1/2/4/8 slot search). Minor; seen only on odd divisions.
+
+## 7t / 7u (PDF scores, Gig auto-turn)
+- Facelift reads the same IndexedDB `ccs_pdfscores` as Classic (same origin), so scores added in Classic appear in the facelift and the reverse. Score songs use Classic's `pdfRef {id,name,from,to,pages}`. pdf.js is shipped as `facelift/vendor/pdf.min.mjs` + `pdf.worker.min.mjs` (extracted from Classic's inline copy).
+- Classic could offer an "auto-turn page" in Gig mode as the facelift now does (page time from tempo x bars on the page, or a fixed 20-60 seconds).

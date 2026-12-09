@@ -491,7 +491,7 @@
     if (!window.CCSPDF || !L.doc) return;
     for (const it of (L.doc.items || [])) {
       const id = it.songId; if (TH[id]) { thumbPut(id); continue; } if (THQ.has(id)) continue; THQ.add(id);
-      try { const song = await songForThumb(id); if (song) { TH[id] = makeThumb(song); thumbPut(id); } } catch (e) {} finally { THQ.delete(id); }
+      try { const song = await songForThumb(id); if (song) { TH[id] = song.pdfRef ? (F.scoreThumb ? await F.scoreThumb(song) : null) : makeThumb(song); if (TH[id]) thumbPut(id); } } catch (e) {} finally { THQ.delete(id); }
     }
   }
   function paintSet() { const v = $('#v-set'); if (v && S.view === 'set') { v.innerHTML = setHTML(); if (L.open) thumbsFill(); } }
@@ -538,7 +538,7 @@
   }
 
   /* ---------------------------------------------------------- Gig mode */
-  const G = { on: false, theme: 'light', scale: 1, fit: false, page: 0, pages: [], blocks: [], song: null, sl: null, idx: 0, cache: {}, wl: null, ui: true, uiT: null, hold: null, err: '', startBlock: 0 };
+  const G = { auto: (() => { try { return localStorage.getItem('ccs_gig_auto') || 'off'; } catch (e) { return 'off'; } })(), aT: null, on: false, theme: 'light', scale: 1, fit: false, page: 0, pages: [], blocks: [], song: null, sl: null, idx: 0, cache: {}, wl: null, ui: true, uiT: null, hold: null, err: '', startBlock: 0 };
   try { G.theme = localStorage.getItem('ccs_gig_theme') === 'dark' ? 'dark' : 'light'; G.scale = +localStorage.getItem('ccs_gig_scale') || 1; G.fit = localStorage.getItem('ccs_gig_fit') === '1'; } catch (e) {}
   const PEDAL = { next: ['PageDown', 'ArrowRight', 'ArrowDown', ' '], prev: ['PageUp', 'ArrowLeft', 'ArrowUp'] };
   const pedalCustom = () => { try { const o = JSON.parse(localStorage.getItem('ccs_pedal') || '{}'); return { next: Array.isArray(o.next) ? o.next : [], prev: Array.isArray(o.prev) ? o.prev : [] }; } catch (e) { return { next: [], prev: [] }; } };
@@ -567,6 +567,7 @@
   function gigPaginate() {
     const stage = $('#gstage'), host = $('#gmeasure'); if (!stage || !host) return;
     if (!G.song) { G.pages = [[]]; G.blocks = []; return; }
+    if (G.song.pdfRef && F.score) { const pgs = F.score.range(G.song.pdfRef), per = F.score.dual() ? 2 : 1; G.blocks = pgs.map(p => '<div class="gscore" data-sp="' + p + '"></div>'); G.pages = []; for (let i = 0; i < pgs.length; i += per) G.pages.push(per === 2 && i + 1 < pgs.length ? [i, i + 1] : [i]); G.curScale = 1; G.page = Math.max(0, Math.min(G.page, G.pages.length - 1)); return; }
     const W = stage.clientWidth, H = stage.clientHeight; const blocks = gigBlocks(G.song); G.blocks = blocks;
     const base = Math.max(22, Math.min(54, W / 13));
     const build = sc => { host.style.setProperty('--gfs', (base * sc).toFixed(1) + 'px'); host.style.width = W + 'px'; host.innerHTML = blocks.map(h => '<div class="gb">' + h + '</div>').join(''); const hs = [...host.children].map(n => n.offsetHeight + 4); const pages = []; let cur = [], used = 0; hs.forEach((h, i) => { if (cur.length && used + h > H) { pages.push(cur); cur = []; used = 0; } cur.push(i); used += h; }); if (cur.length) pages.push(cur); return pages; };
@@ -575,10 +576,35 @@
     G.curScale = sc; G.pages = pages; stage.style.setProperty('--gfs', (base * sc).toFixed(1) + 'px');
     const k = pages.findIndex(p => p.includes(G.startBlock)); G.page = k >= 0 ? k : Math.min(G.page, pages.length - 1);
   }
+  async function paintGigScore(stage, song) {
+    const cells = [...stage.querySelectorAll('.gscore')]; const per = Math.max(1, cells.length); const tok = (G.sTok = (G.sTok || 0) + 1);
+    stage.classList.add('scoreon'); const W = stage.clientWidth, H = stage.clientHeight, dpr = Math.min(3, window.devicePixelRatio || 1);
+    try { const d = await F.score.getDoc(song.pdfRef.id); if (!d) throw new Error('missing');
+      await Promise.all(cells.map(async el => { const p = +el.dataset.sp; const c = document.createElement('canvas'); el.appendChild(c); await F.score.renderPage(d, p, c, Math.floor(W / per) - 6, H - 4, await F.score.cropOf(d, p), dpr, () => tok === G.sTok); }));
+    } catch (e) { if (tok === G.sTok) stage.innerHTML = '<div class="gerr">This score file isn’t on this device. Add it again from Export &amp; import.</div>'; }
+  }
+  // auto-turn: pages turn by themselves after a time worked out from the song's tempo and the bars on the page, or after a fixed number of seconds
+  const AUTO_MODES = ['off', 'tempo', '20', '30', '45', '60'];
+  function gigAutoMs() {
+    if (G.auto === 'off') return 0; if (/^\d+$/.test(G.auto)) return +G.auto * 1000;
+    const s = G.song; if (!s || s.pdfRef) return 30000; const bars = $$('#gstage .bar').length; if (!bars) return 20000;
+    const m = /^(\d+)\/(\d+)$/.exec(String(s.timeSignature || '4/4')) || [0, 4, 4]; const beats = (+m[1] || 4) * 4 / (+m[2] || 4); const bpm = Math.min(300, Math.max(30, parseInt(s.tempo, 10) || 120));
+    return Math.max(4000, Math.round(bars * beats * 60 / bpm * 1000));
+  }
+  function gigAutoArm() {
+    clearTimeout(G.aT); const bar = $('#gprog i'); if (bar) { bar.style.transition = 'none'; bar.style.width = '0'; }
+    const lab = $('#gautoT'); if (lab) lab.textContent = G.auto === 'off' ? '' : G.auto === 'tempo' ? 'tempo' : G.auto + 's';
+    const b = $('#gauto'); if (b) b.classList.toggle('on', G.auto !== 'off');
+    if (!G.on || G.auto === 'off') return; const atEnd = G.page >= G.pages.length - 1 && !(G.sl && G.idx < G.sl.items.length - 1); if (atEnd) return;
+    const ms = gigAutoMs(); if (!ms) return;
+    if (bar) { void bar.offsetWidth; bar.style.transition = 'width ' + ms + 'ms linear'; bar.style.width = '100%'; }
+    G.aT = setTimeout(() => { if (G.on && G.auto !== 'off') gigGo(1); }, ms);
+  }
   function gigPaint() {
     const el = $('#gig'); if (!el) return; el.className = 'gig ' + G.theme + (G.ui ? ' ui' : '');
     const stage = $('#gstage'); const pg = G.pages[G.page] || []; G.startBlock = pg[0] || 0;
     stage.innerHTML = G.err ? '<div class="gerr">' + esc(G.err) + '</div>' : pg.map(i => '<div class="gb">' + G.blocks[i] + '</div>').join('');
+    if (G.song && G.song.pdfRef && F.score && !G.err) paintGigScore(stage, G.song);
     const s = G.song; const total = G.pages.length || 1; const sl = G.sl;
     $('#gtitle').textContent = s ? (s.title || 'Untitled') : (sl && sl.items[G.idx] ? sl.items[G.idx].title : '');
     $('#gpage').textContent = (G.page + 1) + ' / ' + total;
@@ -589,6 +615,7 @@
     $('#gfit').classList.toggle('on', G.fit);
     el.classList.toggle('single', !(sl && sl.items.length > 1));
     const gl = $('#glist'); if (gl) { gl.classList.toggle('on', !!G.list); if (G.list && sl) gl.innerHTML = '<div class="glh">Songs<button id="glclose" class="gbtn">Close</button></div>' + sl.items.map((it, i) => '<button class="gli' + (i === G.idx ? ' cur' : '') + '" data-gi="' + i + '"><b>' + (i + 1) + '</b><span>' + esc(it.title) + '<small>' + esc(it.artist || '') + (it.key ? ' · ' + esc(it.key) : '') + '</small></span></button>').join(''); }
+    gigAutoArm();
   }
   async function gigJump(i) { if (!G.on || !G.sl || i < 0 || i >= G.sl.items.length) return; await gigLoad(i); G.page = 0; G.startBlock = 0; gigPaginate(); gigPaint(); }
   async function gigGo(dir) {
@@ -613,9 +640,9 @@
     }
     G.on = true; window.__fl.gigOn = true; G.sl = sl; G.cache = Object.assign({}, sl.id ? {} : { __cur: G.cache['__cur'] }); G.page = 0; G.startBlock = 0; G.err = '';
     let root = $('#gig'); if (!root) { root = document.createElement('div'); root.id = 'gig'; document.body.appendChild(root); }
-    root.innerHTML = '<div id="gstage" class="gstage"></div><div id="gmeasure" class="gstage gmeasure" aria-hidden="true"></div>' +
+    root.innerHTML = '<div id="gprog"><i></i></div><div id="gstage" class="gstage"></div><div id="gmeasure" class="gstage gmeasure" aria-hidden="true"></div>' +
       '<div class="gtop"><button id="gexit" class="gbtn gtoggle" aria-label="Gig mode is on. Press and hold to switch it off"><span class="ring"></span><span class="sw"><i></i></span><b>GIG</b><small>hold to exit</small></button><span id="gtitle" class="gtitle"></span><span class="grow"></span><button id="gtheme" class="gbtn wide" aria-label="Light or dark">Dark</button></div>' +
-      '<div class="gctl"><button id="gprevsong" class="gbtn" aria-label="Previous song">⏮<small>Song</small></button><button id="gsongs" class="gbtn" aria-label="Song list">Songs</button><button id="gnextsong" class="gbtn" aria-label="Next song"><small>Song</small>⏭</button><span class="grow"></span><button id="gsm" class="gbtn" aria-label="Smaller">A−</button><button id="gbig" class="gbtn" aria-label="Larger">A+</button><button id="gfit" class="gbtn" aria-label="Fit to one page">Fit</button><button id="gmet" class="gbtn" data-pr="gigpop" aria-label="Metronome">♩ Click</button></div>' +
+      '<div class="gctl"><button id="gprevsong" class="gbtn" aria-label="Previous song">⏮<small>Song</small></button><button id="gsongs" class="gbtn" aria-label="Song list">Songs</button><button id="gnextsong" class="gbtn" aria-label="Next song"><small>Song</small>⏭</button><span class="grow"></span><button id="gsm" class="gbtn" aria-label="Smaller">A−</button><button id="gbig" class="gbtn" aria-label="Larger">A+</button><button id="gfit" class="gbtn" aria-label="Fit to one page">Fit</button><button id="gauto" class="gbtn" aria-label="Auto-turn pages">Auto<small id="gautoT"></small></button><button id="gmet" class="gbtn" data-pr="gigpop" aria-label="Metronome">♩ Click</button></div>' +
       '<div class="gfoot"><span id="gpage"></span><span id="gnext" class="grow"></span><span id="gawake"></span><span id="gsong"></span></div><div class="gzone gzl"></div><div class="gzone gzr"></div><div id="glist" class="glist"></div>';
     G.openedAt = Date.now(); G.list = false; G.multi = 0;
     document.body.classList.add('ginggig'); try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
@@ -638,7 +665,7 @@
   }
   function gigPaintLoading() { const st = $('#gstage'); if (st) st.innerHTML = '<div class="gerr">Opening…</div>'; }
   function gigClose() {
-    G.on = false; window.__fl.gigOn = false; clearTimeout(G.uiT); try { if (G.wl) G.wl.release(); } catch (e) {} G.wl = null;
+    G.on = false; clearTimeout(G.aT); window.__fl.gigOn = false; clearTimeout(G.uiT); try { if (G.wl) G.wl.release(); } catch (e) {} G.wl = null;
     try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch (e) {}
     const r = $('#gig'); if (r) r.remove(); document.body.classList.remove('ginggig');
   }
@@ -655,6 +682,7 @@
         if (b.id === 'gprevsong') { gigJump(G.idx - 1); return; } if (b.id === 'gnextsong') { gigJump(G.idx + 1); return; }
         if (b.id === 'gtheme') { G.theme = G.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('ccs_gig_theme', G.theme); } catch (x) {} gigPaint(); }
         else if (b.id === 'gsm' || b.id === 'gbig') { G.fit = false; G.scale = Math.max(0.6, Math.min(2.4, G.scale + (b.id === 'gbig' ? 0.15 : -0.15))); try { localStorage.setItem('ccs_gig_scale', G.scale); localStorage.setItem('ccs_gig_fit', '0'); } catch (x) {} gigPaginate(); gigPaint(); }
+        else if (b.id === 'gauto') { G.auto = AUTO_MODES[(AUTO_MODES.indexOf(G.auto) + 1) % AUTO_MODES.length]; try { localStorage.setItem('ccs_gig_auto', G.auto); } catch (x) {} gigAutoArm(); toast(G.auto === 'off' ? 'Auto-turn off' : G.auto === 'tempo' ? 'Auto-turn by tempo' : 'Auto-turn every ' + G.auto + ' seconds'); }
         else if (b.id === 'gfit') { G.fit = !G.fit; try { localStorage.setItem('ccs_gig_fit', G.fit ? '1' : '0'); } catch (x) {} gigPaginate(); gigPaint(); }
         return; }
       if (b) return;
@@ -708,8 +736,8 @@
     el.innerHTML = '<div class="grab"></div><h2>Export &amp; import</h2><div class="legend" style="margin:0 0 6px">Send this chart out</div><div class="actions c3">' +
       A('copy', 'copy', 'Copy as text', !has) + A('share', 'share-nodes', 'Share…', !has || !canShare) + A('txt', 'file-lines', 'Text file', !has) + A('cho', 'guitar', 'ChordPro', !has) + A('ccs', 'file-code', '.ccs file', !has) + A('json', 'download', 'JSON', !has) + A('pdf', 'file-pdf', 'PDF', !has) + A('jpg', 'image', 'Picture (JPG)', !has) + A('print', 'print', 'Print', !has) + A('mid', 'music', 'MIDI file', !has) + '</div>' +
       '<div class="legend" style="margin:12px 0 6px">Bring a chart in</div><div class="actions c3">' + A('file', 'folder-open', 'Open file') + A('paste', 'paste', 'Paste text') + '</div>' +
-      '<div class="legend" style="margin-top:10px">Files: .ccs, .json, ChordPro, .txt, MusicXML (.musicxml .xml .mxl) and MIDI (.mid). Imports become a new song in your library, or your draft if you are signed out.</div>' +
-      '<input type="file" id="ioFile" accept=".ccs,.json,.cho,.chordpro,.crd,.chopro,.txt,.mid,.midi,.xml,.musicxml,.mxl,text/plain,application/json,audio/midi" multiple hidden>';
+      '<div class="legend" style="margin-top:10px">Files: .ccs, .json, ChordPro, .txt, MusicXML, MIDI, and PDF or picture scores (kept on this device). Imports become a new song in your library, or your draft if you are signed out.</div>' +
+      '<input type="file" id="ioFile" accept=".ccs,.json,.cho,.chordpro,.crd,.chopro,.txt,.mid,.midi,.xml,.musicxml,.mxl,.pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/*,text/plain,application/json,audio/midi" multiple hidden>';
     openSheet('#sheetIO');
   }
   function pasteSheet() {
@@ -777,7 +805,8 @@
     const notes = [];
     for (const f of files) {
       try {
-        if (/\.(pdf|jpe?g|png|webp|gif|bmp|gp\d?|gpx)$/i.test(f.name)) { bad++; continue; }
+        if (/\.(pdf|jpe?g|png|webp|gif|bmp)$/i.test(f.name) || /^image\//.test(f.type || '') || f.type === 'application/pdf') { if (!F.score) { bad++; continue; } songs.push(await F.score.importScore(f)); notes.push('Score saved on this device. It shows in your library as a song.'); continue; }
+        if (/\.(gp\d?|gpx)$/i.test(f.name)) { bad++; continue; }
         if (/\.(mid|midi|xml|musicxml|mxl)$/i.test(f.name)) {
           const I = window.CCSIMP; if (!I) { bad++; continue; } let r;
           if (/\.mxl$/i.test(f.name)) r = I.ccsMusicXmlSong(await I.ccsMxlToXml(new Uint8Array(await f.arrayBuffer())), C.getFreshSong, f.name);
