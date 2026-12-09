@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
 <title>Chord Chart Studio · Facelift (new design)</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=12.0.0-a7">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 </head>
 <body>
@@ -27,6 +28,7 @@
       <div class="view" id="v-set"></div>
       <div class="view" id="v-you"></div>
       <div id="inkbar" role="toolbar" aria-label="Pencil"></div>
+      <div id="selbarHost"></div>
       <button class="fab tap" id="kbBtn" aria-label="Chord keypad"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
     </section>
     <aside id="right" class="pane" aria-label="Tools"></aside>
@@ -36,6 +38,7 @@
     <span class="chip stat" id="statChip"><i></i><span>Draft</span></span>
     <span class="chip" id="infoChip">Key – · ♩ –</span>
     <span class="grow"></span>
+    <button class="chip" data-act="gig" id="gigChip" aria-label="Gig mode">Gig</button>
     <span class="chip" id="selInfo">Tap a bar</span>
   </div>
 
@@ -53,7 +56,7 @@
 
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheetBar" role="dialog" aria-label="Bar actions"><div class="grab"></div><h2 id="sbT">Bar</h2><div class="actions" id="barActions"></div></div>
-<div id="dock" role="dialog" aria-label="Chord keypad"><div class="grab"></div><div class="kp" id="dockBody"></div></div>
+<div id="dock" role="dialog" aria-label="Chord keypad"><div class="dgrab" role="separator" aria-label="Drag up to expand the keypad, down to shrink it" title="Drag to expand"></div><div class="kp" id="dockBody"></div></div>
 <div class="sheet" id="sheetInfo" role="dialog" aria-label="Song details"><div class="grab"></div><h2>Song details</h2><div class="form" id="infoForm"></div></div>
 <div class="sheet" id="sheetSec" role="dialog" aria-label="Section"><div class="grab"></div><h2 id="ssT">Section</h2><div class="form" id="secForm"></div></div>
 <div class="sheet" id="sheetLib" role="dialog" aria-label="Song options"><div class="grab"></div><h2 id="slT">Song</h2><div class="actions" id="libActions" style="grid-template-columns:repeat(3,1fr)"></div></div>
@@ -61,10 +64,10 @@
 <div class="sheet" id="sheetMore" role="dialog" aria-label="More"><div class="grab"></div><h2>More</h2><div class="actions" id="moreActs" style="grid-template-columns:repeat(3,1fr)"></div></div>
 <div class="toast" id="toast"></div>
 
-<script src="ccs-core.js"></script>
-<script src="ccs-music.js"></script>
-<script type="module" src="ccs-fb.js"></script>
-<script src="app.js" defer></script>
-<script src="extra.js" defer></script>
+<script src="ccs-core.js?v=12.0.0-a7"></script>
+<script src="ccs-music.js?v=12.0.0-a7"></script>
+<script type="module" src="ccs-fb.js?v=12.0.0-a7"></script>
+<script src="app.js?v=12.0.0-a7" defer></script>
+<script src="extra.js?v=12.0.0-a7" defer></script>
 </body>
 </html>

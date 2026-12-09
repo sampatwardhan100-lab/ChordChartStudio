@@ -61,3 +61,11 @@ Compact chord dock showing only the line being edited (follows you to the next l
 ## alpha.6 (9 Dec 2026)
 Rebuilt on Classic's real data and tools. Fixes: bars were `div`s that iPhone Safari does not treat as tappable (added pointer cursor), first snapshot of a song with pending writes no longer leaves the chart empty, and an on-screen error banner shows any script error. Added: tap-to-edit title/artist/section names; per-line bar count (− / + under the selected line, in the keypad, and a Line options sheet: 1-12 bars, same for whole song, insert/duplicate/clear/delete line); bar options (time signature, text above bar, repeat barlines + plays, left/right barlines, chords per bar); type with the device keyboard from the keypad; % repeat previous chord; transpose and default bars per line in Song details; library `⋯` menu (open, rename, duplicate, share with roles/invites/link, add to setlist, delete/leave) and sorting; New song sheet; setlists (create, add, reorder, capo, rename, delete/leave, Perform); real Gig mode (read-only, light/dark, screen wake lock, tap zones + swipe for pages and songs, hold-to-exit, text size/Fit, pedal keys incl. learn, shared with Classic); Reader tab removed (PDFs will live inside the song sheet in S5); Save on a draft while signed in saves it to the library.
 Still not in the facelift: setlist sharing, PDF-in-sheet, imports/export formats, practice audio, comments/history/notes, NNS display.
+
+## alpha.7 status
+- Keypad dock: drag/tap the handle to expand (full shows 3-line preview, all qualities and bass row); half hides the preview. Ghost-click guard after drag.
+- Selection: bars, ranges (Extend / Shift+click / mouse drag / Shift+arrows), lines, section; copy/cut/paste before/after/replace, duplicate, clear chords, delete, move; repeat start/end, double bar.
+- Library: ⋯ and long-press menu for the device draft; cloud menu adds Edit details, Copy, Download; Paste song.
+- Front-of-chart editing of key/tempo/time/capo; header title focuses title.
+- Gig: start sheet (song or setlist), GIG toggle (hold to exit), song prev/next/list, wake-lock re-request, multi-touch guard.
+- Cache-busting query strings on all assets; version shown in More sheet.

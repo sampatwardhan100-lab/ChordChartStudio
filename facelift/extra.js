@@ -21,27 +21,26 @@
   /* ---------------------------------------------------------- library actions */
   function libSheet(id) {
     const sg = S.songs.find(x => x.id === id); if (!sg) return; const own = sg.ownerUid === S.user.uid; const role = own ? 'owner' : ((sg.members[S.user.uid] || {}).role || 'viewer');
-    const el = mkSheet('sheetLibX');
-    el.innerHTML = '<div class="grab"></div><h2>' + esc(sg.title || 'Song') + '</h2><div class="actions" style="grid-template-columns:repeat(3,1fr)">' +
-      '<button data-ls="open" data-id="' + esc(id) + '"><i class="fas fa-folder-open"></i><span>Open</span></button>' +
-      '<button data-ls="rename" data-id="' + esc(id) + '"' + (role === 'viewer' ? ' disabled' : '') + '><i class="fas fa-pen"></i><span>Rename</span></button>' +
-      '<button data-ls="dup" data-id="' + esc(id) + '"><i class="fas fa-copy"></i><span>Duplicate</span></button>' +
-      '<button data-ls="share" data-id="' + esc(id) + '"><i class="fas fa-user-group"></i><span>Share</span></button>' +
-      '<button data-ls="addset" data-id="' + esc(id) + '"><i class="fas fa-list-ol"></i><span>Add to setlist</span></button>' +
-      (own ? '<button class="d" data-ls="del" data-id="' + esc(id) + '"><i class="fas fa-trash"></i><span>Delete</span></button>' : '<button class="d" data-ls="leave" data-id="' + esc(id) + '"><i class="fas fa-right-from-bracket"></i><span>Leave</span></button>') + '</div>';
+    const el = mkSheet('sheetLibX'); const A = (k, ic, lab, cls, off) => '<button data-ls="' + k + '" data-id="' + esc(id) + '"' + (cls ? ' class="' + cls + '"' : '') + (off ? ' disabled' : '') + '><i class="fas fa-' + ic + '"></i><span>' + lab + '</span></button>';
+    el.innerHTML = '<div class="grab"></div><h2>' + esc(sg.title || 'Song') + '</h2><div class="actions c3">' +
+      A('open', 'folder-open', 'Open') + A('rename', 'pen', 'Edit details', '', role === 'viewer') + A('dup', 'clone', 'Duplicate') +
+      A('copy', 'copy', 'Copy') + A('share', 'user-group', 'Share') + A('addset', 'list-ol', 'Add to setlist') +
+      A('download', 'download', 'Download') + (own ? A('del', 'trash', 'Delete', 'd') : A('leave', 'right-from-bracket', 'Leave', 'd')) + '</div>' +
+      '<div class="legend" style="margin-top:8px">Copy keeps the song on the clipboard. Use Paste song at the top of the Library to add it again, even into another account.</div>';
     openSheet('#sheetLibX');
   }
   function renameSheet(id) {
     const sg = S.songs.find(x => x.id === id); if (!sg) return; const el = mkSheet('sheetRename');
-    el.innerHTML = '<div class="grab"></div><h2>Rename song</h2><div class="form"><label>Title</label><input class="fld" id="rnTitle" value="' + esc(sg.title || '') + '" autocapitalize="characters" autocomplete="off"><label>Artist</label><input class="fld" id="rnArtist" value="' + esc(sg.artist || '') + '" autocomplete="off"><button class="btn" data-ls="rename-go" data-id="' + esc(id) + '">Save name</button></div>';
+    el.innerHTML = '<div class="grab"></div><h2>Edit song details</h2><div class="form"><label>Title</label><input class="fld" id="rnTitle" value="' + esc(sg.title || '') + '" autocapitalize="characters" autocomplete="off"><label>Artist</label><input class="fld" id="rnArtist" value="' + esc(sg.artist || '') + '" autocomplete="off"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label>Key</label><input class="fld" id="rnKey" value="' + esc(sg.key || '') + '" autocomplete="off"></div><div><label>Tempo</label><input class="fld" id="rnTempo" value="" inputmode="numeric" autocomplete="off"></div></div><button class="btn" data-ls="rename-go" data-id="' + esc(id) + '">Save</button><div class="legend">Open the song to change time signature, capo and bars.</div></div>';
     openSheet('#sheetRename'); setTimeout(() => { const t = $('#rnTitle'); if (t) { t.focus(); t.select(); } }, 250);
+    (async () => { try { const f = fb(); const sn = await f.getDoc(f.doc(f.db, SONGS, id)); if (sn.exists()) { const c = JSON.parse(sn.data().content); const t = $('#rnTempo'); if (t && !t.value) t.value = c.tempo || ''; } } catch (e) {} })();
   }
-  async function renameSong(id, title, artist) {
+  async function renameSong(id, title, artist, key, tempo) {
     const f = fb(); title = (title || '').trim().slice(0, 120) || 'UNTITLED SONG'; artist = (artist || '').trim().slice(0, 120);
     await f.runTransaction(f.db, async tx => {
       const ref = f.doc(f.db, SONGS, id); const snap = await tx.get(ref); if (!snap.exists()) throw Object.assign(new Error('nf'), { code: 'not-found' });
-      const d = snap.data(); let c = {}; try { c = JSON.parse(d.content); } catch (e) {} c.title = title; c.artist = artist;
-      tx.update(ref, { title, artist, content: JSON.stringify(c), rev: (d.rev || 0) + 1, updatedAt: f.serverTimestamp(), updatedBy: S.user.uid, updatedByName: uname() });
+      const d = snap.data(); let c = {}; try { c = JSON.parse(d.content); } catch (e) {} c.title = title; c.artist = artist; if (key != null) c.key = String(key).trim().slice(0, 10); if (tempo != null) c.tempo = String(tempo).trim().slice(0, 6);
+      tx.update(ref, { title, artist, key: c.key || '', content: JSON.stringify(c), rev: (d.rev || 0) + 1, updatedAt: f.serverTimestamp(), updatedBy: S.user.uid, updatedByName: uname() });
     });
   }
   async function duplicateSong(id) {
@@ -58,6 +57,38 @@
     const f = fb(), uid = S.user.uid; if (S.cur && S.cur.id === id) F.openDraft();
     try { await f.deleteDoc(f.doc(f.db, SONGS, id, 'private', uid)); } catch (e) {} try { await f.deleteDoc(f.doc(f.db, SONGS, id, 'presence', uid)); } catch (e) {}
     await f.updateDoc(f.doc(f.db, SONGS, id), { ['members.' + uid]: f.deleteField(), memberUids: f.arrayRemove(uid) });
+  }
+
+  /* ---------------------------------------------------------- copy / paste / download / draft menu */
+  const CLIP = 'ccs_song_clip';
+  async function loadSongDoc(id) { const f = fb(); const sn = await f.getDoc(f.doc(f.db, SONGS, id)); if (!sn.exists()) throw Object.assign(new Error('nf'), { code: 'not-found' }); return C.sanitizeSong(JSON.parse(sn.data().content), C.getFreshSong); }
+  function putClip(song) { try { localStorage.setItem(CLIP, JSON.stringify(C.ccsStrip(song))); toast('Song copied. Use “Paste song” in the Library.'); F.paintLists(); } catch (e) { toast('Could not copy.'); } }
+  async function pasteSong() {
+    let song = null; try { song = C.sanitizeSong(JSON.parse(localStorage.getItem(CLIP)), null); } catch (e) {}
+    if (!song) { toast('Nothing copied yet.'); return; } if (!S.user) { toast('Sign in first.'); return; }
+    song = C.ensureIds(song); song.title = ((song.title || 'Untitled') + ' (pasted)').slice(0, 120);
+    try { const id = await F.createSong(song); F.openCloud(id); toast('Pasted as a new song'); } catch (e) { err(e); }
+  }
+  function dlJSON(song) { const clean = C.ccsStrip(song); const name = ((clean.title || 'chart').replace(/[^\w\- ]+/g, '').trim() || 'chart') + '.json'; const blob = new Blob([JSON.stringify(clean, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); toast('Downloaded ' + name); }
+  const draftSong = () => (S.cur && S.cur.mode === 'draft' && S.cur.song) ? S.cur.song : F.loadDraft();
+  function draftSheet() {
+    const el = mkSheet('sheetDraft'); let t = ''; try { t = draftSong().title; } catch (e) {} const A = (k, ic, lab, cls, off) => '<button data-ds="' + k + '"' + (cls ? ' class="' + cls + '"' : '') + (off ? ' disabled' : '') + '><i class="fas fa-' + ic + '"></i><span>' + lab + '</span></button>';
+    const si = !!S.user;
+    el.innerHTML = '<div class="grab"></div><h2>' + esc(t || 'Draft') + '</h2><div class="actions c3">' + A('open', 'folder-open', 'Open') + A('edit', 'pen', 'Edit details') + A('save', 'floppy-disk', 'Save to library', '', !si) + A('dup', 'clone', 'Duplicate', '', !si) + A('copy', 'copy', 'Copy') + A('share', 'user-group', 'Share', '', !si) + A('download', 'download', 'Download') + A('del', 'trash', 'Clear draft', 'd') + '</div>' +
+      '<div class="legend" style="margin-top:8px">' + (si ? 'Saving moves this draft into your cloud library so you can share it and add it to setlists.' : 'Sign in to save this draft to your library, share it or duplicate it.') + '</div>';
+    openSheet('#sheetDraft');
+  }
+  async function draftAct(k) {
+    try {
+      if (k === 'open') { closeSheets(); F.openDraft(); }
+      else if (k === 'edit') { closeSheets(); F.openDraft(); setTimeout(F.openInfo, 120); }
+      else if (k === 'save') { closeSheets(); F.openDraft(); await F.saveNow(); }
+      else if (k === 'dup') { const song = clone(draftSong()); song.title = ((song.title || 'Untitled') + ' (copy)').slice(0, 120); const id = await F.createSong(C.ensureIds(song)); closeSheets(); toast('Copy saved to your library'); }
+      else if (k === 'share') { closeSheets(); F.openDraft(); await F.saveNow(); const id = S.cur && S.cur.mode === 'cloud' && S.cur.id; if (id) shareSheet(id); }
+      else if (k === 'copy') { closeSheets(); putClip(draftSong()); }
+      else if (k === 'download') { closeSheets(); dlJSON(draftSong()); }
+      else if (k === 'del') confirmSheet('Clear the draft on this device?', 'Clear', () => { F.resetDraft(); F.showView('lib'); toast('Draft cleared'); });
+    } catch (e) { err(e); }
   }
 
   /* ---------------------------------------------------------- new song */
@@ -272,10 +303,13 @@
     $('#gpage').textContent = (G.page + 1) + ' / ' + total;
     $('#gsong').textContent = sl ? ('Song ' + (G.idx + 1) + ' / ' + sl.items.length) : '';
     const last = G.page >= total - 1; const nx = sl && sl.items[G.idx + 1];
-    $('#gnext').textContent = last && nx ? 'Next: ' + nx.title : (last && sl ? 'End of setlist' : '');
+    $('#gnext').textContent = last && nx ? 'Next: ' + nx.title : (last && sl && sl.id ? 'End of setlist' : '');
     $('#gtheme').textContent = G.theme === 'dark' ? 'Light' : 'Dark';
     $('#gfit').classList.toggle('on', G.fit);
+    el.classList.toggle('single', !(sl && sl.items.length > 1));
+    const gl = $('#glist'); if (gl) { gl.classList.toggle('on', !!G.list); if (G.list && sl) gl.innerHTML = '<div class="glh">Songs<button id="glclose" class="gbtn">Close</button></div>' + sl.items.map((it, i) => '<button class="gli' + (i === G.idx ? ' cur' : '') + '" data-gi="' + i + '"><b>' + (i + 1) + '</b><span>' + esc(it.title) + '<small>' + esc(it.artist || '') + (it.key ? ' · ' + esc(it.key) : '') + '</small></span></button>').join(''); }
   }
+  async function gigJump(i) { if (!G.on || !G.sl || i < 0 || i >= G.sl.items.length) return; await gigLoad(i); G.page = 0; G.startBlock = 0; gigPaginate(); gigPaint(); }
   async function gigGo(dir) {
     if (!G.on) return;
     if (dir > 0) {
@@ -287,7 +321,7 @@
       if (G.sl && G.idx > 0) { await gigLoad(G.idx - 1); G.startBlock = 0; gigPaginate(); G.page = G.pages.length - 1; gigPaint(); }
     }
   }
-  async function wake() { try { if (navigator.wakeLock && G.on && !G.wl) { G.wl = await navigator.wakeLock.request('screen'); G.wl.addEventListener('release', () => { G.wl = null; }); G.awake = true; } else if (!navigator.wakeLock) G.awake = false; } catch (e) { G.awake = false; } const a = $('#gawake'); if (a) a.textContent = G.awake === false ? 'Screen may sleep' : 'Screen stays on'; }
+  async function wake() { try { if (navigator.wakeLock && G.on && !G.wl) { G.wl = await navigator.wakeLock.request('screen'); G.wl.addEventListener('release', () => { G.wl = null; if (G.on && document.visibilityState === 'visible') setTimeout(wake, 400); }); G.awake = true; } else if (!navigator.wakeLock) G.awake = false; } catch (e) { G.awake = false; } const a = $('#gawake'); if (a) { a.textContent = G.awake === false ? 'Screen may sleep: set Auto-Lock to Never' : 'Screen stays on'; a.classList.toggle('warn', G.awake === false); } }
   function ui(show) { G.ui = show; clearTimeout(G.uiT); if (show) G.uiT = setTimeout(() => { G.ui = false; const el = $('#gig'); if (el) el.classList.remove('ui'); }, 6000); const el = $('#gig'); if (el) el.classList.toggle('ui', show); }
   async function gigOpen(opts) {
     opts = opts || {}; let sl = opts.setlist || null, idx = opts.idx || 0;
@@ -299,10 +333,27 @@
     G.on = true; window.__fl.gigOn = true; G.sl = sl; G.cache = Object.assign({}, sl.id ? {} : { __cur: G.cache['__cur'] }); G.page = 0; G.startBlock = 0; G.err = '';
     let root = $('#gig'); if (!root) { root = document.createElement('div'); root.id = 'gig'; document.body.appendChild(root); }
     root.innerHTML = '<div id="gstage" class="gstage"></div><div id="gmeasure" class="gstage gmeasure" aria-hidden="true"></div>' +
-      '<div class="gtop"><button id="gexit" class="gbtn" aria-label="Hold to exit"><span class="ring"></span>✕<small>Hold</small></button><span id="gtitle" class="gtitle"></span><span class="grow"></span><button id="gsm" class="gbtn" aria-label="Smaller">A−</button><button id="gbig" class="gbtn" aria-label="Larger">A+</button><button id="gfit" class="gbtn" aria-label="Fit to one page">Fit</button><button id="gtheme" class="gbtn wide">Dark</button></div>' +
-      '<div class="gfoot"><span id="gpage"></span><span id="gnext" class="grow"></span><span id="gawake"></span><span id="gsong"></span></div><div class="gzone gzl"></div><div class="gzone gzr"></div>';
+      '<div class="gtop"><button id="gexit" class="gbtn gtoggle" aria-label="Gig mode is on. Press and hold to switch it off"><span class="ring"></span><span class="sw"><i></i></span><b>GIG</b><small>hold to exit</small></button><span id="gtitle" class="gtitle"></span><span class="grow"></span><button id="gtheme" class="gbtn wide" aria-label="Light or dark">Dark</button></div>' +
+      '<div class="gctl"><button id="gprevsong" class="gbtn" aria-label="Previous song">⏮<small>Song</small></button><button id="gsongs" class="gbtn" aria-label="Song list">Songs</button><button id="gnextsong" class="gbtn" aria-label="Next song"><small>Song</small>⏭</button><span class="grow"></span><button id="gsm" class="gbtn" aria-label="Smaller">A−</button><button id="gbig" class="gbtn" aria-label="Larger">A+</button><button id="gfit" class="gbtn" aria-label="Fit to one page">Fit</button></div>' +
+      '<div class="gfoot"><span id="gpage"></span><span id="gnext" class="grow"></span><span id="gawake"></span><span id="gsong"></span></div><div class="gzone gzl"></div><div class="gzone gzr"></div><div id="glist" class="glist"></div>';
+    G.openedAt = Date.now(); G.list = false; G.multi = 0;
     document.body.classList.add('ginggig'); try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
     G.song = null; gigPaintLoading(); await gigLoad(idx); if (!G.on) return; wake(); gigPaginate(); gigPaint(); ui(true); bindGig(root);
+  }
+  function gigStart() {
+    const c = S.cur; const el = mkSheet('sheetGig', 'tall'); const here = c && c.song;
+    const lists = L.lists.filter(l => (l.items || []).length);
+    el.innerHTML = '<div class="grab"></div><h2>Gig mode</h2><div class="legend" style="padding:0 2px 8px">A read-only stage view. Touch only turns pages and changes songs. The screen stays on.</div>' +
+      (here ? '<button class="gstart" data-gs="song"><b>This song</b><small>' + esc(c.song.title || 'Untitled') + '</small></button>' : '') +
+      (lists.length ? '<div class="panel-h">Play a setlist</div>' + lists.map(l => { const i = c && c.id ? (l.items || []).findIndex(x => x.songId === c.id) : -1; return '<button class="gstart" data-gs="set" data-id="' + esc(l.id) + '" data-i="' + Math.max(0, i) + '"><b>' + esc(l.title) + '</b><small>' + (l.items || []).length + ' songs' + (i > 0 ? ' · starts at “' + esc(l.items[i].title) + '”' : '') + '</small></button>'; }).join('') : (S.user ? '<div class="legend">Make a setlist in the Setlist tab to move between songs.</div>' : '')) +
+      '<div class="panel-h">Look</div><div class="chiprow"><button data-gs="theme" data-v="light"' + (G.theme === 'light' ? ' class="on"' : '') + '>Light (normal)</button><button data-gs="theme" data-v="dark"' + (G.theme === 'dark' ? ' class="on"' : '') + '>Dark (stage)</button></div>';
+    openSheet('#sheetGig');
+  }
+  function gigStartAct(d) {
+    if (d.gs === 'theme') { G.theme = d.v === 'dark' ? 'dark' : 'light'; try { localStorage.setItem('ccs_gig_theme', G.theme); } catch (x) {} gigStart(); return; }
+    closeSheets();
+    if (d.gs === 'song') gigOpen();
+    else { const sl = L.lists.find(x => x.id === d.id); if (sl) gigOpen({ setlist: sl, idx: +d.i || 0 }); }
   }
   function gigPaintLoading() { const st = $('#gstage'); if (st) st.innerHTML = '<div class="gerr">Opening…</div>'; }
   function gigClose() {
@@ -316,18 +367,22 @@
     exit.addEventListener('pointerdown', e => { e.preventDefault(); exit.classList.add('holding'); G.hold = setTimeout(() => { cancel(); gigClose(); }, 800); });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(n => exit.addEventListener(n, cancel));
     root.addEventListener('click', e => {
+      if (Date.now() - (G.openedAt || 0) < 500 || Date.now() - (G.multi || 0) < 500) return;
+      const gi = e.target.closest('[data-gi]'); if (gi) { G.list = false; ui(true); gigJump(+gi.dataset.gi); return; }
       const b = e.target.closest('button'); if (b && b.id !== 'gexit') { ui(true);
+        if (b.id === 'gsongs') { G.list = !G.list; gigPaint(); return; } if (b.id === 'glclose') { G.list = false; gigPaint(); return; }
+        if (b.id === 'gprevsong') { gigJump(G.idx - 1); return; } if (b.id === 'gnextsong') { gigJump(G.idx + 1); return; }
         if (b.id === 'gtheme') { G.theme = G.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('ccs_gig_theme', G.theme); } catch (x) {} gigPaint(); }
         else if (b.id === 'gsm' || b.id === 'gbig') { G.fit = false; G.scale = Math.max(0.6, Math.min(2.4, G.scale + (b.id === 'gbig' ? 0.15 : -0.15))); try { localStorage.setItem('ccs_gig_scale', G.scale); localStorage.setItem('ccs_gig_fit', '0'); } catch (x) {} gigPaginate(); gigPaint(); }
         else if (b.id === 'gfit') { G.fit = !G.fit; try { localStorage.setItem('ccs_gig_fit', G.fit ? '1' : '0'); } catch (x) {} gigPaginate(); gigPaint(); }
         return; }
       if (b) return;
       const r = root.getBoundingClientRect(); const fx = (e.clientX - r.left) / r.width, fy = e.clientY - r.top;
-      if (fy < 70 || (fx >= 0.3 && fx <= 0.7)) { ui(!G.ui); return; }
+      if (G.list) return; if (fy < 70 || (fx >= 0.3 && fx <= 0.7)) { ui(!G.ui); return; }
       gigGo(fx < 0.3 ? -1 : 1);
     });
     let sx = 0, sy = 0, st = 0;
-    root.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; st = Date.now(); });
+    root.addEventListener('pointerdown', e => { if (!e.isPrimary) G.multi = Date.now(); sx = e.clientX; sy = e.clientY; st = Date.now(); });
     root.addEventListener('pointerup', e => { const dx = e.clientX - sx, dy = e.clientY - sy; if (Date.now() - st < 700 && Math.abs(dx) > 70 && Math.abs(dy) < 60) { root.dataset.sw = '1'; gigGo(dx < 0 ? 1 : -1); setTimeout(() => { delete root.dataset.sw; }, 50); } });
     root.addEventListener('click', e => { if (root.dataset.sw) e.stopImmediatePropagation(); }, true);
     ['touchmove', 'gesturestart', 'gesturechange', 'contextmenu', 'dblclick', 'wheel'].forEach(n => root.addEventListener(n, e => e.preventDefault(), { passive: false }));
@@ -336,8 +391,8 @@
   let learn = null;
   window.addEventListener('keydown', e => {
     if (learn && !/^(Shift|Control|Alt|Meta)$/.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); const c = pedalCustom(); const o = learn === 'next' ? 'prev' : 'next'; c[o] = c[o].filter(k => k !== e.key); if (!c[learn].includes(e.key) && !PEDAL[learn].includes(e.key)) c[learn] = c[learn].concat([e.key]); try { localStorage.setItem('ccs_pedal', JSON.stringify(c)); } catch (x) {} learn = null; toast('Pedal key saved: ' + keyName(e.key)); if (S.view === 'you') $('#v-you').innerHTML = F.youHTML(); return; }
-    if (!G.on) return; e.preventDefault(); e.stopImmediatePropagation();
-    if (e.key === 'Escape') { gigClose(); return; }
+    if (!G.on) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return;
+    if (e.key === 'Escape') { if (G.list) { G.list = false; gigPaint(); } return; }
     if (keyIs('next', e.key)) gigGo(1); else if (keyIs('prev', e.key)) gigGo(-1);
   }, true);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && G.on) wake(); });
@@ -363,9 +418,11 @@
         try {
           if (d.ls === 'open') { closeSheets(); F.openCloud(id); }
           else if (d.ls === 'rename') renameSheet(id);
-          else if (d.ls === 'rename-go') { await renameSong(id, ($('#rnTitle') || {}).value, ($('#rnArtist') || {}).value); closeSheets(); toast('Renamed'); }
+          else if (d.ls === 'rename-go') { await renameSong(id, ($('#rnTitle') || {}).value, ($('#rnArtist') || {}).value, ($('#rnKey') || {}).value, ($('#rnTempo') || {}).value); closeSheets(); toast('Saved'); }
           else if (d.ls === 'dup') { const nid = await duplicateSong(id); closeSheets(); toast('Copy created'); }
           else if (d.ls === 'share') shareSheet(id);
+          else if (d.ls === 'copy') { closeSheets(); putClip(await loadSongDoc(id)); }
+          else if (d.ls === 'download') { closeSheets(); dlJSON(await loadSongDoc(id)); }
           else if (d.ls === 'addset') addToSetlistSheet(id);
           else if (d.ls === 'del') confirmSheet('Delete this song for everyone?', 'Delete', async () => { try { await deleteSong(id); toast('Song deleted'); } catch (x) { err(x); } });
           else if (d.ls === 'leave') confirmSheet('Leave this shared song?', 'Leave', async () => { try { await leaveSong(id); toast('You left the song'); } catch (x) { err(x); } });
@@ -373,6 +430,9 @@
       })(); return true;
     }
     if (d.sh) { shareAct(d); return true; }
+    if (d.ds) { draftAct(d.ds); return true; }
+    if (d.pastesong) { pasteSong(); return true; }
+    if (d.gs) { gigStartAct(d); return true; }
     if (d.ns) { if (d.ns === 'key') { NS.key = d.v; $$('#nsKey button').forEach(b => b.classList.toggle('on', b.dataset.v === d.v)); } else if (d.ns === 'bars') { NS.bars = +d.v; $$('#sheetNew .chiprow:last-of-type button').forEach(b => b.classList.toggle('on', b.dataset.v === d.v)); } else if (d.ns === 'go') createNew(); return true; }
     if (d.ln) { lineAct(d); return true; }
     if (d.bp) { barPropAct(d); return true; }
@@ -412,6 +472,6 @@
   }
   window.addEventListener('ccsuser', () => { slSubscribe(); handleLink(); });
 
-  Object.assign(F, { libSheet, newSong: newSongSheet, lineSheet, barProps, onSetlistView: () => { paintSet(); }, gigOpen, youExtra, gigOn: false });
+  Object.assign(F, { draftSheet, gigStart, libSheet, newSong: newSongSheet, lineSheet, barProps, onSetlistView: () => { paintSet(); }, gigOpen, youExtra, gigOn: false });
   if (S.user) { slSubscribe(); handleLink(); }
 })();

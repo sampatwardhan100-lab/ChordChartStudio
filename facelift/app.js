@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.6';
+  const VERSION = '12.0.0-alpha.7';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19,7 +19,7 @@
     auth: 'loading', user: null, guest: false, authMode: 'signin', authErr: '', authInfo: '', authBusy: false,
     songs: [], invites: [], libErr: '', libLoading: false, query: '', filter: 'all',
     view: 'chart', sel: null, slot: 0, clip: null, hist: [], fut: [], flat: false, kp: { root: '', q: '', bass: '' },
-    cur: null, dark: false, sort: (function () { try { return localStorage.getItem('ccs_sort') || 'recent'; } catch (e) { return 'recent'; } })(), dock: false, typing: false, bassMode: false, typeMode: false, autoKeys: true,
+    cur: null, dark: false, sort: (function () { try { return localStorage.getItem('ccs_sort') || 'recent'; } catch (e) { return 'recent'; } })(), dock: false, dockFull: (function () { try { return localStorage.getItem('ccs_dockfull') === '1'; } catch (e) { return false; } })(), dockTab: 'keys', anchor: null, rangeMode: false, selKind: 'bars', keepAnchor: false, typing: false, bassMode: false, typeMode: false, autoKeys: true,
     ink: { on: false, seen: false, color: '#111827', size: 4, erase: false }, midi: { on: false, name: '', status: 'off' }
   };
   let libUnsubs = [], authUnsub = null;
@@ -41,6 +41,7 @@
   function openDraft() {
     stopCur(); const c = newCur('draft'); c.song = loadDraft(); S.cur = c; S.sel = null; S.slot = 0; S.hist = []; S.fut = []; render(); showView('chart');
   }
+  function resetDraft() { const c = S.cur; if (c && c.mode === 'draft') { clearTimeout(c.timer); S.cur = null; } try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} if (!S.cur) { openDraft(); } paintLists(); }
   function saveDraftNow() { const c = S.cur; if (!c || c.mode !== 'draft' || !c.song) return; try { localStorage.setItem(DRAFT_KEY, JSON.stringify(C.ccsStrip(c.song))); } catch (e) {} }
   function openCloud(id) {
     const f = fb(); if (!f) return;
@@ -133,27 +134,162 @@
   function setSlotText(bid, slot, text, noHist) {
     mutate(s => { const p = locate(s, bid); if (!p) return false; const b = s.sections[p.si].lines[p.li][p.bi]; while (b.slots.length <= slot) b.slots.push(''); b.slots[slot] = text; }, { noHist: !!noHist });
   }
-  function barOp(op) {
-    const bid = S.sel; if (!bid) { toast('Tap a bar first.'); return; }
-    const c = S.cur; const pos = locate(c.song, bid); if (!pos) return;
-    if (op === 'copy' || op === 'cut') { const b = c.song.sections[pos.si].lines[pos.li][pos.bi]; S.clip = clone(b); delete S.clip.bid; if (op === 'copy') { toast('Bar copied'); paintTools(); return; } }
-    if (op === 'paste-before' || op === 'paste-after') { if (!S.clip) { toast('Nothing copied yet.'); return; } }
+  /* ---- selection (bars, ranges, lines) + operations ---- */
+  const flatBars = song => { const o = []; song.sections.forEach((sc, si) => sc.lines.forEach((l, li) => l.forEach((b, bi) => o.push({ bid: b.bid, si, li, bi })))); return o; };
+  function rangeIds(song) {
+    song = song || (S.cur && S.cur.song); if (!song || !S.sel) return [];
+    const fl = flatBars(song); const ix = bid => fl.findIndex(x => x.bid === bid);
+    const b = ix(S.sel); if (b < 0) return []; let a = S.anchor ? ix(S.anchor) : b; if (a < 0) a = b;
+    const lo = Math.min(a, b), hi = Math.max(a, b);
+    if (S.selKind === 'lines') { const f0 = fl[lo], f1 = fl[hi]; return fl.filter(x => (x.si > f0.si || (x.si === f0.si && x.li >= f0.li)) && (x.si < f1.si || (x.si === f1.si && x.li <= f1.li))).map(x => x.bid); }
+    return fl.slice(lo, hi + 1).map(x => x.bid);
+  }
+  function selSummary() {
+    const sb = selBar(); if (!sb) return { label: 'Tap a bar', n: 0 };
+    const song = S.cur.song, fl = flatBars(song), ids = rangeIds();
+    if (S.selKind === 'lines') {
+      const keys = []; song.sections.forEach((sc, si) => sc.lines.forEach((l, li) => keys.push(si + '.' + li)));
+      const set = new Set(ids.map(id => { const x = fl.find(y => y.bid === id); return x ? x.si + '.' + x.li : ''; }));
+      const nums = [...set].map(k => keys.indexOf(k) + 1).filter(Boolean).sort((a, b) => a - b);
+      return { label: nums.length > 1 ? 'Lines ' + nums[0] + '–' + nums[nums.length - 1] : 'Line ' + nums[0], n: nums.length, lines: true };
+    }
+    const ix = ids.map(id => fl.findIndex(x => x.bid === id)).filter(i => i >= 0), lo = Math.min(...ix), hi = Math.max(...ix);
+    return { label: ix.length > 1 ? 'Bars ' + (lo + 1) + '–' + (hi + 1) + ' · ' + ix.length : 'Bar ' + (lo + 1), n: ix.length };
+  }
+  const stripBid = b => { const c = clone(b); delete c.bid; return c; };
+  function cleanup(s) {
+    s.sections.forEach(sc => { sc.lines = sc.lines.filter(l => l.length); }); s.sections = s.sections.filter(sc => sc.lines.length);
+    if (!s.sections.length) s.sections = [{ id: Date.now(), name: 'Section 1', lines: [Array.from({ length: Math.max(1, Math.min(8, s.barsPerLine || 4)) }, emptyBar)] }];
+  }
+  function buildClip(song, idset, kind) {
+    const rows = [];
+    song.sections.forEach(sc => sc.lines.forEach(l => { if (kind === 'lines') { if (l.some(b => idset.has(b.bid))) rows.push(l.map(stripBid)); } else { const r = l.filter(b => idset.has(b.bid)).map(stripBid); if (r.length) rows.push(r); } }));
+    return { kind, rows };
+  }
+  const clipText = c => { if (!c) return 'empty'; const n = c.rows.reduce((a, r) => a + r.length, 0); return c.kind === 'lines' ? c.rows.length + ' line' + (c.rows.length === 1 ? '' : 's') : n + ' bar' + (n === 1 ? '' : 's'); };
+  function selOp(op, clipOv) {
+    const c = S.cur; if (!c || !c.song || !S.sel) { toast('Tap a bar first.'); return false; }
+    if (!canEdit()) { toast('View only: you can’t edit this song.'); return false; }
+    const ids = rangeIds(); const idset = new Set(ids); const kind = S.selKind;
+    if (!ids.length) return false;
+    if (op === 'copy' || op === 'cut') {
+      S.clip = buildClip(c.song, idset, kind); toast((op === 'cut' ? 'Cut ' : 'Copied ') + clipText(S.clip));
+      if (op === 'copy') { paintTools(); paintKp(); return true; }
+      op = 'delete';
+    }
+    if (op === 'dup') { clipOv = buildClip(c.song, idset, kind); op = 'paste-after'; }
+    const clip = clipOv || S.clip;
+    if (op.indexOf('paste') === 0 && !clip) { toast('Nothing copied yet.'); return false; }
+    const fl0 = flatBars(c.song); const idx0 = Math.max(0, fl0.findIndex(x => idset.has(x.bid)));
     const ok = mutate(s => {
-      const p = locate(s, bid); const line = s.sections[p.si].lines[p.li];
-      if (op === 'cut' || op === 'delete') {
-        if (allBidsOf(s).length <= 1) { line[p.bi] = emptyBar(); return; }
-        line.splice(p.bi, 1);
-        if (!line.length) { s.sections[p.si].lines.splice(p.li, 1); if (!s.sections[p.si].lines.length) s.sections.splice(p.si, 1); }
-      } else if (op === 'paste-before') line.splice(p.bi, 0, clone(S.clip));
-      else if (op === 'paste-after') line.splice(p.bi + 1, 0, clone(S.clip));
-      else if (op === 'insert-before') line.splice(p.bi, 0, emptyBar());
-      else if (op === 'insert-after') line.splice(p.bi + 1, 0, emptyBar());
-      else if (op === 'left') { if (p.bi === 0) return false; const t = line[p.bi - 1]; line[p.bi - 1] = line[p.bi]; line[p.bi] = t; }
-      else if (op === 'right') { if (p.bi >= line.length - 1) return false; const t = line[p.bi + 1]; line[p.bi + 1] = line[p.bi]; line[p.bi] = t; }
+      const pos = []; s.sections.forEach((sc, si) => sc.lines.forEach((l, li) => l.forEach((b, bi) => { if (idset.has(b.bid)) pos.push({ si, li, bi }); })));
+      const refs = []; s.sections.forEach((sc, si) => sc.lines.forEach((l, li) => { if (l.some(b => idset.has(b.bid))) refs.push({ si, li }); }));
+      const first = pos[0], last = pos[pos.length - 1]; if (!first) return false;
+      const firstLine = s.sections[first.si].lines[first.li];
+      const tb = p => s.sections[p.si].lines[p.li][p.bi];
+      const removeBars = () => s.sections.forEach(sc => sc.lines.forEach(l => { for (let i = l.length - 1; i >= 0; i--) if (idset.has(l[i].bid)) l.splice(i, 1); }));
+      if (op === 'delete') {
+        if (kind === 'lines') refs.slice().reverse().forEach(r => s.sections[r.si].lines.splice(r.li, 1)); else removeBars();
+        cleanup(s); return;
+      }
+      if (op === 'clear') { s.sections.forEach(sc => sc.lines.forEach(l => l.forEach(b => { if (idset.has(b.bid)) b.slots = (b.slots || ['']).map(() => ''); }))); return; }
+      if (op === 'paste-before' || op === 'paste-after' || op === 'paste-replace') {
+        if (clip.kind === 'lines' || kind === 'lines') {
+          const rows = clip.kind === 'lines' ? clip.rows.map(r => r.map(clone)) : [clip.rows.reduce((a, r) => a.concat(r), []).map(clone)];
+          const fr = refs[0], lr = refs[refs.length - 1];
+          if (op === 'paste-replace') { refs.slice().reverse().forEach(r => s.sections[r.si].lines.splice(r.li, 1)); s.sections[fr.si].lines.splice(fr.li, 0, ...rows); }
+          else if (op === 'paste-before') s.sections[fr.si].lines.splice(fr.li, 0, ...rows);
+          else s.sections[lr.si].lines.splice(lr.li + 1, 0, ...rows);
+          cleanup(s); return;
+        }
+        const rows = clip.rows.map(r => r.map(clone)); let line, at;
+        if (op === 'paste-replace') { removeBars(); line = firstLine; at = first.bi; }
+        else if (op === 'paste-before') { line = firstLine; at = first.bi; }
+        else { line = s.sections[last.si].lines[last.li]; at = last.bi + 1; }
+        line.splice(at, 0, ...rows[0]);
+        if (rows.length > 1) { const sc = s.sections[(op === 'paste-after' ? last : first).si]; sc.lines.splice(sc.lines.indexOf(line) + 1, 0, ...rows.slice(1)); }
+        cleanup(s); return;
+      }
+      if (op === 'insert-before' || op === 'insert-after') {
+        if (kind === 'lines') { const r = op === 'insert-before' ? refs[0] : refs[refs.length - 1]; const ln = s.sections[r.si].lines[r.li]; s.sections[r.si].lines.splice(op === 'insert-before' ? r.li : r.li + 1, 0, Array.from({ length: ln.length }, emptyBar)); }
+        else if (op === 'insert-before') firstLine.splice(first.bi, 0, emptyBar()); else s.sections[last.si].lines[last.li].splice(last.bi + 1, 0, emptyBar());
+        return;
+      }
+      if (op === 'left' || op === 'right') {
+        if (first.si !== last.si || first.li !== last.li) { toast('Select bars from one line to move them.'); return false; }
+        const i0 = first.bi, i1 = last.bi;
+        if (op === 'left') { if (i0 === 0) return false; const x = firstLine.splice(i0 - 1, 1)[0]; firstLine.splice(i1, 0, x); }
+        else { if (i1 >= firstLine.length - 1) return false; const x = firstLine.splice(i1 + 1, 1)[0]; firstLine.splice(i0, 0, x); }
+        return;
+      }
+      if (op === 'up' || op === 'down') {
+        const fr = refs[0], lr = refs[refs.length - 1];
+        if (fr.si !== lr.si) { toast('Select lines from one section to move them.'); return false; }
+        const sc = s.sections[fr.si]; const cnt = lr.li - fr.li + 1; const total = sc.lines.length; const blk = sc.lines.splice(fr.li, cnt);
+        if (op === 'up') { if (fr.li > 0) sc.lines.splice(fr.li - 1, 0, ...blk); else if (fr.si > 0) s.sections[fr.si - 1].lines.push(...blk); else return false; }
+        else { if (lr.li < total - 1) sc.lines.splice(fr.li + 1, 0, ...blk); else if (fr.si < s.sections.length - 1) s.sections[fr.si + 1].lines.unshift(...blk); else return false; }
+        cleanup(s); return;
+      }
+      if (op === 'rep-start') { const b = tb(first); b.leftBar = b.leftBar === '|:' ? '|' : '|:'; return; }
+      if (op === 'rep-end') { const b = tb(last); if (b.rightBar === ':|') { b.rightBar = ''; delete b.repeatCount; } else b.rightBar = ':|'; return; }
+      if (op === 'dbl') { const b = tb(last); b.rightBar = b.rightBar === '||' ? '' : '||'; if (b.rightBar !== ':|') delete b.repeatCount; return; }
+      if (op === 'plain') { s.sections.forEach(sc => sc.lines.forEach(l => l.forEach(b => { if (idset.has(b.bid)) { b.leftBar = '|'; b.rightBar = ''; delete b.repeatCount; } }))); return; }
+      return false;
     });
-    if (op === 'cut' && ok) { toast('Bar cut'); }
-    if (op === 'cut' || op === 'delete') { const ids = allBids(); if (!ids.includes(S.sel)) { S.sel = null; paintTools(); } }
-    if ((op === 'left' || op === 'right') && !ok) toast(op === 'left' ? 'Already first in the line.' : 'Already last in the line.');
+    const ids2 = allBids();
+    if (!ids2.includes(S.sel)) { S.sel = ids2[Math.min(idx0, ids2.length - 1)] || null; S.slot = 0; }
+    if (S.anchor && !ids2.includes(S.anchor)) S.anchor = null;
+    if (op === 'delete' || op === 'paste-replace') { S.anchor = null; if (op === 'delete') S.rangeMode = false; }
+    if (ok) render();
+    return ok;
+  }
+  const barOp = op => selOp(op);
+  function toggleRange() {
+    if (!S.sel) { toast('Tap a bar first.'); return; }
+    S.rangeMode = !S.rangeMode;
+    if (S.rangeMode) { if (!S.anchor) S.anchor = S.sel; if (S.dock) closeDock(); toast(S.selKind === 'lines' ? 'Tap the last line you want' : 'Tap the last bar you want'); }
+    render();
+  }
+  function extendRange(bid) { if (!S.anchor) S.anchor = S.sel; S.sel = bid; S.slot = 0; S.typing = false; render(); ensureVisible(); }
+  function selectGroup(op) {
+    const c = S.cur; if (!c || !c.song) return;
+    if (op === 'desel' || op === 'kind-bars') { S.anchor = null; S.selKind = 'bars'; S.rangeMode = false; render(); return; }
+    const p = selBar(); if (!p) { toast('Tap a bar first.'); return; }
+    if (op === 'sel-line' || op === 'kind-lines') { S.selKind = 'lines'; S.anchor = null; }
+    else if (op === 'sel-sec') { const sc = c.song.sections[p.si], f = sc.lines[0], l = sc.lines[sc.lines.length - 1]; S.selKind = 'lines'; S.anchor = f[0].bid; S.sel = l[l.length - 1].bid; }
+    S.slot = 0; S.rangeMode = false; render();
+  }
+  function doOp(op, fromSheet) {
+    if (op === 'more') { openBarSheet(); return; }
+    if (op === 'keys') { closeSheets(); setTimeout(openKeypad, 120); return; }
+    if (op === 'props') { closeSheets(); if (!S.sel) { toast('Tap a bar first.'); return; } if (window.__fl.barProps) window.__fl.barProps(); return; }
+    if (op === 'range') { toggleRange(); if (fromSheet) closeSheets(); return; }
+    if (op === 'sel-line' || op === 'sel-sec' || op === 'desel' || op === 'kind-bars' || op === 'kind-lines') { selectGroup(op); if (fromSheet) openBarSheet(); return; }
+    if (op === 'lb+' || op === 'lb-') { const p = selBar(); if (p) setLineCount(p.si, p.li, op === 'lb+' ? 1 : -1); if (fromSheet) openBarSheet(); return; }
+    selOp(op); if (fromSheet) closeSheets();
+  }
+  function selbarHTML() {
+    const sum = selSummary(); if (!S.sel || !(sum.n > 1 || S.selKind === 'lines' || S.rangeMode)) return '';
+    const B = (op, lab, cls) => '<button data-op="' + op + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + lab + '</button>';
+    return '<div class="selbar" role="toolbar" aria-label="Selection"><div class="sbtop"><b>' + esc(sum.label) + '</b>' + (S.rangeMode ? '<em>tap the last ' + (S.selKind === 'lines' ? 'line' : 'bar') + '</em>' : '') + '<span class="grow"></span>' + B('desel', '✕ Deselect') + '</div><div class="sbbtns">' +
+      B('range', S.rangeMode ? 'Done' : 'Extend', S.rangeMode ? 'on' : '') + B('copy', 'Copy') + B('cut', 'Cut') + B('clear', 'Clear') + B('delete', 'Delete', 'd') + B('more', 'More…') + '</div></div>';
+  }
+  function editPanelHTML(o) {
+    o = o || {}; const edit = canEdit(); const dis = edit ? '' : ' disabled'; const sum = selSummary(); const lines = S.selKind === 'lines';
+    const B = (op, ic, lab, cls, off) => '<button data-op="' + op + '"' + (cls ? ' class="' + cls + '"' : '') + (off || !edit ? ' disabled' : '') + '>' + ic + '<span>' + lab + '</span></button>';
+    const I = n => '<i class="fas fa-' + n + '"></i>', T = t => '<b class="ic">' + t + '</b>';
+    const noClip = !S.clip;
+    let h = '<div class="selhead">' + (o.sheet ? '' : '<b>' + esc(sum.label) + '</b>') + '<span class="grow"></span><span class="legend" style="margin:0">Clipboard: ' + esc(clipText(S.clip)) + '</span></div>';
+    h += '<div class="seg"><button data-op="kind-bars"' + (!lines ? ' class="on"' : '') + '>Bars</button><button data-op="kind-lines"' + (lines ? ' class="on"' : '') + '>Lines</button></div>';
+    h += '<div class="chiprow tight"><button data-op="range"' + (S.rangeMode ? ' class="on"' : '') + '>' + (S.rangeMode ? 'Pick last ' + (lines ? 'line' : 'bar') + '…' : 'Select range') + '</button><button data-op="sel-line">This line</button><button data-op="sel-sec">Whole section</button><button data-op="desel">Deselect</button></div>';
+    h += '<div class="actions ' + (o.cols === 3 ? 'c3' : '') + '">';
+    if (!lines) h += B('copy', I('copy'), 'Copy') + B('cut', I('scissors'), 'Cut') + B('dup', I('clone'), 'Duplicate') + B('paste-after', I('paste'), 'Paste after', '', noClip) + B('paste-before', I('paste'), 'Paste before', '', noClip) + B('paste-replace', I('right-left'), 'Replace', '', noClip) +
+      B('insert-before', I('plus'), 'Insert before') + B('insert-after', I('plus'), 'Insert after') + B('left', T('←'), 'Move left') + B('right', T('→'), 'Move right') + B('clear', I('eraser'), 'Clear chords') + B('delete', I('trash'), 'Delete', 'd') +
+      B('rep-start', T('|:'), 'Repeat start') + B('rep-end', T(':|'), 'Repeat end') + B('dbl', T('‖'), 'Double bar') + B('plain', T('|'), 'Plain barlines') + B('props', I('sliders'), 'Bar options');
+    else h += B('copy', I('copy'), 'Copy') + B('cut', I('scissors'), 'Cut') + B('dup', I('clone'), 'Duplicate') + B('paste-after', I('paste'), 'Paste below', '', noClip) + B('paste-before', I('paste'), 'Paste above', '', noClip) + B('paste-replace', I('right-left'), 'Replace', '', noClip) +
+      B('insert-before', I('arrow-up'), 'Line above') + B('insert-after', I('arrow-down'), 'Line below') + B('up', T('↑'), 'Move up') + B('down', T('↓'), 'Move down') + B('clear', I('eraser'), 'Clear chords') + B('delete', I('trash'), 'Delete', 'd') +
+      B('lb+', T('+'), 'Add a bar') + B('lb-', T('−'), 'Remove a bar') + B('props', I('sliders'), 'Bar options');
+    return h + '</div>';
   }
   const allBidsOf = s => { const o = []; s.sections.forEach(x => x.lines.forEach(l => l.forEach(b => o.push(b.bid)))); return o; };
   function addLine(si) { mutate(s => { const sec = s.sections[si]; const n = Math.max(1, Math.min(8, s.barsPerLine || (sec.lines[sec.lines.length - 1] || []).length || 4)); sec.lines.push(Array.from({ length: n }, emptyBar)); }); }
@@ -176,10 +312,11 @@
   const pretty = n => n.replace('#', '♯').replace(/^([A-G])b$/, '$1♭');
 
   /* ------------------------------------------------------------ rendering: chart */
+  let RS = new Set();
   function barHTML(b) {
     const sel = b.bid === S.sel;
     const l = b.leftBar == null ? '|' : b.leftBar, r = b.rightBar || '';
-    const cls = ['bar', 'lb' + (l === '||' ? 'd' : l === '|:' ? 'r' : l === '' ? 'n' : 's'), 'rb' + (r === '||' ? 'd' : r === ':|' ? 'r' : r === '|' ? 's' : 'n')]; if (sel) cls.push('sel');
+    const cls = ['bar', 'lb' + (l === '||' ? 'd' : l === '|:' ? 'r' : l === '' ? 'n' : 's'), 'rb' + (r === '||' ? 'd' : r === ':|' ? 'r' : r === '|' ? 's' : 'n')]; if (sel) cls.push('sel'); else if (RS.has(b.bid)) cls.push('rsel');
     const slots = (b.slots && b.slots.length ? b.slots : ['']).map((x, i) => '<span class="slot' + (x ? '' : ' empty') + (sel && i === S.slot ? ' on' : '') + '" data-slot="' + i + '">' + (x ? fmtChord(x) : '·') + '</span>').join('');
     const ts = b.timeSignature ? (() => { const m = String(b.timeSignature).split('/'); return '<span class="ts"><b>' + esc(m[0] || '') + '</b><b>' + esc(m[1] || '') + '</b></span>'; })() : '';
     return '<div class="' + cls.join(' ') + '" data-bid="' + esc(b.bid) + '" tabindex="0">' + ts + (b.topText ? '<span class="tt">' + esc(b.topText) + '</span>' : '') + (r === ':|' && b.repeatCount ? '<span class="rc">' + esc(b.repeatCount) + '</span>' : '') + '<div class="slots">' + slots + '</div></div>';
@@ -187,11 +324,19 @@
   function chartHTML() {
     const c = S.cur; if (!c || !c.song) return '<div class="empty-note">' + (c && c.status === 'loading' ? 'Opening song…<br><small>If this takes more than a few seconds, check your connection.</small>' : 'No song open.') + '</div>';
     const s = c.song, ed = canEdit(); let n = 0; let h = '';
+    const rids = S.sel ? rangeIds() : []; RS = new Set(rids.length > 1 ? rids : []);
     if (c.mode === 'cloud' && !ed && c.role !== 'loading') h += '<div class="ro">View only: you can read this song but not edit it.</div>';
     h += '<div class="paper' + (S.ink.on ? ' inking' : '') + '"><svg class="ink" preserveAspectRatio="none" aria-hidden="true"></svg>';
     h += ed ? '<input class="h1in" data-fld="title" value="' + esc(s.title) + '" placeholder="Song title" aria-label="Song title" autocomplete="off" autocapitalize="characters">' : '<h1>' + esc(s.title || 'Untitled') + '</h1>';
     h += ed ? '<input class="artin" data-fld="artist" value="' + esc(s.artist) + '" placeholder="Artist" aria-label="Artist" autocomplete="off">' : '<div class="meta">' + esc((s.artist || '').toUpperCase()) + '</div>';
-    h += '<' + (ed ? 'button data-act="info"' : 'div') + ' class="meta metabtn">' + (s.key ? 'KEY ' + esc(s.key) : 'KEY –') + ' · ♩ ' + esc(s.tempo || '–') + ' · ' + esc(s.timeSignature || '4/4') + (Number(s.capo) ? ' · CAPO ' + esc(s.capo) : '') + '</' + (ed ? 'button' : 'div') + '>';
+    if (ed) {
+      const keys = ['C', 'C#', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B', 'Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'Bbm', 'Bm'];
+      h += '<datalist id="keyList">' + keys.map(k => '<option value="' + k + '">').join('') + '</datalist><div class="metarow"><label class="mf">Key<input class="mi" data-fld="key" list="keyList" value="' + esc(s.key || '') + '" placeholder="C" size="4" autocomplete="off" autocapitalize="characters" aria-label="Key"></label>' +
+        '<label class="mf">Tempo<input class="mi" data-fld="tempo" value="' + esc(s.tempo || '') + '" placeholder="120" inputmode="numeric" size="4" autocomplete="off" aria-label="Tempo"></label>' +
+        '<label class="mf">Time<select class="mi" data-fld="timeSignature" aria-label="Time signature">' + ['4/4', '3/4', '6/8', '2/4', '12/8', '5/4', '7/8', '2/2'].concat(['4/4', '3/4', '6/8', '2/4', '12/8', '5/4', '7/8', '2/2'].includes(s.timeSignature) || !s.timeSignature ? [] : [s.timeSignature]).map(t => '<option' + ((s.timeSignature || '4/4') === t ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select></label>' +
+        '<label class="mf">Capo<select class="mi" data-fld="capo" aria-label="Capo">' + Array.from({ length: 12 }, (_, i) => '<option value="' + i + '"' + ((Number(s.capo) || 0) === i ? ' selected' : '') + '>' + (i || 'None') + '</option>').join('') + '</select></label>' +
+        '<button class="mf more" data-act="info" aria-label="More song details">More…</button><button class="mf more gigb" data-act="gig" aria-label="Gig mode">Gig mode</button></div>';
+    } else h += '<div class="meta">' + (s.key ? 'KEY ' + esc(s.key) : 'KEY –') + ' · ♩ ' + esc(s.tempo || '–') + ' · ' + esc(s.timeSignature || '4/4') + (Number(s.capo) ? ' · CAPO ' + esc(s.capo) : '') + '</div>';
     s.sections.forEach((sec, si) => {
       h += '<div class="sec">' + (ed ? '<input class="secin" data-secname="' + si + '" value="' + esc(sec.name) + '" aria-label="Section name" autocomplete="off"><button class="secmenu" data-sec="' + si + '" aria-label="Section options">⋯</button>' : '<b>' + esc(sec.name) + '</b>') + '</div>';
       sec.lines.forEach((line, li) => {
@@ -204,7 +349,7 @@
     return h + '</div>';
   }
   function lineBarHTML(si, li, n) {
-    return '<div class="linebar" data-si="' + si + '" data-li="' + li + '"><span>Line</span><button data-lb="-" data-si="' + si + '" data-li="' + li + '" aria-label="Remove a bar from this line">−</button><b>' + n + ' bar' + (n === 1 ? '' : 's') + '</b><button data-lb="+" data-si="' + si + '" data-li="' + li + '" aria-label="Add a bar to this line">+</button><button data-lb="menu" data-si="' + si + '" data-li="' + li + '" class="wide">Line options</button></div>';
+    return '<div class="linebar" data-si="' + si + '" data-li="' + li + '"><span>Line</span><button data-lb="-" data-si="' + si + '" data-li="' + li + '" aria-label="Remove a bar from this line">−</button><b>' + n + ' bar' + (n === 1 ? '' : 's') + '</b><button data-lb="+" data-si="' + si + '" data-li="' + li + '" aria-label="Add a bar to this line">+</button><button data-op="sel-line" class="wide">Select line</button><button data-lb="menu" data-si="' + si + '" data-li="' + li + '" class="wide2">Line options</button></div>';
   }
   function setLineCount(si, li, delta) {
     const sel = S.sel;
@@ -222,6 +367,7 @@
     $('#infoChip').textContent = s ? ('Key ' + (s.key || '–') + ' · ♩ ' + (s.tempo || '–')) : '';
     paintStatus(); paintTools(); paintKp(); paintLists();
     $('#kbBtn').style.display = (S.view === 'chart' && s && canEdit()) ? '' : 'none';
+    const sbh = $('#selbarHost'); if (sbh) { const html = (S.view === 'chart' && s && canEdit()) ? selbarHTML() : ''; sbh.innerHTML = html; document.body.classList.toggle('selon', !!html); }
     paintInk(); paintInkbar();
   }
   function paintStatus() {
@@ -238,15 +384,13 @@
     else sub.textContent = '';
   }
   function paintTools() {
-    const sb = selBar(); $('#selInfo').textContent = sb ? ('Bar ' + (allBids().indexOf(S.sel) + 1)) : 'Tap a bar';
+    const sb = selBar(); $('#selInfo').textContent = sb ? selSummary().label : 'Tap a bar';
     const r = $('#right'); if (!r) return;
     const edit = canEdit(); const dis = edit ? '' : ' disabled';
-    const A = [['copy', 'Copy', '<i class="fas fa-copy"></i>'], ['cut', 'Cut', '<i class="fas fa-scissors"></i>'], ['paste-after', 'Paste after', '<i class="fas fa-paste"></i>'], ['paste-before', 'Paste before', '<i class="fas fa-paste"></i>'], ['insert-after', 'Insert after', '<i class="fas fa-plus"></i>'], ['insert-before', 'Insert before', '<i class="fas fa-plus"></i>'], ['left', 'Move left', '←'], ['right', 'Move right', '→'], ['delete', 'Delete', '<i class="fas fa-trash"></i>']];
     const s = S.cur && S.cur.song; const wide = document.body.classList.contains('wide');
     r.innerHTML = '<div class="saverow"><button class="btn" data-act="save">Save</button><button class="btn alt" data-act="saveas">Save as…</button></div>' +
       '<div class="panel-h">Chords</div><div class="card" style="padding:8px">' + (wide ? '<div class="kp wide" id="kpWide"></div>' : '<button class="btn" data-act="keys" style="margin:0"' + dis + '><i class="fas fa-keyboard"></i> Open chord keypad</button><div class="legend">You can also type on a physical keyboard or play a MIDI keyboard.</div>') + '</div>' +
-      '<div class="panel-h">Selected bar</div><div class="card" style="padding:8px">' + (sb ? '' : '<div class="legend">Click a bar to edit it.</div>') + '<div class="actions" style="grid-template-columns:repeat(3,1fr)">' +
-      A.map(a => '<button data-op="' + a[0] + '"' + (a[0] === 'delete' ? ' class="d"' : '') + (sb ? dis : ' disabled') + '>' + a[2] + '<span>' + a[1] + '</span></button>').join('') + '</div></div>' +
+      '<div class="panel-h">Selection</div><div class="card" style="padding:8px">' + (sb ? editPanelHTML({ cols: 3 }) : '<div class="legend">Click a bar to edit it. Shift-click, drag, or use Select range to pick several bars.</div>') + '</div>' +
       '<div class="panel-h">Tools</div><div class="card" style="padding:8px"><div class="actions" style="grid-template-columns:repeat(3,1fr)">' + toolButtons() + '</div></div>' +
       '<div class="panel-h">Song</div><div class="card" style="padding:4px 8px">' + (s ? ['Key|' + (s.key || '–'), 'Tempo|' + (s.tempo || '–'), 'Time|' + (s.timeSignature || '–'), 'Capo|' + (s.capo || 0)].map(x => { const [a, b] = x.split('|'); return '<div class="kv"><span>' + a + '</span><b>' + esc(b) + '</b></div>'; }).join('') + '<button class="btn alt" data-act="info" style="margin:10px 0 6px"' + dis + '>Edit song details</button>' : '') + '</div>';
   }
@@ -265,11 +409,12 @@
   function libHTML(compact) {
     let h = '';
     if (!S.user) {
-      h += '<div class="card"><h3>Draft on this device</h3><button class="item' + (S.cur && S.cur.mode === 'draft' ? ' cur' : '') + '" data-draft="1"><span class="art"><i class="fas fa-mobile-screen"></i></span><span class="t"><b>' + esc((loadDraftTitle()) || 'Untitled draft') + '</b><small>Stored only on this device</small></span></button></div>' +
+      h += '<div class="card"><h3>Draft on this device</h3><div class="itemrow"><button class="item' + (S.cur && S.cur.mode === 'draft' ? ' cur' : '') + '" data-draft="1"><span class="art"><i class="fas fa-mobile-screen"></i></span><span class="t"><b>' + esc((loadDraftTitle()) || 'Untitled draft') + '</b><small>Stored only on this device</small></span></button><button class="more" data-dm="1" aria-label="Draft options">⋯</button></div></div>' +
         '<div class="empty-note">Sign in to see your cloud songs and share live with your band.<br><button class="btn" data-goauth="1" style="margin-top:12px">Sign in or create account</button></div>';
       return h;
     }
-    h += '<button class="btn" data-newsong="1"><i class="fas fa-plus"></i> New song</button>';
+    let hasClip = false; try { hasClip = !!localStorage.getItem('ccs_song_clip'); } catch (e) {}
+    h += hasClip ? '<div class="saverow"><button class="btn" data-newsong="1"><i class="fas fa-plus"></i> New song</button><button class="btn alt" data-pastesong="1"><i class="fas fa-paste"></i> Paste song</button></div>' : '<button class="btn" data-newsong="1"><i class="fas fa-plus"></i> New song</button>';
     if (S.invites.length) h += '<div class="card"><h3>Invitations</h3>' + S.invites.map(i => '<div class="item pend"><span class="art"><i class="fas fa-envelope"></i></span><span class="t"><b>' + esc(i.title || 'Song') + '</b><small>' + esc(i.inviterName || 'Someone') + ' invited you as ' + esc(i.role) + '</small></span><span class="acts"><button class="chip" data-accept="' + esc(i.id) + '">Accept</button><button class="chip" style="background:var(--bg);color:var(--ink2)" data-decline="' + esc(i.id) + '">Decline</button></span></div>').join('') + '</div>';
     if (!compact) h += '<div class="search"><i class="fas fa-search"></i><input placeholder="Search songs or artists" id="q" value="' + esc(S.query) + '"></div>' +
       '<div class="pill-row">' + '<select id="sortSel" aria-label="Sort songs">' + [['recent', 'Recent'], ['title', 'Title A–Z'], ['artist', 'Artist A–Z'], ['key', 'Key'], ['mine', 'Mine first']].map(o => '<option value="' + o[0] + '"' + (S.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>' + [['all', 'All'], ['mine', 'Mine'], ['shared', 'Shared with me']].map(p => '<button class="pill' + (S.filter === p[0] ? ' on' : '') + '" data-filter="' + p[0] + '">' + p[1] + '</button>').join('') + '</div>';
@@ -281,7 +426,7 @@
     const SORTS = [['recent', 'Recent'], ['title', 'Title A–Z'], ['artist', 'Artist A–Z'], ['key', 'Key'], ['mine', 'Mine first']];
     h += list.length ? list.map(x => '<div class="itemrow"><button class="item' + (S.cur && S.cur.id === x.id ? ' cur' : '') + '" data-song="' + esc(x.id) + '"><span class="art">' + esc((x.title || '?')[0]) + '</span><span class="t"><b>' + esc(x.title || 'Untitled') + (x.ownerUid !== S.user.uid ? '<span class="badge">' + esc(myRole(x)) + '</span>' : '') + '</b><small>' + esc(x.artist || '') + (x.updatedAt ? ' · ' + ago(x.updatedAt) : '') + '</small></span><span class="k">' + esc(x.key || '') + '</span></button><button class="more" data-lm="' + esc(x.id) + '" aria-label="Song options">⋯</button></div>').join('') : '<div class="list-empty">' + (S.libLoading ? 'Loading your songs…' : 'No songs yet. Tap New song to start.') + '</div>';
     h += '</div>';
-    if (S.user) h += '<div class="card"><h3>This device</h3><button class="item' + (S.cur && S.cur.mode === 'draft' ? ' cur' : '') + '" data-draft="1"><span class="art"><i class="fas fa-mobile-screen"></i></span><span class="t"><b>' + esc(loadDraftTitle() || 'Draft') + '</b><small>Draft saved on this device</small></span></button></div><div class="legend">Long-press or right-click a song for more options.</div>';
+    if (S.user) h += '<div class="card"><h3>This device</h3><div class="itemrow"><button class="item' + (S.cur && S.cur.mode === 'draft' ? ' cur' : '') + '" data-draft="1"><span class="art"><i class="fas fa-mobile-screen"></i></span><span class="t"><b>' + esc(loadDraftTitle() || 'Draft') + '</b><small>Draft saved on this device</small></span></button><button class="more" data-dm="1" aria-label="Draft options">⋯</button></div></div><div class="legend">Long-press or right-click a song for more options.</div>';
     return h;
   }
   function loadDraftTitle() { try { const raw = localStorage.getItem(DRAFT_KEY); return raw ? (JSON.parse(raw).title || '') : ''; } catch (e) { return ''; } }
@@ -397,23 +542,28 @@
   function applyWide() { const w = isWide(); document.body.classList.toggle('wide', w); if (w && S.dock) closeDock(); render(); }
   const chordStr = k => k.root ? k.root + k.q + (k.bass ? '/' + k.bass : '') : '';
   const slotsOf = b => (b.slots && b.slots.length ? b.slots : ['']);
-  function kpHTML(inline) {
+  const QUALS_X = QUALS.concat(['m6', 'maj9', 'm9', '11', '13', '7sus4', 'dim7', '7b9', '7#9', '7b5', 'add11', 'mmaj7', 'maj7#11', 'm11']);
+  function kpHTML(mode) {
+    const inline = mode === 'side', full = mode === 'full', ext = full || inline;
     const sb = selBar();
     if (!sb) return '<div class="legend" style="padding:10px 4px">Tap a bar to start typing chords. On a physical keyboard just type them: C, Am7, F#m, G/B. Space or → goes to the next bar.</div>' + (inline ? '' : '<button class="btn" data-k="close" style="margin:6px 0 0">Done</button>');
     const song = S.cur.song, sec = song.sections[sb.si], line = sec.lines[sb.li];
-    let n0 = 0; for (let a = 0; a < sb.si; a++) song.sections[a].lines.forEach(l => { n0 += l.length; }); for (let a = 0; a < sb.li; a++) n0 += sec.lines[a].length;
+    const flat = []; let n = 0; song.sections.forEach((sc, si) => sc.lines.forEach((l, li) => { flat.push({ si, li, l, n0: n }); n += l.length; }));
+    const ci = flat.findIndex(x => x.si === sb.si && x.li === sb.li);
     const slots = slotsOf(sb.bar); if (S.slot >= slots.length) S.slot = slots.length - 1;
     S.kp = parseChord(slots[S.slot]);
     let h = '';
-    h += '<div class="kphead"><b>' + esc(sec.name) + '</b><span>line ' + (sb.li + 1) + '/' + sec.lines.length + '</span><span class="barstep"><button data-lb="-" data-si="' + sb.si + '" data-li="' + sb.li + '" aria-label="Fewer bars in this line">−</button><b>' + line.length + ' bars</b><button data-lb="+" data-si="' + sb.si + '" data-li="' + sb.li + '" aria-label="More bars in this line">+</button></span><span class="grow"></span>' + (inline ? '' : '<button class="done" data-k="close">Done</button>') + '</div>';
-    if (!inline) h += '<div class="kpline" style="grid-template-columns:repeat(' + Math.max(1, line.length) + ',minmax(0,1fr))">' + line.map((b, i) => '<div class="mini' + (b.bid === S.sel ? ' on' : '') + '" data-sb="' + esc(b.bid) + '"><i>' + (n0 + i + 1) + '</i>' + slotsOf(b).map((x, k) => '<span class="ms' + (b.bid === S.sel && k === S.slot ? ' on' : '') + '" data-ms="' + k + '">' + (x ? fmtChord(x) : '·') + '</span>').join('') + '</div>').join('') + '</div>';
+    h += '<div class="kphead"><b>' + esc(sec.name) + '</b><span>line ' + (sb.li + 1) + '/' + sec.lines.length + '</span><span class="barstep"><button data-lb="-" data-si="' + sb.si + '" data-li="' + sb.li + '" aria-label="Fewer bars in this line">−</button><b>' + line.length + ' bars</b><button data-lb="+" data-si="' + sb.si + '" data-li="' + sb.li + '" aria-label="More bars in this line">+</button></span><span class="grow"></span>' + (inline ? '' : '<button class="tabbtn" data-dk="' + (S.dockTab === 'edit' ? 'keys' : 'edit') + '">' + (S.dockTab === 'edit' ? 'Chords' : 'Edit') + '</button><button class="done" data-k="close">Done</button>') + '</div>';
+    if (!inline && S.dockTab === 'edit') return h + editPanelHTML({ cols: 4 });
+    if (full) [ci - 1, ci, ci + 1].forEach(k => { const x = flat[k]; if (!x) return; h += '<div class="kpline' + (k !== ci ? ' dim' : '') + '" style="grid-template-columns:repeat(' + Math.max(1, x.l.length) + ',minmax(0,1fr))">' + x.l.map((b, i) => '<div class="mini' + (b.bid === S.sel ? ' on' : '') + '" data-sb="' + esc(b.bid) + '"><i>' + (x.n0 + i + 1) + '</i>' + slotsOf(b).map((t, q) => '<span class="ms' + (b.bid === S.sel && q === S.slot ? ' on' : '') + '" data-ms="' + q + '">' + (t ? fmtChord(t) : '·') + '</span>').join('') + '</div>').join('') + '</div>'; });
     h += '<div class="kprow"><span class="now">' + (slots[S.slot] ? fmtChord(slots[S.slot]) : '<em>empty</em>') + '</span><div class="chips">' + slots.map((x, i) => '<button data-sl="' + i + '"' + (i === S.slot ? ' class="on"' : '') + '>' + (i + 1) + '</button>').join('') + (slots.length < 8 ? '<button data-addslot="1" aria-label="Add slot">+</button>' : '') + (slots.length > 1 ? '<button data-delslot="1" aria-label="Remove slot" style="color:var(--danger)">−</button>' : '') + '</div></div>';
     if (S.typeMode) h += '<div class="kptype"><input id="kpText" class="fld" value="' + esc(slots[S.slot] || '') + '" placeholder="Type a chord, e.g. F#m7, then Enter" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next"></div>';
     const R = S.flat ? FLAT : SHARP;
     h += '<div class="keys roots">' + R.map(r => '<button data-r="' + r + '"' + (r === S.kp.root ? ' class="on"' : '') + '>' + pretty(r) + '</button>').join('') + '</div>';
-    if (S.bassMode) h += '<div class="keys bass"><button class="q' + (!S.kp.bass ? ' on' : '') + '" data-b="">none</button>' + R.map(r => '<button class="q' + (r === S.kp.bass ? ' on' : '') + '" data-b="' + r + '">/' + pretty(r) + '</button>').join('') + '</div>';
-    else h += '<div class="keys quals">' + QUALS.map(q => '<button class="q' + (q === S.kp.q && S.kp.root ? ' on' : '') + '" data-q="' + q + '">' + (q || 'maj') + '</button>').join('') + '</div>';
-    h += '<div class="krow"><button data-k="prev">‹ Bar</button><button data-k="next">Bar ›</button><button data-k="bassmode"' + (S.bassMode ? ' class="on"' : '') + '>/ Bass</button><button data-k="flat">♯/♭</button><button data-k="same" aria-label="Repeat previous chord">%</button><button data-k="type"' + (S.typeMode ? ' class="on"' : '') + ' aria-label="Type with the device keyboard">⌨</button><button data-k="clear" class="clr">⌫</button></div>';
+    const bassRow = '<div class="keys bass"><button class="q' + (!S.kp.bass ? ' on' : '') + '" data-b="">no bass</button>' + R.map(r => '<button class="q' + (r === S.kp.bass ? ' on' : '') + '" data-b="' + r + '">/' + pretty(r) + '</button>').join('') + '</div>';
+    const qualRow = '<div class="keys quals">' + (ext ? QUALS_X : QUALS).map(q => '<button class="q' + (q === S.kp.q && S.kp.root ? ' on' : '') + '" data-q="' + q + '">' + (q || 'maj') + '</button>').join('') + '</div>';
+    if (ext) h += qualRow + bassRow; else h += S.bassMode ? bassRow : qualRow;
+    h += '<div class="krow" style="--kc:' + (ext ? 6 : 7) + '"><button data-k="prev">‹ Bar</button><button data-k="next">Bar ›</button>' + (ext ? '' : '<button data-k="bassmode"' + (S.bassMode ? ' class="on"' : '') + '>/ Bass</button>') + '<button data-k="flat">♯/♭</button><button data-k="same" aria-label="Repeat previous chord">%</button><button data-k="type"' + (S.typeMode ? ' class="on"' : '') + ' aria-label="Type with the device keyboard">⌨</button><button data-k="clear" class="clr">⌫</button></div>';
     return h;
   }
   function paintKp() {
@@ -422,8 +572,8 @@
     const wide = document.body.classList.contains('wide');
     const typing = document.activeElement && document.activeElement.id === 'kpText';
     const fill = (el, html) => { if (!el) return; if (typing) { const keep = $('#kpText', el); if (keep) { const tmp = document.createElement('div'); tmp.innerHTML = html; const nt = $('#kpText', tmp); if (nt) nt.replaceWith(keep); el.innerHTML = ''; while (tmp.firstChild) el.appendChild(tmp.firstChild); return; } } el.innerHTML = html; };
-    if (S.dock && !wide) { fill($('#dockBody'), kpHTML(false)); sizeDock(); }
-    const w = $('#kpWide'); if (w) fill(w, ok ? kpHTML(true) : '');
+    if (S.dock && !wide) { $('#dock').classList.toggle('full', !!S.dockFull); fill($('#dockBody'), kpHTML(S.dockFull ? 'full' : 'half')); sizeDock(); }
+    const w = $('#kpWide'); if (w) fill(w, ok ? kpHTML('side') : '');
     if (typing) { const t = $('#kpText'); const sb2 = selBar(); if (t && sb2) { const v = slotsOf(sb2.bar)[S.slot] || ''; if (t.value !== v && !S.typingInput) t.value = v; } }
   }
   function sizeDock() { const d = $('#dock'); const h = d.offsetHeight; document.documentElement.style.setProperty('--dockh', h + 'px'); }
@@ -431,10 +581,11 @@
     const el = $('.bar[data-bid="' + CSS.escape(S.sel || '') + '"]'); const v = $('#v-chart'); if (!el || !v) return;
     const vr = v.getBoundingClientRect(), er = el.getBoundingClientRect();
     let bottom = vr.bottom; if (S.dock) { const dr = $('#dock').getBoundingClientRect(); bottom = Math.min(bottom, dr.top); }
+    const sbar = $('#selbarHost .selbar'); if (sbar) bottom = Math.min(bottom, sbar.getBoundingClientRect().top);
     if (er.bottom > bottom - 12) v.scrollTop += er.bottom - bottom + 24; else if (er.top < vr.top + 8) v.scrollTop -= vr.top - er.top + 24;
   }
-  function openDock() { S.dock = true; $('#dock').classList.add('on'); document.body.classList.add('dockopen'); paintKp(); ensureVisible(); }
-  function closeDock() { S.dock = false; $('#dock').classList.remove('on'); document.body.classList.remove('dockopen'); document.documentElement.style.removeProperty('--dockh'); }
+  function openDock() { S.dock = true; $('#dock').classList.add('on'); $('#dock').classList.toggle('full', !!S.dockFull); document.body.classList.add('dockopen'); paintKp(); ensureVisible(); }
+  function closeDock() { S.dock = false; $('#dock').classList.remove('on', 'dragging'); $('#dock').style.height = ''; document.body.classList.remove('dockopen'); document.documentElement.style.removeProperty('--dockh'); }
   function openKeypad() {
     if (!canEdit()) { toast('View only: you can’t edit this song.'); return; }
     if (S.view !== 'chart') showView('chart');
@@ -442,7 +593,7 @@
     if (!document.body.classList.contains('wide')) openDock(); else paintKp();
   }
   function applyKp() { if (!S.sel) return; S.typing = false; setSlotText(S.sel, S.slot, chordStr(S.kp)); buzz(6); }
-  function setSel(bid, slot, quiet) { S.sel = bid; S.slot = slot || 0; S.typing = false; render(); ensureVisible(); if (!quiet) buzz(5); }
+  function setSel(bid, slot, quiet) { S.sel = bid; S.slot = slot || 0; S.typing = false; if (!S.keepAnchor) { S.anchor = null; S.selKind = 'bars'; S.rangeMode = false; } render(); ensureVisible(); if (!quiet) buzz(5); }
   function moveBar(dir, create) {
     const ids = allBids(); if (!ids.length) return; let i = ids.indexOf(S.sel); if (i < 0) i = dir > 0 ? -1 : 0; let n = i + dir;
     if (n >= ids.length) {
@@ -491,19 +642,21 @@
       if (l === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
       else if (l === 'y') { e.preventDefault(); redo(); }
       else if (l === 's') { e.preventDefault(); e.shiftKey ? openSave() : saveNow(); }
-      else if (S.view === 'chart' && S.sel && canEdit() && (l === 'c' || l === 'x' || l === 'v')) { e.preventDefault(); barOp(l === 'c' ? 'copy' : l === 'x' ? 'cut' : 'paste-after'); if (S.sel && l !== 'c') setSel(S.sel, S.slot, true); }
+      else if (S.view === 'chart' && S.sel && canEdit() && (l === 'c' || l === 'x' || l === 'v' || l === 'd')) { e.preventDefault(); selOp(l === 'c' ? 'copy' : l === 'x' ? 'cut' : l === 'd' ? 'dup' : 'paste-after'); }
       return;
     }
-    if (k === 'Escape') { closeSheets(); closeDock(); return; }
+    if (k === 'Escape') { if (S.anchor || S.rangeMode || S.selKind === 'lines') { selectGroup('desel'); return; } closeSheets(); closeDock(); return; }
     if (e.altKey || S.view !== 'chart' || !S.cur || !S.cur.song || !canEdit()) return;
     if ($('#auth.on') || document.querySelector('.sheet.on')) return;
     const eat = () => { e.preventDefault(); const a = document.activeElement; if (a && a.tagName === 'BUTTON') a.blur(); };
+    if (e.shiftKey && S.sel && /^Arrow(Right|Left|Down|Up)$/.test(k)) { eat(); if (!S.anchor) S.anchor = S.sel; S.keepAnchor = true; if (k === 'ArrowRight') moveBar(1, false); else if (k === 'ArrowLeft') moveBar(-1); else if (k === 'ArrowDown') moveLine(1); else moveLine(-1); S.keepAnchor = false; return; }
     if (k === 'ArrowRight' || k === ' ' || k === 'Enter') { eat(); moveBar(1, true); return; }
     if (k === 'ArrowLeft') { eat(); moveBar(-1); return; }
     if (k === 'ArrowDown') { eat(); moveLine(1); return; }
     if (k === 'ArrowUp') { eat(); moveLine(-1); return; }
     if (k === 'Tab') { eat(); moveSlot(e.shiftKey ? -1 : 1); return; }
     if (!S.sel) { if (!/^[A-Ga-g]$/.test(k)) return; }
+    if ((k === 'Backspace' || k === 'Delete') && S.sel && (S.anchor || S.selKind === 'lines') && rangeIds().length > 1) { eat(); selOp('clear'); return; }
     if (k === 'Backspace') { eat(); const sb = selBar(); if (!sb) return; const cur = slotsOf(sb.bar)[S.slot] || ''; if (cur) { setSlotText(S.sel, S.slot, cur.slice(0, -1), S.typing); S.typing = true; } else moveBar(-1); return; }
     if (k === 'Delete') { eat(); setSlotText(S.sel, S.slot, ''); S.typing = false; return; }
     if (k.length === 1 && typeChar(k)) eat();
@@ -627,7 +780,7 @@
     const c = S.cur; if (!c || !c.song) return; const clean = C.ccsStrip(c.song); const name = ((clean.title || 'chart').replace(/[^\w\- ]+/g, '').trim() || 'chart') + '.json';
     const blob = new Blob([JSON.stringify(clean, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); toast('Downloaded ' + name);
   }
-  function openMore() { $('#moreActs').innerHTML = '<button data-act="save"><i class="fas fa-floppy-disk"></i><span>Save</span></button><button data-act="saveas"><i class="fas fa-copy"></i><span>Save as…</span></button>' + toolButtons().replace('<button data-act="saveas"><i class="fas fa-copy"></i><span>Save as…</span></button>', '') + '<button data-act="keys"><i class="fas fa-keyboard"></i><span>Chords</span></button>'; openSheet('#sheetMore'); }
+  function openMore() { $('#moreActs').innerHTML = '<button data-act="save"><i class="fas fa-floppy-disk"></i><span>Save</span></button><button data-act="saveas"><i class="fas fa-copy"></i><span>Save as…</span></button>' + toolButtons().replace('<button data-act="saveas"><i class="fas fa-copy"></i><span>Save as…</span></button>', '') + '<button data-act="keys"><i class="fas fa-keyboard"></i><span>Chords</span></button><div class="legend" style="grid-column:1/-1;text-align:center;margin:6px 0 0">Facelift ' + VERSION + '</div>'; openSheet('#sheetMore'); }
   async function doAct(a) {
     if (a === 'autokeys') { S.autoKeys = !S.autoKeys; try { localStorage.setItem('ccs_autokeys', S.autoKeys ? '1' : '0'); } catch (e) {} $('#v-you').innerHTML = youHTML(); return; }
     if (a === 'save') { closeSheets(); saveNow(); }
@@ -637,7 +790,7 @@
     else if (a === 'more') openMore();
     else if (a === 'keys') { closeSheets(); openKeypad(); }
     else if (a === 'info') { closeSheets(); setTimeout(openInfo, 60); }
-    else if (a === 'gig') { closeSheets(); if (window.__fl.gigOpen) window.__fl.gigOpen(); else toast('Gig mode is loading…'); }
+    else if (a === 'gig') { closeSheets(); if (window.__fl.gigStart) window.__fl.gigStart(); else if (window.__fl.gigOpen) window.__fl.gigOpen(); else toast('Gig mode is loading…'); }
     else if (a === 'props') { closeSheets(); if (!S.sel) { toast('Tap a bar first.'); return; } if (window.__fl.barProps) window.__fl.barProps(); }
     else if (a === 'ink') { S.ink.on = !S.ink.on; if (S.ink.on) S.ink.seen = true; closeSheets(); render(); toast(S.ink.on ? 'Pencil: draw with finger or mouse too. Pencil always draws.' : 'Finger drawing off. Pencil still draws.'); }
     else if (a === 'midi') { closeSheets(); await midiSet(!S.midi.on); }
@@ -645,7 +798,7 @@
 
   /* ------------------------------------------------------------ views + events */
   function showView(v) {
-    S.view = v; $$('.view').forEach(e => e.classList.toggle('on', e.id === 'v-' + v));
+    S.view = v; $$('.view').forEach(e => e.classList.toggle('on', e.id === 'v-' + v)); { const sbh = $('#selbarHost'); if (sbh) sbh.style.display = v === 'chart' ? '' : 'none'; }
     $$('#tabs button').forEach((b, i) => { const on = b.dataset.v === v; if (on) { b.setAttribute('aria-current', 'page'); $('#tabInd').style.transform = 'translateX(' + (i * 100) + '%)'; } else b.removeAttribute('aria-current'); });
     if (v === 'lib') $('#v-lib').innerHTML = libHTML(false);
     if (v === 'set') { if (window.__fl.onSetlistView) window.__fl.onSetlistView(); else $('#v-set').innerHTML = soonHTML('Setlists', 'S4', 'Loading…'); }
@@ -653,21 +806,21 @@
     $('#kbBtn').style.display = (v === 'chart' && S.cur && S.cur.song && canEdit()) ? '' : 'none';
   }
   function selectBar(bid, slot) {
-    S.sel = bid; S.slot = slot || 0; S.typing = false; render();
+    S.sel = bid; S.slot = slot || 0; S.typing = false; S.anchor = null; S.selKind = 'bars'; S.rangeMode = false; render();
     const el = $('.bar[data-bid="' + CSS.escape(bid) + '"]'); if (!el) return;
     $$('.bartools').forEach(x => x.remove());
     ensureVisible();
     if (!canEdit() || S.dock || document.body.classList.contains('wide')) return;
     const bt = document.createElement('div'); bt.className = 'bartools';
-    bt.innerHTML = '<button data-op="left" aria-label="Move left">←</button><button data-op="right" aria-label="Move right">→</button><button data-op="copy" aria-label="Copy"><i class="fas fa-copy"></i></button><button data-op="cut" aria-label="Cut"><i class="fas fa-scissors"></i></button><button data-op="more" aria-label="More">⋯</button>';
+    bt.innerHTML = '<button data-op="left" aria-label="Move left">←</button><button data-op="right" aria-label="Move right">→</button><button data-op="copy" aria-label="Copy"><i class="fas fa-copy"></i></button><button data-op="cut" aria-label="Cut"><i class="fas fa-scissors"></i></button><button data-op="range" aria-label="Select several bars"><i class="fas fa-arrows-left-right"></i></button><button data-op="more" aria-label="More">⋯</button>';
     const row = el.parentElement, idx = [...row.children].indexOf(el);
     if (idx === 0) bt.style.left = '0'; else if (idx === row.children.length - 1) bt.style.right = '0'; else { bt.style.left = el.offsetLeft + el.offsetWidth / 2 + 'px'; bt.style.transform = 'translateX(-50%)'; }
     row.appendChild(bt); buzz(6);
   }
   function openBarSheet() {
-    const sb = selBar(); if (!sb) return; $('#sbT').textContent = 'Bar ' + (allBids().indexOf(S.sel) + 1);
-    const A = [['keys', 'Chords', '<i class="fas fa-keyboard"></i>'], ['copy', 'Copy', '<i class="fas fa-copy"></i>'], ['cut', 'Cut', '<i class="fas fa-scissors"></i>'], ['paste-after', 'Paste after', '<i class="fas fa-paste"></i>'], ['paste-before', 'Paste before', '<i class="fas fa-paste"></i>'], ['insert-after', 'Insert after', '<i class="fas fa-plus"></i>'], ['insert-before', 'Insert before', '<i class="fas fa-plus"></i>'], ['delete', 'Delete', '<i class="fas fa-trash"></i>']];
-    $('#barActions').innerHTML = A.map(a => '<button data-op="' + a[0] + '"' + (a[0] === 'delete' ? ' class="d"' : '') + '>' + a[2] + '<span>' + a[1] + '</span></button>').join(''); openSheet('#sheetBar');
+    const sb = selBar(); if (!sb) return; $('#sbT').textContent = selSummary().label;
+    const first = '<div class="actions c4" style="margin-bottom:8px"><button data-op="keys"><i class="fas fa-keyboard"></i><span>Chords</span></button></div>';
+    $('#barActions').innerHTML = editPanelHTML({ cols: 4, sheet: true }); $('#barActions').className = 'editpanel'; openSheet('#sheetBar');
   }
   function openInfo() {
     const s = S.cur && S.cur.song; if (!s) return; if (!canEdit()) { toast('View only: you can’t edit this song.'); return; }
@@ -690,11 +843,14 @@
     openSheet('#sheetSec');
   }
   function openLibSheet(id) { if (window.__fl.libSheet) window.__fl.libSheet(id); }
+  function openDraftSheet() { if (window.__fl.draftSheet) window.__fl.draftSheet(); }
+  function focusTitle() { showView('chart'); const i = $('.h1in'); if (i) { $('#v-chart').scrollTop = 0; i.focus(); try { i.select(); } catch (x) {} } }
   const HOOKS = [];
   let confirmFn = null;
   function ask(msg, yes) { const t = $('#toast'); confirmFn = yes; $('#slT').textContent = msg; $('#libActions').innerHTML = '<button data-lo="no"><i class="fas fa-xmark"></i><span>Cancel</span></button><span></span><button class="d" data-lo="yes"><i class="fas fa-check"></i><span>Yes</span></button>'; openSheet('#sheetLib'); }
 
   document.addEventListener('click', async e => {
+    if (e.target.closest('.ttl') && !e.target.closest('#gig')) { focusTitle(); return; }
     const t = e.target.closest('button,.bar,.scrim,a,[data-sec]'); if (!t) return;
     if (t.id === 'scrim') { closeSheets(); return; }
     if (t.tagName === 'A') return;
@@ -719,8 +875,10 @@
     if (d.sec != null) { openSecSheet(+d.sec); return; }
     if (d.addline != null) { addLine(+d.addline); return; }
     if (d.addsec) { addSection(); return; }
-    if (t.classList.contains('bar')) { if (Date.now() - penTapAt < 600) return; const sl = e.target.closest('.slot'); if (canEdit() && S.autoKeys && !document.body.classList.contains('wide') && !S.dock) openDock(); selectBar(t.dataset.bid, sl ? +sl.dataset.slot : 0); return; }
-    if (d.op) { if (d.op === 'more') { openBarSheet(); return; } if (d.op === 'keys') { closeSheets(); setTimeout(openKeypad, 120); return; } const was = $('#sheetBar').classList.contains('on'); barOp(d.op); if (was) closeSheets(); if (S.sel) selectBar(S.sel, S.slot); return; }
+    if (t.classList.contains('bar')) { if (Date.now() - penTapAt < 600 || Date.now() - dragSelAt < 350) return; const sl = e.target.closest('.slot'); if (canEdit() && S.sel && (e.shiftKey || S.rangeMode)) { extendRange(t.dataset.bid); return; } if (canEdit() && S.autoKeys && !document.body.classList.contains('wide') && !S.dock) openDock(); selectBar(t.dataset.bid, sl ? +sl.dataset.slot : 0); return; }
+    if (d.op) { doOp(d.op, !!t.closest('#sheetBar')); return; }
+    if (d.dk) { S.dockTab = d.dk; paintKp(); return; }
+    if (d.sk) { selectGroup('kind-' + d.sk); return; }
     if (d.r != null && t.closest('.kp')) { S.kp = { root: d.r, q: S.kp.q && S.kp.root ? S.kp.q : '', bass: '' }; applyKp(); return; }
     if (d.q != null && t.classList.contains('q') && t.closest('.kp')) { if (!S.kp.root) { toast('Pick a root note first.'); return; } S.kp.q = d.q; applyKp(); return; }
     if (d.b != null && t.closest('.kp')) { if (!S.kp.root) { toast('Pick a root note first.'); return; } S.kp.bass = d.b; applyKp(); return; }
@@ -749,6 +907,7 @@
     if (d.goauth) { S.authForce = true; S.authMode = 'signin'; paintAuth(); return; }
     if (d.signout) { try { await fb().signOut(fb().auth); } catch (x) { toast(C.friendlyError(x)); } return; }
     if (d.lm) { openLibSheet(d.lm); return; }
+    if (d.dm) { openDraftSheet(); return; }
     if (d.newsong) { if (window.__fl.newSong) { window.__fl.newSong(); return; } try { const id = await createSong(C.getFreshSong()); openCloud(id); toast('New song created'); } catch (x) { toast(C.friendlyError(x)); } return; }
     if (d.draft) { openDraft(); return; }
     if (d.song) { openCloud(d.song); return; }
@@ -761,7 +920,7 @@
   document.addEventListener('change', e => {
     const t = e.target; if (t.id === 'sortSel') { S.sort = t.value; try { localStorage.setItem('ccs_sort', S.sort); } catch (x) {} paintLists(); return; }
     if (!t.dataset) return;
-    if (t.dataset.fld) { const k = t.dataset.fld; mutate(s => { s[k] = k === 'title' ? t.value.toUpperCase() : t.value; }); }
+    if (t.dataset.fld) { const k = t.dataset.fld; mutate(s => { s[k] = k === 'title' ? t.value.toUpperCase() : k === 'capo' ? (Number(t.value) || 0) : t.value; }); }
     else if (t.dataset.secname != null) { const si = +t.dataset.secname; mutate(s => { if (s.sections[si]) s.sections[si].name = t.value; }); }
   });
   document.addEventListener('keydown', e => {
@@ -775,12 +934,35 @@
     if (t.dataset && t.dataset.f) { const k = t.dataset.f; mutate(s => { s[k] = k === 'capo' ? (Number(t.value) || 0) : t.value; }, { noHist: false }); return; }
     return;
   });
+  // mouse: press on a bar and drag over others to select a range
+  let dragSelAt = 0, msel = null;
+  document.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button !== 0 || S.ink.on) return; const b = e.target.closest && e.target.closest('.bar'); if (!b || !canEdit() || !S.cur || e.target.closest('#gig')) return; msel = { bid: b.dataset.bid, moved: false }; });
+  document.addEventListener('pointermove', e => {
+    if (!msel || e.pointerType !== 'mouse' || !(e.buttons & 1)) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY); const b = el && el.closest && el.closest('.bar'); if (!b) return;
+    if (!msel.moved) { if (b.dataset.bid === msel.bid) return; msel.moved = true; S.sel = msel.bid; S.anchor = msel.bid; S.selKind = 'bars'; S.rangeMode = false; clearTimeout(lp); lp = null; }
+    if (b.dataset.bid !== S.sel) { S.sel = b.dataset.bid; S.slot = 0; render(); }
+  });
+  document.addEventListener('pointerup', () => { if (msel && msel.moved) dragSelAt = Date.now(); msel = null; });
+  // after the keypad handle moves, swallow the click the browser sends to whatever is now under the finger
+  let ghostUntil = 0;
+  document.addEventListener('click', e => { if (Date.now() < ghostUntil) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  // dock: drag the handle to expand / shrink, tap it to toggle
+  (function () {
+    const dock = $('#dock'); if (!dock) return; let dg = null;
+    dock.addEventListener('pointerdown', e => { const g = e.target.closest('.dgrab'); if (!g) return; dg = { y0: e.clientY, h0: dock.offsetHeight, moved: 0, dy: 0, id: e.pointerId }; try { g.setPointerCapture(e.pointerId); } catch (x) {} dock.classList.add('dragging'); });
+    dock.addEventListener('pointermove', e => { if (!dg || e.pointerId !== dg.id) return; const dy = dg.y0 - e.clientY; dg.dy = dy; dg.moved = Math.max(dg.moved, Math.abs(dy)); if (dg.moved < 5) return; const h = Math.max(150, Math.min(innerHeight * .92, dg.h0 + dy)); dock.style.height = h + 'px'; document.documentElement.style.setProperty('--dockh', h + 'px'); });
+    const end = e => { if (!dg || e.pointerId !== dg.id) return; const g = dg; dg = null; ghostUntil = Date.now() + 300; dock.classList.remove('dragging'); dock.style.height = '';
+      if (g.moved < 6) S.dockFull = !S.dockFull; else if (g.dy > 40) S.dockFull = true; else if (g.dy < -40) { if (S.dockFull) S.dockFull = false; else { closeDock(); return; } }
+      try { localStorage.setItem('ccs_dockfull', S.dockFull ? '1' : '0'); } catch (x) {} paintKp(); ensureVisible(); };
+    dock.addEventListener('pointerup', end); dock.addEventListener('pointercancel', end);
+  })();
   // long-press / right-click: bar actions sheet on the chart, options sheet in the library
   let lp = null, sx = 0, sy = 0;
-  document.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; const b = e.target.closest('.bar'), it = e.target.closest('.item[data-song]'); if (b || it) lp = setTimeout(() => { lp = null; buzz(22); if (b) { selectBar(b.dataset.bid, 0); openBarSheet(); } else openLibSheet(it.dataset.song); }, 480); });
+  document.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; if (e.target.closest('#gig')) return; const b = e.target.closest('.bar'), it = e.target.closest('.item[data-song],.item[data-draft]'); if ((b && !e.shiftKey) || it) lp = setTimeout(() => { lp = null; buzz(22); if (b) { if (S.anchor || S.selKind === 'lines') { S.sel = b.dataset.bid; render(); } else selectBar(b.dataset.bid, 0); openBarSheet(); } else if (it.dataset.song) openLibSheet(it.dataset.song); else openDraftSheet(); }, 480); });
   document.addEventListener('pointermove', e => { if (lp && (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10)) { clearTimeout(lp); lp = null; } });
   ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => { clearTimeout(lp); lp = null; }));
-  document.addEventListener('contextmenu', e => { const b = e.target.closest('.bar'), it = e.target.closest('.item[data-song]'); if (b) { e.preventDefault(); selectBar(b.dataset.bid, 0); openBarSheet(); } else if (it) { e.preventDefault(); openLibSheet(it.dataset.song); } });
+  document.addEventListener('contextmenu', e => { if (e.target.closest('#gig')) return; const b = e.target.closest('.bar'), it = e.target.closest('.item[data-song],.item[data-draft]'); if (b) { e.preventDefault(); if (!(S.anchor && !S.rangeMode)) selectBar(b.dataset.bid, 0); openBarSheet(); } else if (it) { e.preventDefault(); if (it.dataset.song) openLibSheet(it.dataset.song); else openDraftSheet(); } });
   document.addEventListener('keydown', onKey);
   window.addEventListener('beforeunload', () => saveDraftNow());
   bindInk();
@@ -802,6 +984,6 @@
     if (window.ccsFb || window.ccsFbFailed) start(); else { window.addEventListener('ccsfb', start, { once: true }); setTimeout(start, 6500); }
   }
   window.__ccsFacelift = { S, VERSION };
-  window.__fl = Object.assign(window.__fl || {}, { S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, saveNow, openInfo });
+  window.__fl = Object.assign(window.__fl || {}, { S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
   boot();
 })();
