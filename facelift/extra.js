@@ -409,17 +409,27 @@
       '<div class="panel-h">Chart style</div><div class="chiprow">' + window.CCSSET.STYLES.map(s => '<button data-st="style:' + s[0] + '"' + (window.CCSSET.get().style === s[0] ? ' class="on"' : '') + '>' + s[1] + '</button>').join('') + '</div>' +
       '<div class="panel-h">Chord notation</div>' + chips('mode', M.CCS_NOTATIONS.map(n => [n[0], n[2] + ' (' + n[1] + ')']), v.mode) +
       '<div class="panel-h">Instrument</div>' + chips('instr', Object.keys(M.CCS_INSTR).map(k => [k, M.CCS_INSTR[k].short]), v.instr) + '<div class="legend" style="padding:2px 2px 0">' + esc(v.mode !== 'standard' ? 'Instrument view works with letter notation.' : M.CCS_INSTR[v.instr].label) + '</div>' +
+      '<div class="panel-h">Capo' + (+(S.cur && S.cur.song && S.cur.song.capo) ? ' ' + S.cur.song.capo : '') + '</div>' + F.capoChips(S.cur && S.cur.song) +
+      '<div class="panel-h">Transpose (this song, this device only)</div><div class="rowline" style="border:0;gap:8px"><button class="mini-btn" data-vw="tr" data-v="-1" style="flex:1">− semitone</button><b style="min-width:84px;text-align:center">' + (F.viewTr() > 0 ? '+' : '') + F.viewTr() + (S.cur && S.cur.song && S.cur.song.key ? ' → ' + esc(M.ccsTransposeKey(S.cur.song.key, F.viewTr())) : '') + '</b><button class="mini-btn" data-vw="tr" data-v="1" style="flex:1">+ semitone</button></div><div class="legend" style="padding:2px 2px 0">Only changes what you see (and what you print or share from here). To change the song itself, use Song details → Transpose.</div>' +
       '<div class="panel-h">Chord style</div>' + chips('style', [['std', 'Cmaj7 Cm7'], ['jazz', 'CΔ7 C-7'], ['words', 'Cmaj7 Cmin7']], v.style) +
       '<div class="panel-h">Easy mode</div>' + chips('simplify', [['0', 'Off'], ['1', 'Simplify extensions']], v.simplify ? '1' : '0') +
-      '<div class="legend" style="padding:6px 2px 0">' + ((Number(S.cur && S.cur.song && S.cur.song.capo) || 0) ? 'Capo ' + S.cur.song.capo + ' is set, so letter chords are shown as capo shapes.' : 'Capo: set it in the Capo box on the chart page.') + '</div>' +
+      '<div class="legend" style="padding:6px 2px 0">' + (S.cur && S.cur.song && !(+S.cur.song.capo) ? 'Capo: set the number in the Capo box on the chart page.' : '') + '</div>' +
       '<button class="btn alt" data-vw="reset" style="margin-top:8px">Reset to normal</button><button class="btn" data-vw="done" style="margin-top:6px">Done</button>';
     openSheet('#sheetView');
   }
+  /* capo mode: shapes = capo number and chords shown as shapes; label = only the capo number, chords stay as written */
+  F.capoChips = function (s) {
+    const cur = (s && s.capoMode) || '', def = window.CCSSET.get().capoMode || 'shapes', ed = F.canEdit();
+    const b = (v, l) => '<button data-cm="' + v + '"' + (cur === v ? ' class="on"' : '') + (ed ? '' : ' disabled') + '>' + l + '</button>';
+    return '<div class="chiprow">' + b('shapes', 'Shapes') + b('label', 'Number only') + b('', 'App default (' + (def === 'label' ? 'number only' : 'shapes') + ')') + '</div><div class="legend" style="padding:2px 2px 0">' +
+      (((cur || def) === 'label') ? 'Chords stay exactly as written; the capo number is only shown.' : 'Chords are shown as capo shapes (the sounding chords moved down by the capo).') + (ed ? '' : ' Only editors can change this for the song.') + '</div>';
+  };
   function viewAct(d) {
     const v = S.vw, k = d.vw;
     if (k === 'open') { closeSheets(); setTimeout(viewSheet, 120); return; }
     if (k === 'done') { closeSheets(); return; }
-    if (k === 'reset') { S.vw = { mode: 'standard', style: 'std', simplify: false, instr: 'C' }; }
+    if (k === 'reset') { S.vw = { mode: 'standard', style: 'std', simplify: false, instr: 'C' }; F.setViewTr(0); }
+    else if (k === 'tr') F.setViewTr(F.viewTr() + Number(d.v));
     else if (k === 'simplify') v.simplify = d.v === '1'; else if (k === 'mode') v.mode = d.v; else if (k === 'style') v.style = d.v; else if (k === 'instr') v.instr = d.v;
     F.vwSave(); F.render(); viewSheet();
   }
@@ -574,7 +584,7 @@
     let song = G.cache[it.songId];
     if (!song) { try { const f = fb(); const sn = await f.getDoc(f.doc(f.db, SONGS, it.songId)); if (sn.exists()) { song = C.sanitizeSong(JSON.parse(sn.data().content), C.getFreshSong); G.cache[it.songId] = song; } } catch (e) {} }
     if (!G.on || G.idx !== idx) return;
-    G.song = song || null; if (F.audioSongChanged) F.audioSongChanged(); if (!song) G.err = 'Can’t open “' + it.title + '”. You may no longer have access, or you are offline.'; G.capo = it.capo != null ? it.capo : (song ? song.capo : 0);
+    G.sid = it.songId || ''; G.song = song || null; if (F.audioSongChanged) F.audioSongChanged(); if (!song) G.err = 'Can’t open “' + it.title + '”. You may no longer have access, or you are offline.'; G.capo = it.capo != null ? it.capo : (song ? song.capo : 0);
   }
   function gbar(b, bi, line) {
     const l = b.leftBar == null ? '|' : b.leftBar, r = b.rightBar || ''; const EDG = F.barEdges(b, line[bi + 1], bi === 0); const pb = line[bi - 1]; if (pb) { const t = F.edgeType(pb.rightBar || '', l); if (t === 'sr' || t === 'rr') EDG.cls += ' pl'; }
@@ -635,7 +645,7 @@
     syncLabel();
   }
   /* the practice audio's playhead asks Gig to show the page that holds the playing bar */
-  F.gigSong = () => (G.on ? G.song : null);
+  F.gigSong = () => (G.on ? G.song : null); F.gigCapo = () => G.capo; F.gigSid = () => G.sid;
   F.gigFollow = bid => { if (!G.on || !G.blocks || !G.pages || (G.song && G.song.pdfRef)) return false; const bi = G.blocks.findIndex(h => String(h).indexOf('data-bid="' + bid + '"') >= 0); if (bi < 0) return false; const k = G.pages.findIndex(p => p.includes(bi)); if (k < 0) return false; if (k !== G.page) { G.page = k; gigPaint(); } return true; };
   async function paintGigScore(stage, song) {
     const cells = [...stage.querySelectorAll('.gscore')]; const per = Math.max(1, cells.length); const tok = (G.sTok = (G.sTok || 0) + 1);
@@ -921,6 +931,7 @@
     return '<div class="card"><h3>Chart style</h3><div class="stylegrid">' + window.CCSSET.STYLES.map(s => '<button data-st="style:' + s[0] + '" class="stylecard' + (st.style === s[0] ? ' on' : '') + '">' + stylePreview(s[0]) + '<b>' + s[1] + '</b><small>' + s[2] + '</small></button>').join('') + '</div>' +
       '<div class="legend" style="padding:6px 12px 12px">Your chart, Gig mode thumbnails, PDF, picture and Print all follow this style.</div></div>' +
       '<div class="card"><h3>Appearance</h3><div class="kv"><span>App theme</span><span class="chiprow" style="margin:0">' + chip('theme', 'auto', 'Auto') + chip('theme', 'light', 'Light') + chip('theme', 'dark', 'Dark') + '</span></div>' +
+      '<div class="kv"><span>Capo default</span><span class="chiprow" style="margin:0">' + chip('capoMode', 'shapes', 'Shapes') + chip('capoMode', 'label', 'Number only') + '</span></div><div class="legend" style="padding:0 12px 6px">Shapes: the capo number is shown and chords are shown as capo shapes. Number only: chords stay as written. Each song can override this in View.</div>' +
       '<div class="kv"><span>Chord notation, instrument, simplify</span><button class="chip" data-vw="open">Open View</button></div></div>' +
       '<div class="card"><h3>Print &amp; export</h3><div class="kv"><span>Paper size</span><span class="chiprow" style="margin:0">' + chip('paper', 'a4', 'A4') + chip('paper', 'letter', 'Letter') + '</span></div>' +
       '<div class="kv"><span>Bar numbers on printouts</span><button class="chip" data-st="barNums:' + (st.barNums ? 'off' : 'on') + '">' + (st.barNums ? 'On' : 'Off') + '</button></div>' +
@@ -967,6 +978,7 @@
     if (d.io && t.tagName === 'BUTTON') { ioAct(d.io); return true; }
     if (d.qs && t.tagName === 'BUTTON') { qsAct(d.qs); return true; }
     if (d.st && t.tagName === 'BUTTON') { stAct(d.st); return true; }
+    if (d.cm != null && t.tagName === 'BUTTON') { if (!F.canEdit()) return true; F.mutate(s => { if (d.cm) s.capoMode = d.cm; else delete s.capoMode; }); F.render(); if ($('#sheetView.on')) viewSheet(); else if ($('#sheetInfo.on')) { const h = $('#capoModeBox'); if (h) h.innerHTML = F.capoChips(F.S.cur.song); } return true; }
     if (d.tagrm != null && t.tagName === 'BUTTON') { tagSet(c => c.filter(x => x.toLowerCase() !== d.tagrm.toLowerCase())); return true; }
     if (d.tagadd != null && t.tagName === 'BUTTON') { tagSet(c => c.concat([d.tagadd])); return true; }
     if (d.tag != null && t.closest('.tagrow')) { if (!d.tag) F.S.tagSel = []; else { const k = d.tag.toLowerCase(), cur = F.S.tagSel || []; F.S.tagSel = cur.some(x => x.toLowerCase() === k) ? cur.filter(x => x.toLowerCase() !== k) : cur.concat([d.tag]); } F.paintLists(); return true; }

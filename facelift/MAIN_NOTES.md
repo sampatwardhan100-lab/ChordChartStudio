@@ -6,3 +6,5 @@
 - Audio sync (facelift 7C): marks[] on a track = start time (s) of each played bar, for drifting tempos; bpm + start still work as in Classic. Idea for Classic: tap-to-sync bars and the sweeping playhead.
 - Tags (facelift 7F): `song.tags` (array of strings, up to 12) lives inside the song content, so rules and sync already allow it. Classic's own save may drop it. Idea for Classic: show and filter by tags.
 - Fixed in 7F: the facelift's save cleanup used to drop `marks` on audio tracks (tap-synced bar times). `pos` on bars was already kept.
+- Capo vs transpose (facelift 7G): `song.capoMode` = 'shapes' (capo number plus shapes, like Classic) or 'label' (number only, chords unchanged); app default in Settings. View-only transpose is per song per device (`ccs_vtr`). Idea for Classic: add the same Number-only capo option; Classic always shows shapes.
+- Facelift Gig used the open chart song's capo for every setlist song; fixed in 7G.

@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.7F';
+  const VERSION = '12.0.0-alpha.7G';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -319,15 +319,28 @@
   // ---- view options (display only, the song data is never changed): notation, chord style, simplify, instrument
   const VW0 = { mode: 'standard', style: 'std', simplify: false, instr: 'C' };
   S.vw = (() => { try { return Object.assign({}, VW0, JSON.parse(localStorage.getItem('ccs_vw') || '{}')); } catch (e) { return Object.assign({}, VW0); } })();
-  const vwActive = () => S.vw.mode !== 'standard' || S.vw.style !== 'std' || S.vw.simplify || S.vw.instr !== 'C';
+  /* capo and transpose are two separate things:
+     capo = the number you put the capo on; capoMode 'shapes' also shows chord shapes relative to the capo (chords change), 'label' only shows the number (chords stay as written).
+     transpose (view) = shifts what is shown, for this song on this device only; the song itself is changed only by Song details > Transpose. */
+  const gigNow = () => !!(window.__fl.gigOn && window.__fl.gigSong && window.__fl.gigSong());
+  const activeSong = () => (gigNow() ? window.__fl.gigSong() : (S.cur && S.cur.song)) || {};
+  const capoMode = song => (song && song.capoMode) || (window.CCSSET && window.CCSSET.get().capoMode) || 'shapes';
+  const capoNum = song => Number(gigNow() && window.__fl.gigCapo ? window.__fl.gigCapo() : (song && song.capo)) || 0;
+  const capoShift = song => (capoMode(song) === 'label' ? 0 : capoNum(song));
+  const trId = () => gigNow() ? (window.__fl.gigSid && window.__fl.gigSid()) || 'gig' : (S.cur && (S.cur.id || S.cur.mode)) || 'draft';
+  const trMap = () => { try { return JSON.parse(localStorage.getItem('ccs_vtr') || '{}') || {}; } catch (e) { return {}; } };
+  const viewTr = () => Number(trMap()[trId()]) || 0;
+  function setViewTr(n) { n = Math.max(-11, Math.min(11, Math.round(n))); const m = trMap(); if (n) m[trId()] = n; else delete m[trId()]; try { localStorage.setItem('ccs_vtr', JSON.stringify(m)); } catch (e) {} }
+  const vwActive = () => S.vw.mode !== 'standard' || S.vw.style !== 'std' || S.vw.simplify || S.vw.instr !== 'C' || viewTr() !== 0;
   function vwSave() { try { localStorage.setItem('ccs_vw', JSON.stringify(S.vw)); } catch (e) {} }
   function vwChord(raw) {
-    if (!raw || !window.CCSM || !vwActive() && !(S.cur && S.cur.song && Number(S.cur.song.capo))) return raw;
-    const M = window.CCSM, song = (S.cur && S.cur.song) || {}, capo = Number(song.capo) || 0, v = S.vw; let c = raw;
+    const song = activeSong(), capo = capoShift(song), tr = viewTr();
+    if (!raw || !window.CCSM || !vwActive() && !capo) return raw;
+    const M = window.CCSM, v = S.vw; let c = raw;
     try {
-      if (v.mode === 'solfege') c = M.chordToStyle(capo > 0 ? M.transposeChordString(c, -capo) : c, song.key, 'solfege');
+      if (v.mode === 'solfege') c = M.chordToStyle(tr - capo !== 0 ? M.transposeChordString(c, tr - capo) : c, song.key, 'solfege');
       else if (v.mode !== 'standard') c = M.chordToStyle(c, song.key, v.mode);
-      else if (M.CCS_INSTR[v.instr].st - capo !== 0) c = M.ccsShiftChord(c, M.CCS_INSTR[v.instr].st - capo, song.key);
+      else if (M.CCS_INSTR[v.instr].st - capo + tr !== 0) c = M.ccsShiftChord(c, M.CCS_INSTR[v.instr].st - capo + tr, song.key);
       if (v.simplify && v.mode === 'standard') {
         const mods = ['_H', '_S', '_T', '.']; let found = ''; mods.forEach(m => { if (c.includes(m)) { found += m; c = c.replace(m, ''); } });
         c = c.split('/').map(p => { const m = p.match(/^([A-G][#b♯♭]?)(min|m(?!aj)|dim|aug|sus)?/i); return m ? m[1] + (m[2] ? m[2].toLowerCase().replace('min', 'm') : '') : p; }).join('/') + found;
@@ -338,9 +351,9 @@
   }
   const fmtView = x => fmtChord(vwChord(x));
   function vwNote() {
-    if (!vwActive() && !(S.cur && S.cur.song && Number(S.cur.song.capo))) return '';
-    const v = S.vw, M = window.CCSM, bits = []; const n = (M.CCS_NOTATIONS.find(x => x[0] === v.mode) || [])[2]; if (v.mode !== 'standard') bits.push(n); if (v.instr !== 'C' && v.mode === 'standard') bits.push(v.instr + ' instruments'); if (v.style !== 'std') bits.push('chord style'); if (v.simplify) bits.push('simplified');
-    const capo = Number(S.cur.song.capo) || 0; if (capo && v.mode === 'standard') bits.push('capo ' + capo + ' shapes'); if (!bits.length) return '';
+    const sg = activeSong(); if (!vwActive() && !capoShift(sg)) return '';
+    const v = S.vw, M = window.CCSM, bits = []; const tr = viewTr(); if (tr) bits.push('transposed ' + (tr > 0 ? '+' : '') + tr); const n = (M.CCS_NOTATIONS.find(x => x[0] === v.mode) || [])[2]; if (v.mode !== 'standard') bits.push(n); if (v.instr !== 'C' && v.mode === 'standard') bits.push(v.instr + ' instruments'); if (v.style !== 'std') bits.push('chord style'); if (v.simplify) bits.push('simplified');
+    const capo = capoShift(sg); if (capo && v.mode === 'standard') bits.push('capo ' + capo + ' shapes'); if (!bits.length) return '';
     return '<div class="vwnote"><span>Showing: ' + esc(bits.join(' · ')) + '</span><button data-vw="open">Change</button></div>';
   }
   // slot marks (same codes as Classic): _H hold, _S stop, _T tie to next, '.' dotted
@@ -411,7 +424,7 @@
         '<label class="mf">Tempo<input class="mi" data-fld="tempo" value="' + esc(s.tempo || '') + '" placeholder="120" inputmode="numeric" autocomplete="off" aria-label="Tempo"></label>' +
         '<label class="mf">Time<select class="mi" data-fld="timeSignature" aria-label="Time signature">' + ['4/4', '3/4', '6/8', '2/4', '12/8', '5/4', '7/8', '2/2'].concat(['4/4', '3/4', '6/8', '2/4', '12/8', '5/4', '7/8', '2/2'].includes(s.timeSignature) || !s.timeSignature ? [] : [s.timeSignature]).map(t => '<option' + ((s.timeSignature || '4/4') === t ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select></label>' +
         '<label class="mf">Capo<select class="mi" data-fld="capo" aria-label="Capo">' + Array.from({ length: 12 }, (_, i) => '<option value="' + i + '"' + ((Number(s.capo) || 0) === i ? ' selected' : '') + '>' + (i || '–') + '</option>').join('') + '</select></label></div>';
-    } else h += '<div class="meta">' + (s.key ? 'KEY ' + esc(s.key) : 'KEY –') + ' · ♩ ' + esc(s.tempo || '–') + ' · ' + esc(s.timeSignature || '4/4') + (Number(s.capo) ? ' · CAPO ' + esc(s.capo) : '') + '</div>';
+    } else h += '<div class="meta">' + (s.key ? 'KEY ' + esc(s.key) + (viewTr() && window.CCSM ? ' → ' + esc(window.CCSM.ccsTransposeKey(s.key, viewTr())) : '') : 'KEY –') + ' · ♩ ' + esc(s.tempo || '–') + ' · ' + esc(s.timeSignature || '4/4') + (Number(s.capo) ? ' · CAPO ' + esc(s.capo) : '') + '</div>';
     s.sections.forEach((sec, si) => {
       h += '<div class="sec">' + (ed ? '<input class="secin" data-secname="' + si + '" value="' + esc(sec.name) + '" aria-label="Section name" autocomplete="off"><button class="secmenu" data-sec="' + si + '" aria-label="Section options">⋯</button>' : '<b>' + esc(sec.name) + '</b>') + '</div>';
       sec.lines.forEach((line, li) => {
@@ -941,7 +954,7 @@
     const s = S.cur && S.cur.song; if (!s) return; if (!canEdit()) { toast('View only: you can’t edit this song.'); return; }
     const F = (k, label, v, extra) => '<label>' + label + '</label><input class="fld" data-f="' + k + '" value="' + esc(v) + '" ' + (extra || '') + '>';
     $('#infoForm').innerHTML = F('title', 'Title', s.title) + F('artist', 'Artist', s.artist) + F('key', 'Key', s.key) + F('tempo', 'Tempo (BPM)', s.tempo, 'inputmode="numeric"') + F('timeSignature', 'Time signature', s.timeSignature) + F('capo', 'Capo', s.capo || 0, 'inputmode="numeric"') +
-      (window.__fl.tagsHTML ? window.__fl.tagsHTML(s) : '') + '<label>Default bars per line (new lines)</label><div class="chiprow">' + [2, 3, 4, 5, 6, 8].map(n => '<button data-bpl="' + n + '"' + ((s.barsPerLine || 4) === n ? ' class="on"' : '') + '>' + n + '</button>').join('') + '</div>' +
+      '<label>Capo shows</label><div id="capoModeBox">' + (window.__fl.capoChips ? window.__fl.capoChips(s) : '') + '</div>' + (window.__fl.tagsHTML ? window.__fl.tagsHTML(s) : '') + '<label>Default bars per line (new lines)</label><div class="chiprow">' + [2, 3, 4, 5, 6, 8].map(n => '<button data-bpl="' + n + '"' + ((s.barsPerLine || 4) === n ? ' class="on"' : '') + '>' + n + '</button>').join('') + '</div>' +
       '<label>Transpose (changes the chords)</label><div class="rowline" style="border:0"><button class="mini-btn" data-tr="-1" style="flex:1">− semitone</button><b style="min-width:54px;text-align:center" id="trKey">' + esc(s.key || '–') + '</b><button class="mini-btn" data-tr="1" style="flex:1">+ semitone</button></div>' +
       '<button class="btn" data-k="close" style="margin-top:14px">Done</button>';
     openSheet('#sheetInfo');
@@ -1136,6 +1149,6 @@
     if (window.ccsFb || window.ccsFbFailed) start(); else { window.addEventListener('ccsfb', start, { once: true }); setTimeout(start, 6500); }
   }
   window.__ccsFacelift = { S, VERSION };
-  window.__fl = Object.assign(window.__fl || {}, { paintLists, allTags, hasPos, beatsOf, slotFrac, vwNote, barEdges, edgeType, S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, vwChord, fmtView, vwActive, vwSave, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
+  window.__fl = Object.assign(window.__fl || {}, { viewTr, setViewTr, capoMode, capoNum, paintLists, allTags, hasPos, beatsOf, slotFrac, vwNote, barEdges, edgeType, S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, vwChord, fmtView, vwActive, vwSave, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
   boot();
 })();

@@ -25,3 +25,6 @@ Goal: reference-audio practice with chart sync (not a playback band), OnSong-sty
 - [ ] Import assistant (paste any chart, preview, bar split, key and tempo guess, tags, duplicates, batch)
 - [ ] iReal Pro import, AI scan of photos, batch MusicXML/MIDI, public-domain songbooks
 - [ ] Keep copyrighted charts private to the band (no bulk copying from third-party sites)
+
+## Done outside the plan
+- [x] Capo modes (shapes / number only), view-only transpose, Gig uses the right song's capo (7G)
