@@ -3,3 +3,4 @@
 - Facelift stores optional `bar.pos[]` (beats from bar start, e.g. 2.5 = "&" of 3). Classic ignores it and may drop it when it re-saves a song. Idea for Classic: draw chords at their beat and keep `pos`.
 - Classic's chart packs chords at the left of the bar; the facelift uses equal-width slots so chart, Gig and exports agree.
 - Practice audio in the facelift shares Classic's IndexedDB (`ccs_audio_v1`) and `song.audio` (id, kind, name, start, end, pitch, bpm). YouTube links are not played in the facelift yet.
+- Audio sync (facelift 7C): marks[] on a track = start time (s) of each played bar, for drifting tempos; bpm + start still work as in Classic. Idea for Classic: tap-to-sync bars and the sweeping playhead.

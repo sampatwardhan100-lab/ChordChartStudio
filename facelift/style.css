@@ -633,3 +633,15 @@ html[data-cstyle=cards] body.dark .bar:not(.sel){background:rgba(148,163,184,.16
 .aubtns{display:flex;justify-content:center;align-items:center;gap:14px;margin:10px 0}.aubtns button{width:52px;height:52px;border-radius:50%;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:16px}.aubtns small{font-size:9px;font-weight:800}.aubtns .big{width:68px;height:68px;font-size:24px;background:var(--accent);color:#fff}
 .auloop{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.auloop button{min-height:42px;border-radius:10px;background:var(--bg);font-weight:800}
 .aupitch{display:flex;align-items:center;justify-content:center;gap:14px}.aupitch button{width:44px;height:44px;border-radius:50%;background:var(--bg);font-size:20px;font-weight:800}
+
+/* audio sync: playhead, mini player, tap-sync */
+.bar.playhead{background-color:rgba(245,158,11,.16)!important;box-shadow:inset 0 0 0 2.5px #f59e0b;z-index:2}
+.bar.playhead::after{content:'';position:absolute;top:2px;bottom:2px;left:calc(var(--pp,0)*100%);width:3px;margin-left:-1px;border-radius:2px;background:#f59e0b;pointer-events:none}
+#aumini{position:fixed;left:8px;right:8px;bottom:calc(var(--tabh,66px) + var(--sab) + 8px);z-index:40;display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:16px;background:var(--surface);box-shadow:0 6px 24px rgba(15,23,42,.22);border:1px solid var(--line)}
+#aumini[hidden]{display:none}#aumini.ingig{z-index:600;bottom:12px;left:auto;right:12px;max-width:340px}
+#aumini button{min-width:36px;height:36px;border-radius:10px;background:var(--bg);font-weight:800;font-size:13px}#aumini button.on{background:#fef3c7;color:#92400e}
+#aumini .aut{font-variant-numeric:tabular-nums;font-size:12px;font-weight:700}#aumini .aun{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--ink3)}
+.auloop button.on{background:#fef3c7;color:#92400e}
+.aubpm{display:flex;gap:6px;align-items:center;margin-top:6px}.aubpm label{display:flex;gap:6px;align-items:center;font-weight:800;font-size:13px}.aubpm input{width:76px;font-size:16px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}.aubpm button{flex:1;min-height:42px;border-radius:10px;background:var(--bg);font-weight:800}
+.tapbig{width:100%;min-height:120px;border-radius:18px;background:var(--accent);color:#fff;font-size:30px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;margin:6px 0}.tapbig small{font-size:13px;font-weight:700;opacity:.85}
+body.hasmini .fab{bottom:68px}
