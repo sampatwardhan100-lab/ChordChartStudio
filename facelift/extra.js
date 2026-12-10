@@ -429,7 +429,7 @@
   function slSubscribe() {
     L.unsubs.forEach(u => { try { u(); } catch (e) {} }); L.unsubs = []; L.lists = []; L.err = '';
     const f = fb(); if (!f || !S.user) { paintSet(); return; } L.loading = true;
-    L.unsubs.push(f.onSnapshot(f.query(f.collection(f.db, SETLISTS), f.where('memberUids', 'array-contains', S.user.uid)), snap => { const l = []; snap.forEach(d => l.push({ id: d.id, ...d.data() })); l.sort((a, b) => tsMs(b.updatedAt) - tsMs(a.updatedAt)); L.lists = l; L.loading = false; L.err = ''; if (L.open) L.doc = l.find(x => x.id === L.open) || null; paintSet(); }, e => { L.loading = false; L.err = C.friendlyError(e); paintSet(); }));
+    L.unsubs.push(f.onSnapshot(f.query(f.collection(f.db, SETLISTS), f.where('memberUids', 'array-contains', S.user.uid)), snap => { const l = []; snap.forEach(d => l.push({ id: d.id, ...d.data() })); l.sort((a, b) => tsMs(b.updatedAt) - tsMs(a.updatedAt)); L.lists = l; syncRecv(); L.loading = false; L.err = ''; if (L.open) L.doc = l.find(x => x.id === L.open) || null; paintSet(); }, e => { L.loading = false; L.err = C.friendlyError(e); paintSet(); }));
   }
   async function slEdit(id, fn, extra) {
     const f = fb(); const ref = f.doc(f.db, SETLISTS, id);
@@ -574,13 +574,13 @@
     let song = G.cache[it.songId];
     if (!song) { try { const f = fb(); const sn = await f.getDoc(f.doc(f.db, SONGS, it.songId)); if (sn.exists()) { song = C.sanitizeSong(JSON.parse(sn.data().content), C.getFreshSong); G.cache[it.songId] = song; } } catch (e) {} }
     if (!G.on || G.idx !== idx) return;
-    G.song = song || null; if (!song) G.err = 'Can’t open “' + it.title + '”. You may no longer have access, or you are offline.'; G.capo = it.capo != null ? it.capo : (song ? song.capo : 0);
+    G.song = song || null; if (F.audioSongChanged) F.audioSongChanged(); if (!song) G.err = 'Can’t open “' + it.title + '”. You may no longer have access, or you are offline.'; G.capo = it.capo != null ? it.capo : (song ? song.capo : 0);
   }
   function gbar(b, bi, line) {
     const l = b.leftBar == null ? '|' : b.leftBar, r = b.rightBar || ''; const EDG = F.barEdges(b, line[bi + 1], bi === 0); const pb = line[bi - 1]; if (pb) { const t = F.edgeType(pb.rightBar || '', l); if (t === 'sr' || t === 'rr') EDG.cls += ' pl'; }
     const cls = ['bar', 'lb' + (l === '||' ? 'd' : l === '|:' ? 'r' : l === '' ? 'n' : 's'), 'rb' + (r === '||' ? 'd' : r === ':|' ? 'r' : r === '|' ? 's' : 'n')];
     const ts = b.timeSignature ? (() => { const m = String(b.timeSignature).split('/'); return '<span class="ts"><b>' + esc(m[0] || '') + '</b><b>' + esc(m[1] || '') + '</b></span>'; })() : '';
-    return '<div class="' + cls.join(' ') + EDG.cls + '">' + EDG.html + ts + (b.topText ? '<span class="tt">' + esc(b.topText) + '</span>' : '') + (r === ':|' && b.repeatCount ? '<span class="rc">' + esc(b.repeatCount) + '</span>' : '') + '<div class="slots">' + slotsOf(b).map(x => x ? '<span class="slot">' + F.fmtView(x) + '</span>' : '').join('') + '</div></div>';
+    return '<div class="' + cls.join(' ') + EDG.cls + '" data-bid="' + esc(b.bid || '') + '">' + EDG.html + ts + (b.topText ? '<span class="tt">' + esc(b.topText) + '</span>' : '') + (r === ':|' && b.repeatCount ? '<span class="rc">' + esc(b.repeatCount) + '</span>' : '') + '<div class="slots' + (F.hasPos(b) ? ' abs' : '') + '" style="--nb:' + F.beatsOf(b) + '">' + slotsOf(b).map((x, k, arr) => x ? '<span class="slot"' + (F.hasPos(b) ? ' style="--p:' + F.slotFrac(b, k, arr.length).toFixed(4) + '"' : '') + '>' + F.fmtView(x) + '</span>' : (F.hasPos(b) ? '' : '<span class="slot empty"></span>')).join('') + '</div></div>';
   }
   function gigBlocks(song) {
     const blocks = [];
@@ -600,6 +600,43 @@
     G.curScale = sc; G.pages = pages; stage.style.setProperty('--gfs', (base * sc).toFixed(1) + 'px');
     const k = pages.findIndex(p => p.includes(G.startBlock)); G.page = k >= 0 ? k : Math.min(G.page, pages.length - 1);
   }
+
+  /* ---- band sync: one device leads, the others follow (shared setlists only). Uses a `live` field on the setlist doc; chart position is sent as a bar id, so different screen sizes still land on the right page. ---- */
+  const SY = { mode: 'off', t: 0, last: '', failed: false, who: '' };
+  const syncOk = () => !!(G.on && G.sl && G.sl.id && S.user);
+  function syncLabel() {
+    const b = $('#gsync'); if (!b) return; b.style.display = G.sl && G.sl.id && S.user ? '' : 'none';
+    b.classList.toggle('on', SY.mode !== 'off'); const t = $('#gsyncT'); if (t) t.textContent = SY.mode === 'lead' ? 'Lead' : SY.mode === 'follow' ? 'Follow' : 'Off';
+    const gs = $('#gsong'); if (gs) { const base = G.sl ? 'Song ' + (G.idx + 1) + ' / ' + G.sl.items.length : ''; gs.textContent = base + (SY.mode === 'follow' ? (SY.who ? ' · Following ' + SY.who : ' · Waiting for the leader') : SY.mode === 'lead' ? ' · Leading' : ''); }
+  }
+  function curBid() { const pg = G.pages[G.page] || []; for (const i of pg) { const m = /data-bid="([^"]+)"/.exec(G.blocks[i] || ''); if (m) return m[1]; } return ''; }
+  async function livePut(live) { const f = fb(); await f.updateDoc(f.doc(f.db, SETLISTS, G.sl.id), { live }); }
+  function syncPush() {
+    if (SY.mode !== 'lead' || !syncOk()) return; clearTimeout(SY.t);
+    SY.t = setTimeout(async () => {
+      const live = { on: true, idx: G.idx, bid: curBid(), pg: G.page, by: S.user.uid, name: uname(), at: Date.now() }; const key = live.idx + '|' + live.bid + '|' + live.pg; if (key === SY.last) return; SY.last = key;
+      try { await livePut(live); } catch (e) { SY.mode = 'off'; syncLabel(); toast(e && e.code === 'permission-denied' ? 'Band sync is not allowed by the database rules yet.' : 'Band sync could not reach the server.'); }
+    }, 350);
+  }
+  async function syncStop() { clearTimeout(SY.t); const was = SY.mode; SY.mode = 'off'; SY.last = ''; SY.who = ''; if (was === 'lead' && G.sl && G.sl.id && S.user) { try { await livePut({ on: false, by: S.user.uid, at: Date.now() }); } catch (e) {} } }
+  async function syncCycle() {
+    if (!syncOk()) { toast('Band sync works in a shared setlist when you are signed in.'); return; }
+    if (SY.mode === 'off') { SY.mode = 'lead'; SY.last = ''; toast('You are leading. Everyone who taps Sync → Follow will follow you.'); syncPush(); }
+    else if (SY.mode === 'lead') { await syncStop(); SY.mode = 'follow'; toast('Following the leader'); syncRecv(); }
+    else { SY.mode = 'off'; SY.who = ''; toast('Band sync off'); }
+    syncLabel();
+  }
+  async function syncRecv() {
+    if (SY.mode !== 'follow' || !syncOk()) return; const d = (L.lists || []).find(x => x.id === G.sl.id), live = d && d.live;
+    if (!live || !live.on || live.by === S.user.uid || (live.at && Date.now() - live.at > 6 * 3600 * 1000)) { SY.who = ''; syncLabel(); return; }
+    SY.who = live.name || 'the leader';
+    if (live.idx !== G.idx && live.idx >= 0 && live.idx < G.sl.items.length) { await gigJump(live.idx); }
+    if (G.song && !(G.song.pdfRef)) { if (live.bid && F.gigFollow) F.gigFollow(live.bid); } else if (G.pages && live.pg != null && live.pg !== G.page && live.pg < G.pages.length) { G.page = live.pg; gigPaint(); }
+    syncLabel();
+  }
+  /* the practice audio's playhead asks Gig to show the page that holds the playing bar */
+  F.gigSong = () => (G.on ? G.song : null);
+  F.gigFollow = bid => { if (!G.on || !G.blocks || !G.pages || (G.song && G.song.pdfRef)) return false; const bi = G.blocks.findIndex(h => String(h).indexOf('data-bid="' + bid + '"') >= 0); if (bi < 0) return false; const k = G.pages.findIndex(p => p.includes(bi)); if (k < 0) return false; if (k !== G.page) { G.page = k; gigPaint(); } return true; };
   async function paintGigScore(stage, song) {
     const cells = [...stage.querySelectorAll('.gscore')]; const per = Math.max(1, cells.length); const tok = (G.sTok = (G.sTok || 0) + 1);
     stage.classList.add('scoreon'); const W = stage.clientWidth, H = stage.clientHeight, dpr = Math.min(3, window.devicePixelRatio || 1);
@@ -619,7 +656,7 @@
     clearTimeout(G.aT); const bar = $('#gprog i'); if (bar) { bar.style.transition = 'none'; bar.style.width = '0'; }
     const lab = $('#gautoT'); if (lab) lab.textContent = G.auto === 'off' ? '' : G.auto === 'tempo' ? 'tempo' : G.auto + 's';
     const b = $('#gauto'); if (b) b.classList.toggle('on', G.auto !== 'off');
-    if (!G.on || G.auto === 'off') return; const atEnd = G.page >= G.pages.length - 1 && !(G.sl && G.idx < G.sl.items.length - 1); if (atEnd) return;
+    if (!G.on || G.auto === 'off' || (F.audioFollowing && F.audioFollowing())) return; const atEnd = G.page >= G.pages.length - 1 && !(G.sl && G.idx < G.sl.items.length - 1); if (atEnd) return;
     const ms = gigAutoMs(); if (!ms) return;
     if (bar) { void bar.offsetWidth; bar.style.transition = 'width ' + ms + 'ms linear'; bar.style.width = '100%'; }
     G.aT = setTimeout(() => { if (G.on && G.auto !== 'off') gigGo(1); }, ms);
@@ -639,7 +676,7 @@
     $('#gfit').classList.toggle('on', G.fit);
     el.classList.toggle('single', !(sl && sl.items.length > 1));
     const gl = $('#glist'); if (gl) { gl.classList.toggle('on', !!G.list); if (G.list && sl) gl.innerHTML = '<div class="glh">Songs<button id="glclose" class="gbtn">Close</button></div>' + sl.items.map((it, i) => '<button class="gli' + (i === G.idx ? ' cur' : '') + '" data-gi="' + i + '"><b>' + (i + 1) + '</b><span>' + esc(it.title) + '<small>' + esc(it.artist || '') + (it.key ? ' · ' + esc(it.key) : '') + (+it.mins ? ' · ' + (+it.mins) + ' min' : '') + '</small>' + (it.note ? '<small class="slnote">' + esc(it.note) + '</small>' : '') + '</span></button>').join(''); }
-    gigAutoArm();
+    gigAutoArm(); syncPush(); syncLabel();
   }
   async function gigJump(i) { if (!G.on || !G.sl || i < 0 || i >= G.sl.items.length) return; await gigLoad(i); G.page = 0; G.startBlock = 0; gigPaginate(); gigPaint(); }
   async function gigGo(dir) {
@@ -666,7 +703,7 @@
     let root = $('#gig'); if (!root) { root = document.createElement('div'); root.id = 'gig'; document.body.appendChild(root); }
     root.innerHTML = '<div id="gprog"><i></i></div><div id="gstage" class="gstage"></div><div id="gmeasure" class="gstage gmeasure" aria-hidden="true"></div>' +
       '<div class="gtop"><button id="gexit" class="gbtn gtoggle" aria-label="Gig mode is on. Press and hold to switch it off"><span class="ring"></span><span class="sw"><i></i></span><b>GIG</b><small>hold to exit</small></button><span id="gtitle" class="gtitle"></span><span class="grow"></span><button id="gtheme" class="gbtn wide" aria-label="Light or dark">Dark</button></div>' +
-      '<div class="gctl"><button id="gprevsong" class="gbtn" aria-label="Previous song">⏮<small>Song</small></button><button id="gsongs" class="gbtn" aria-label="Song list">Songs</button><button id="gnextsong" class="gbtn" aria-label="Next song"><small>Song</small>⏭</button><span class="grow"></span><button id="gsm" class="gbtn" aria-label="Smaller">A−</button><button id="gbig" class="gbtn" aria-label="Larger">A+</button><button id="gfit" class="gbtn" aria-label="Fit to one page">Fit</button><button id="gauto" class="gbtn" aria-label="Auto-turn pages">Auto<small id="gautoT"></small></button><button id="gmet" class="gbtn" data-pr="gigpop" aria-label="Metronome">♩ Click</button></div>' +
+      '<div class="gctl"><button id="gprevsong" class="gbtn" aria-label="Previous song">⏮<small>Song</small></button><button id="gsongs" class="gbtn" aria-label="Song list">Songs</button><button id="gnextsong" class="gbtn" aria-label="Next song"><small>Song</small>⏭</button><span class="grow"></span><button id="gsm" class="gbtn" aria-label="Smaller">A−</button><button id="gbig" class="gbtn" aria-label="Larger">A+</button><button id="gfit" class="gbtn" aria-label="Fit to one page">Fit</button><button id="gauto" class="gbtn" aria-label="Auto-turn pages">Auto<small id="gautoT"></small></button><button id="gaud" class="gbtn" aria-label="Practice audio">♪</button><button id="gsync" class="gbtn" aria-label="Band sync">Sync<small id="gsyncT"></small></button><button id="gmet" class="gbtn" data-pr="gigpop" aria-label="Metronome">♩ Click</button></div>' +
       '<div class="gfoot"><span id="gpage"></span><span id="gnext" class="grow"></span><span id="gawake"></span><span id="gsong"></span></div><div class="gzone gzl"></div><div class="gzone gzr"></div><div id="glist" class="glist"></div>';
     G.openedAt = Date.now(); G.list = false; G.multi = 0;
     document.body.classList.add('ginggig'); try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
@@ -689,7 +726,7 @@
   }
   function gigPaintLoading() { const st = $('#gstage'); if (st) st.innerHTML = '<div class="gerr">Opening…</div>'; }
   function gigClose() {
-    G.on = false; clearTimeout(G.aT); window.__fl.gigOn = false; clearTimeout(G.uiT); try { if (G.wl) G.wl.release(); } catch (e) {} G.wl = null;
+    syncStop(); G.on = false; clearTimeout(G.aT); window.__fl.gigOn = false; clearTimeout(G.uiT); try { if (G.wl) G.wl.release(); } catch (e) {} G.wl = null;
     try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch (e) {}
     const r = $('#gig'); if (r) r.remove(); document.body.classList.remove('ginggig');
   }
@@ -707,6 +744,8 @@
         if (b.id === 'gtheme') { G.theme = G.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('ccs_gig_theme', G.theme); } catch (x) {} gigPaint(); }
         else if (b.id === 'gsm' || b.id === 'gbig') { G.fit = false; G.scale = Math.max(0.6, Math.min(2.4, G.scale + (b.id === 'gbig' ? 0.15 : -0.15))); try { localStorage.setItem('ccs_gig_scale', G.scale); localStorage.setItem('ccs_gig_fit', '0'); } catch (x) {} gigPaginate(); gigPaint(); }
         else if (b.id === 'gauto') { G.auto = AUTO_MODES[(AUTO_MODES.indexOf(G.auto) + 1) % AUTO_MODES.length]; try { localStorage.setItem('ccs_gig_auto', G.auto); } catch (x) {} gigAutoArm(); toast(G.auto === 'off' ? 'Auto-turn off' : G.auto === 'tempo' ? 'Auto-turn by tempo' : 'Auto-turn every ' + G.auto + ' seconds'); }
+        else if (b.id === 'gsync') { syncCycle(); }
+        else if (b.id === 'gaud') { if (window.__fl.audio) window.__fl.audio.quick(); }
         else if (b.id === 'gfit') { G.fit = !G.fit; try { localStorage.setItem('ccs_gig_fit', G.fit ? '1' : '0'); } catch (x) {} gigPaginate(); gigPaint(); }
         return; }
       if (b) return;

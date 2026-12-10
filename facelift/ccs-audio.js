@@ -28,7 +28,7 @@
   }
   /* ---- state ---- */
   const A = { follow: (function () { try { return localStorage.getItem('ccs_aufollow') === '1'; } catch (e) { return false; } })(), ci: (function () { try { return localStorage.getItem('ccs_auci') === '1'; } catch (e) { return false; } })(), form: true, taps: null, tapMode: false, sel: null, el: null, url: null, speed: 1, busy: '', msg: '', missing: false, loopOn: true, tick: 0 };
-  const song = () => F.S && F.S.cur && F.S.cur.song;
+  const song = () => { const g = F.gigOn && F.gigSong && F.gigSong(); return g || (F.S && F.S.cur && F.S.cur.song); };
   const tracks = () => (song() && Array.isArray(song().audio)) ? song().audio : [];
   const track = () => tracks().find(t => t.id === A.sel) || null;
   const canEd = () => F.canEdit && F.canEdit();
@@ -184,7 +184,7 @@
   }
   const tlGet = () => { const t = track(); const key = t ? [t.id, t.bpm, t.start, (t.marks || []).length, A.form, JSON.stringify(((song() || {}).sections || []).map(s => s.lines.map(l => l.map(b => b.leftBar + b.rightBar + (b.topText || '') + (b.repeatCount || ''))))).length].join('|') : ''; if (A.tlKey !== key) { A.tlKey = key; A.tl = timeline(); } return A.tl; };
   function findQ(tl, time) { let lo = 0, hi = tl.st.length - 1, r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (tl.st[m] <= time) { r = m; lo = m + 1; } else hi = m - 1; } return r; }
-  const barEl = bid => { const l = document.querySelectorAll('[data-bid="' + bid + '"]'); for (let i = l.length - 1; i >= 0; i--) if (l[i].offsetParent !== null) return l[i]; return null; };
+  const barEl = bid => { const l = document.querySelectorAll((F.gigOn ? '#gstage ' : '') + '[data-bid="' + bid + '"]'); for (let i = l.length - 1; i >= 0; i--) if (l[i].offsetParent !== null) return l[i]; return null; };
   function scrollTo(el) {
     try {
       const gig = el.closest('#gig'); const r = el.getBoundingClientRect(); const vis = window.innerHeight - (gig ? 0 : 150);
@@ -196,11 +196,11 @@
   let raf = 0, lastQ = -2, lastEl = null;
   function clearHead() { if (lastEl) { lastEl.classList.remove('playhead'); lastEl.style.removeProperty('--pp'); lastEl = null; } document.querySelectorAll('.playhead').forEach(n => { n.classList.remove('playhead'); n.style.removeProperty('--pp'); }); }
   function followTick() {
-    raf = 0; const e = A.el, t = track(); if (!e || !t || !A.follow) { clearHead(); lastQ = -2; return; }
+    raf = 0; A.ticks = (A.ticks || 0) + 1; const e = A.el, t = track(); if (!e || !t || !A.follow) { clearHead(); lastQ = -2; return; }
     const tl = tlGet(); if (!tl) { clearHead(); return; }
     const time = e.currentTime / sc(), q = findQ(tl, time);
     if (q < 0 || time > tl.st[q] + tl.len[q] + 0.5) clearHead();
-    else { const el = barEl(tl.bids[tl.seq[q]]); if (el) { if (el !== lastEl) { clearHead(); el.classList.add('playhead'); lastEl = el; } el.style.setProperty('--pp', Math.max(0, Math.min(1, (time - tl.st[q]) / tl.len[q])).toFixed(3)); if (q !== lastQ) scrollTo(el); lastQ = q; } }
+    else { const bidQ = tl.bids[tl.seq[q]]; let el = barEl(bidQ); if (!el && F.gigOn && F.gigFollow && F.gigFollow(bidQ)) el = barEl(bidQ); if (el) { if (el !== lastEl) { clearHead(); el.classList.add('playhead'); lastEl = el; } el.style.setProperty('--pp', Math.max(0, Math.min(1, (time - tl.st[q]) / tl.len[q])).toFixed(3)); if (q !== lastQ) scrollTo(el); lastQ = q; } }
     if (!e.paused) raf = requestAnimationFrame(followTick);
   }
   const followKick = () => { if (!raf) raf = requestAnimationFrame(followTick); };
@@ -228,7 +228,7 @@
     if (!e || !t || sheetOn) { if (el) el.hidden = true; document.body.classList.remove('hasmini'); return; }
     document.body.classList.add('hasmini');
     if (!el) { el = document.createElement('div'); el.id = 'aumini'; document.body.appendChild(el); }
-    const gig = document.querySelector('#gig'); el.className = gig && gig.offsetParent !== null ? 'ingig' : ''; el.hidden = false;
+    el.className = F.gigOn ? 'ingig' : ''; el.hidden = false;
     el.innerHTML = '<button data-aum="play" aria-label="Play or pause"><i class="fas fa-' + (e.paused ? 'play' : 'pause') + '"></i></button><span class="aut">' + fmt(e.currentTime / sc()) + '</span><span class="aun">' + esc(t.name) + '</span>' +
       '<button data-aum="follow" class="' + (A.follow ? 'on' : '') + '" aria-label="Follow the chart"><i class="fas fa-location-crosshairs"></i></button><button data-aum="sp">' + Math.round(A.speed * 100) + '%</button><button data-aum="open" aria-label="Audio panel"><i class="fas fa-sliders"></i></button><button data-aum="x" aria-label="Close player"><i class="fas fa-xmark"></i></button>';
   }
@@ -248,7 +248,11 @@
   document.addEventListener('change', ev => { const i = ev.target; if (i && i.id === 'auBpm') { const v = Math.max(0, Math.min(400, +i.value || 0)); patch(track().id, { bpm: v }); A.tlKey = ''; paint(); } });
   /* a different song: stop the old track; keep the playhead alive across re-draws */
   (function () { const prev = F.onRender; let key = null; F.onRender = function () { if (prev) prev(); const c = F.S.cur, k = c ? (c.id || c.mode || '') + ':' + ((c.song && c.song.title) || '') : ''; if (key !== null && k !== key && A.el) { stopEl(); clearHead(); A.sel = null; } key = k; if (A.el && A.follow) followKick(); mini(); }; })();
-  F.audio = { open };
+  F.audioFollowing = () => !!(A.el && !A.el.paused && A.follow && tlGet());
+  F.audioSongChanged = () => { const sg = song(), k = sg ? (sg.title || '') + '|' + (sg.artist || '') : ''; if (A.songKey != null && A.songKey !== k && A.el) { stopEl(); clearHead(); A.sel = null; mini(); } A.songKey = k; };
+  /* Gig: load the song's first track straight into the mini player (no sheet) */
+  async function quick() { const ts = tracks(); if (!ts.length) { F.toast && F.toast('No practice audio on this song yet. Add it from the chart (More → Practice audio).'); return; } if (!A.el) { A.sel = (ts.find(x => x.id === A.sel) || ts[0]).id; await load(); } if (!A.follow && tlGet()) { A.follow = true; try { localStorage.setItem('ccs_aufollow', '1'); } catch (x) {} } mini(); if (A.el && A.el.paused) await startPlay(); mini(); }
+  F.audio = { open, quick, _A: A, _tl: () => tlGet() };
 })();
 /* crowded bars: shrink a chord so it never runs into the next chord or the bar line (chart and Gig) */
 (function () {

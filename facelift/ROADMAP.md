@@ -5,13 +5,14 @@ Goal: reference-audio practice with chart sync (not a playback band), OnSong-sty
 ## 2. Reference audio synced to the chart (7C: first version done)
 - [x] Repeat-aware bar timeline (repeats, endings, D.S./Coda) from BPM plus first bar, or from tapped bar marks
 - [x] Moving playhead with sweeping cursor, auto-scroll, mini player, count-in, loop selected bars, jump to selected bar
-- [ ] Follow in Gig mode (page turn with the playhead), waveform view, count-in using tapped tempo
+- [x] Follow in Gig mode: page turns with the playhead (7E)
+- [ ] Waveform view, count-in using tapped tempo
 - [ ] Tempo-follow (match audio speed to the song tempo), BPM detection, YouTube
 
 ## 3. OnSong-style sets and stage
 - [x] Set structure (Set 1, Encore, breaks), per-song notes and length, set times (7D)
 - [ ] Tags, themes and smart folders, search filters
-- [ ] Band sync (leader moves the chart, followers follow)
+- [x] Band sync: leader moves the chart, followers follow (7E; needs one database rule, see FIRESTORE_RULES_NOTE.md)
 - [x] Backup of all songs to one file, restore by import (7D; setlists are listed in the file but not rebuilt on restore yet)
 - [ ] MIDI program change out, setlist booklet PDF, Gig page-turn that follows the audio
 - [ ] More imports (OnSong, ChordPro folders and zips, Word)
