@@ -4,3 +4,5 @@
 - Classic's chart packs chords at the left of the bar; the facelift uses equal-width slots so chart, Gig and exports agree.
 - Practice audio in the facelift shares Classic's IndexedDB (`ccs_audio_v1`) and `song.audio` (id, kind, name, start, end, pitch, bpm). YouTube links are not played in the facelift yet.
 - Audio sync (facelift 7C): marks[] on a track = start time (s) of each played bar, for drifting tempos; bpm + start still work as in Classic. Idea for Classic: tap-to-sync bars and the sweeping playhead.
+- Tags (facelift 7F): `song.tags` (array of strings, up to 12) lives inside the song content, so rules and sync already allow it. Classic's own save may drop it. Idea for Classic: show and filter by tags.
+- Fixed in 7F: the facelift's save cleanup used to drop `marks` on audio tracks (tap-synced bar times). `pos` on bars was already kept.

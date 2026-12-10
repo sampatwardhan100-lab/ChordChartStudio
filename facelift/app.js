@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.7E';
+  const VERSION = '12.0.0-alpha.7F';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -484,6 +484,9 @@
 
   /* ------------------------------------------------------------ library */
   function myRole(sg) { const m = sg.members && S.user && sg.members[S.user.uid]; return m ? m.role : 'viewer'; }
+  /* tags live inside the song itself (song.tags), so they follow the song to every device */
+  function tagsOf(c) { if (typeof c !== 'string' || c.indexOf('"tags"') < 0) return []; try { const t = JSON.parse(c).tags; return Array.isArray(t) ? t.map(String) : []; } catch (e) { return []; } }
+  const allTags = () => { const m = new Map(); (S.songs || []).forEach(x => (x.tags || []).forEach(t => { const k = t.toLowerCase(); const o = m.get(k) || { t, n: 0 }; if (o.t === o.t.toLowerCase() && t !== t.toLowerCase()) o.t = t; o.n++; m.set(k, o); })); return [...m.values()].sort((a, b) => b.n - a.n || a.t.localeCompare(b.t)); };
   function libHTML(compact) {
     let h = '';
     if (!S.user) {
@@ -496,13 +499,14 @@
     if (S.invites.length) h += '<div class="card"><h3>Invitations</h3>' + S.invites.map(i => '<div class="item pend"><span class="art"><i class="fas fa-envelope"></i></span><span class="t"><b>' + esc(i.title || 'Song') + '</b><small>' + esc(i.inviterName || 'Someone') + ' invited you as ' + esc(i.role) + '</small></span><span class="acts"><button class="chip" data-accept="' + esc(i.id) + '">Accept</button><button class="chip" style="background:var(--bg);color:var(--ink2)" data-decline="' + esc(i.id) + '">Decline</button></span></div>').join('') + '</div>';
     if (!compact) h += '<div class="search"><i class="fas fa-search"></i><input placeholder="Search songs or artists" id="q" value="' + esc(S.query) + '"></div>' +
       '<div class="pill-row">' + '<select id="sortSel" aria-label="Sort songs">' + [['recent', 'Recent'], ['title', 'Title A–Z'], ['artist', 'Artist A–Z'], ['key', 'Key'], ['mine', 'Mine first']].map(o => '<option value="' + o[0] + '"' + (S.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>' + [['all', 'All'], ['mine', 'Mine'], ['shared', 'Shared with me']].map(p => '<button class="pill' + (S.filter === p[0] ? ' on' : '') + '" data-filter="' + p[0] + '">' + p[1] + '</button>').join('') + '</div>';
-    const q = S.query.trim().toLowerCase();
-    const list = S.songs.filter(x => (S.filter === 'all' || (S.filter === 'mine' ? x.ownerUid === S.user.uid : x.ownerUid !== S.user.uid)) && (!q || ((x.title || '') + ' ' + (x.artist || '')).toLowerCase().includes(q)));
+    const q = S.query.trim().toLowerCase(), tsel = (S.tagSel || []).map(t => t.toLowerCase()), tq = q[0] === '#' ? q.slice(1) : null;
+    const list = S.songs.filter(x => (!tsel.length || tsel.every(t => (x.tags || []).some(y => y.toLowerCase() === t))) && (tq === null || (x.tags || []).some(y => y.toLowerCase().indexOf(tq) === 0)) && (S.filter === 'all' || (S.filter === 'mine' ? x.ownerUid === S.user.uid : x.ownerUid !== S.user.uid)) && (!q || tq !== null || ((x.title || '') + ' ' + (x.artist || '') + ' ' + (x.tags || []).join(' ')).toLowerCase().includes(q)));
     list.sort((a, b) => S.sort === 'title' ? (a.title || '').localeCompare(b.title || '') : S.sort === 'artist' ? (a.artist || '').localeCompare(b.artist || '') || (a.title || '').localeCompare(b.title || '') : S.sort === 'key' ? (a.key || '~').localeCompare(b.key || '~') : S.sort === 'mine' ? ((b.ownerUid === S.user.uid) - (a.ownerUid === S.user.uid)) || (tsMs(b.updatedAt) - tsMs(a.updatedAt)) : (tsMs(b.updatedAt) - tsMs(a.updatedAt)));
+    const AT = allTags(); if (AT.length && !compact) h += '<div class="tagrow">' + AT.map(o => '<button class="tagchip' + (tsel.includes(o.t.toLowerCase()) ? ' on' : '') + '" data-tag="' + esc(o.t) + '">#' + esc(o.t) + '<small>' + o.n + '</small></button>').join('') + (tsel.length ? '<button class="tagchip clr" data-tag="">Clear</button>' : '') + '</div>';
     h += '<div class="card"><h3>Songs' + (S.libLoading ? ' · loading' : '') + '</h3>';
     if (S.libErr) h += '<div class="err" style="margin:8px">' + esc(S.libErr) + '</div>';
     const SORTS = [['recent', 'Recent'], ['title', 'Title A–Z'], ['artist', 'Artist A–Z'], ['key', 'Key'], ['mine', 'Mine first']];
-    h += list.length ? list.map(x => '<div class="itemrow swp"><div class="swbg"><button data-lm="' + esc(x.id) + '"><i class="fas fa-ellipsis"></i> Options</button></div><div class="swfg"><button class="item' + (S.cur && S.cur.id === x.id ? ' cur' : '') + '" data-song="' + esc(x.id) + '"><span class="art">' + esc((x.title || '?')[0]) + '</span><span class="t"><b>' + esc(x.title || 'Untitled') + (x.ownerUid !== S.user.uid ? '<span class="badge">' + esc(myRole(x)) + '</span>' : '') + '</b><small>' + esc(x.artist || '') + (x.updatedAt ? ' · ' + ago(x.updatedAt) : '') + '</small></span><span class="k">' + esc(x.key || '') + '</span></button><button class="more" data-lm="' + esc(x.id) + '" aria-label="Song options">⋯</button></div></div>').join('') : '<div class="list-empty">' + (S.libLoading ? 'Loading your songs…' : 'No songs yet. Tap New song to start.') + '</div>';
+    h += list.length ? list.map(x => '<div class="itemrow swp"><div class="swbg"><button data-lm="' + esc(x.id) + '"><i class="fas fa-ellipsis"></i> Options</button></div><div class="swfg"><button class="item' + (S.cur && S.cur.id === x.id ? ' cur' : '') + '" data-song="' + esc(x.id) + '"><span class="art">' + esc((x.title || '?')[0]) + '</span><span class="t"><b>' + esc(x.title || 'Untitled') + (x.ownerUid !== S.user.uid ? '<span class="badge">' + esc(myRole(x)) + '</span>' : '') + '</b><small>' + esc(x.artist || '') + (x.updatedAt ? ' · ' + ago(x.updatedAt) : '') + '</small>' + ((x.tags || []).length ? '<small class="tgs">' + x.tags.map(t => '#' + esc(t)).join(' ') + '</small>' : '') + '</span><span class="k">' + esc(x.key || '') + '</span></button><button class="more" data-lm="' + esc(x.id) + '" aria-label="Song options">⋯</button></div></div>').join('') : '<div class="list-empty">' + (S.libLoading ? 'Loading your songs…' : 'No songs yet. Tap New song to start.') + '</div>';
     h += '</div>';
     if (S.user) h += '<div class="card"><h3>This device</h3><div class="itemrow"><button class="item' + (S.cur && S.cur.mode === 'draft' ? ' cur' : '') + '" data-draft="1"><span class="art"><i class="fas fa-mobile-screen"></i></span><span class="t"><b>' + esc(loadDraftTitle() || 'Draft') + '</b><small>Draft saved on this device</small></span></button><button class="more" data-dm="1" aria-label="Draft options">⋯</button></div></div><div class="legend">Long-press or right-click a song for more options.</div>';
     return h;
@@ -517,7 +521,7 @@
     S.libLoading = true;
     const q = f.query(f.collection(f.db, C.SONGS), f.where('memberUids', 'array-contains', u.uid));
     libUnsubs.push(f.onSnapshot(q, snap => {
-      const list = []; snap.forEach(d => { const x = d.data(); list.push({ id: d.id, title: x.title, artist: x.artist, key: x.key, ownerUid: x.ownerUid, ownerName: x.ownerName, members: x.members || {}, linkRole: x.linkRole || 'off', rev: x.rev || 0, updatedAt: x.updatedAt }); });
+      const list = []; snap.forEach(d => { const x = d.data(); list.push({ id: d.id, tags: tagsOf(x.content), title: x.title, artist: x.artist, key: x.key, ownerUid: x.ownerUid, ownerName: x.ownerName, members: x.members || {}, linkRole: x.linkRole || 'off', rev: x.rev || 0, updatedAt: x.updatedAt }); });
       list.sort((a, b) => tsMs(b.updatedAt) - tsMs(a.updatedAt)); S.songs = list; S.libLoading = false; S.libErr = ''; paintLists();
     }, e => { S.libLoading = false; S.libErr = C.friendlyError(e); paintLists(); }));
     const em = C.cleanEmail(u.email);
@@ -937,7 +941,7 @@
     const s = S.cur && S.cur.song; if (!s) return; if (!canEdit()) { toast('View only: you can’t edit this song.'); return; }
     const F = (k, label, v, extra) => '<label>' + label + '</label><input class="fld" data-f="' + k + '" value="' + esc(v) + '" ' + (extra || '') + '>';
     $('#infoForm').innerHTML = F('title', 'Title', s.title) + F('artist', 'Artist', s.artist) + F('key', 'Key', s.key) + F('tempo', 'Tempo (BPM)', s.tempo, 'inputmode="numeric"') + F('timeSignature', 'Time signature', s.timeSignature) + F('capo', 'Capo', s.capo || 0, 'inputmode="numeric"') +
-      '<label>Default bars per line (new lines)</label><div class="chiprow">' + [2, 3, 4, 5, 6, 8].map(n => '<button data-bpl="' + n + '"' + ((s.barsPerLine || 4) === n ? ' class="on"' : '') + '>' + n + '</button>').join('') + '</div>' +
+      (window.__fl.tagsHTML ? window.__fl.tagsHTML(s) : '') + '<label>Default bars per line (new lines)</label><div class="chiprow">' + [2, 3, 4, 5, 6, 8].map(n => '<button data-bpl="' + n + '"' + ((s.barsPerLine || 4) === n ? ' class="on"' : '') + '>' + n + '</button>').join('') + '</div>' +
       '<label>Transpose (changes the chords)</label><div class="rowline" style="border:0"><button class="mini-btn" data-tr="-1" style="flex:1">− semitone</button><b style="min-width:54px;text-align:center" id="trKey">' + esc(s.key || '–') + '</b><button class="mini-btn" data-tr="1" style="flex:1">+ semitone</button></div>' +
       '<button class="btn" data-k="close" style="margin-top:14px">Done</button>';
     openSheet('#sheetInfo');
@@ -1132,6 +1136,6 @@
     if (window.ccsFb || window.ccsFbFailed) start(); else { window.addEventListener('ccsfb', start, { once: true }); setTimeout(start, 6500); }
   }
   window.__ccsFacelift = { S, VERSION };
-  window.__fl = Object.assign(window.__fl || {}, { hasPos, beatsOf, slotFrac, vwNote, barEdges, edgeType, S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, vwChord, fmtView, vwActive, vwSave, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
+  window.__fl = Object.assign(window.__fl || {}, { paintLists, allTags, hasPos, beatsOf, slotFrac, vwNote, barEdges, edgeType, S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, vwChord, fmtView, vwActive, vwSave, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
   boot();
 })();

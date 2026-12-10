@@ -942,6 +942,18 @@
     const d = new Date(); saveBlob('CCS_backup_' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.ccs', body, 'application/json');
     toast('Backed up ' + songs.length + ' song' + (songs.length === 1 ? '' : 's') + (miss.length ? ' · ' + miss.length + ' could not be read' : ''));
   }
+  /* ---- tags ---- */
+  const cleanTag = t => String(t || '').replace(/^#+/, '').replace(/[,;]/g, ' ').trim().replace(/\s+/g, '').slice(0, 24);
+  F.tagsHTML = function (s) {
+    const cur = s.tags || [], sug = (F.allTags ? F.allTags() : []).filter(o => !cur.some(c => c.toLowerCase() === o.t.toLowerCase())).slice(0, 8);
+    return '<label>Tags</label><div class="tagedit" id="tagEdit">' + cur.map(t => '<button class="tagchip on" data-tagrm="' + esc(t) + '">#' + esc(t) + ' ✕</button>').join('') + '</div>' +
+      '<input class="fld" id="tagIn" placeholder="Add a tag, e.g. Pop or Fest2026" autocapitalize="off" autocorrect="off" enterkeyhint="done" maxlength="30">' +
+      (sug.length ? '<div class="tagedit" style="margin-top:6px">' + sug.map(o => '<button class="tagchip" data-tagadd="' + esc(o.t) + '">+ #' + esc(o.t) + '</button>').join('') + '</div>' : '');
+  };
+  function tagSet(fn) { if (!F.canEdit()) return; F.mutate(s => { const cur = (s.tags || []).slice(); const nx = fn(cur); const seen = new Set(), out = []; nx.forEach(t => { const k = t.toLowerCase(); if (t && !seen.has(k) && out.length < 12) { seen.add(k); out.push(t); } }); if (out.length) s.tags = out; else delete s.tags; }); const f = $('#infoForm'); if (f && F.S.cur) { const w = $('#tagEdit'); const html = F.tagsHTML(F.S.cur.song); const tmp = document.createElement('div'); tmp.innerHTML = html; const ne = tmp.querySelector('#tagEdit'); if (w && ne) w.replaceWith(ne); const sg = f.querySelector('#tagIn'); if (sg && sg.nextElementSibling) sg.nextElementSibling.remove(); const ns = tmp.querySelector('#tagIn') && tmp.querySelector('#tagIn').nextElementSibling; if (sg && ns) sg.after(ns); } }
+  function tagAddFromInput() { const i = $('#tagIn'); if (!i) return; const parts = i.value.split(/[,;\s]+/).map(cleanTag).filter(Boolean); i.value = ''; if (parts.length) tagSet(c => c.concat(parts)); }
+  document.addEventListener('keydown', e => { if (e.target && e.target.id === 'tagIn' && (e.key === 'Enter' || e.key === ',')) { e.preventDefault(); tagAddFromInput(); } });
+  document.addEventListener('change', e => { if (e.target && e.target.id === 'tagIn') tagAddFromInput(); });
   function stAct(spec) {
     const [k, v] = spec.split(':'); const set = window.CCSSET.set;
     if (k === 'barNums' || k === 'autoJump') set(k, v === 'on'); else if (k === 'jumpDelay') set(k, Number(v)); else set(k, v);
@@ -955,6 +967,9 @@
     if (d.io && t.tagName === 'BUTTON') { ioAct(d.io); return true; }
     if (d.qs && t.tagName === 'BUTTON') { qsAct(d.qs); return true; }
     if (d.st && t.tagName === 'BUTTON') { stAct(d.st); return true; }
+    if (d.tagrm != null && t.tagName === 'BUTTON') { tagSet(c => c.filter(x => x.toLowerCase() !== d.tagrm.toLowerCase())); return true; }
+    if (d.tagadd != null && t.tagName === 'BUTTON') { tagSet(c => c.concat([d.tagadd])); return true; }
+    if (d.tag != null && t.closest('.tagrow')) { if (!d.tag) F.S.tagSel = []; else { const k = d.tag.toLowerCase(), cur = F.S.tagSel || []; F.S.tagSel = cur.some(x => x.toLowerCase() === k) ? cur.filter(x => x.toLowerCase() !== k) : cur.concat([d.tag]); } F.paintLists(); return true; }
     if (d.bk && t.tagName === 'BUTTON') { if (d.bk === 'make') backupAll(); else { if (!$('#ioFile')) F.ioSheet(); ioAct('file'); } return true; }
     if (d.so && t.tagName === 'BUTTON') { if (d.so.startsWith('name:')) { const i = $('#soSet'); if (i) i.value = d.so.slice(5); $$('#soNames button').forEach(b => b.classList.toggle('on', b === t)); } else if (d.so === 'save') slOptSave(d.id, d.item); return true; }
     if (d.vw) { viewAct(d); return true; }

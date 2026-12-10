@@ -11,7 +11,7 @@ Goal: reference-audio practice with chart sync (not a playback band), OnSong-sty
 
 ## 3. OnSong-style sets and stage
 - [x] Set structure (Set 1, Encore, breaks), per-song notes and length, set times (7D)
-- [ ] Tags, themes and smart folders, search filters
+- [x] Tags (#Pop, #Fest2026): add in Song details, filter chips and #search in the library (7F); stored in the song, so they sync. [ ] Smart folders, add all songs with a tag to a setlist
 - [x] Band sync: leader moves the chart, followers follow (7E; needs one database rule, see FIRESTORE_RULES_NOTE.md)
 - [x] Backup of all songs to one file, restore by import (7D; setlists are listed in the file but not rebuilt on restore yet)
 - [ ] MIDI program change out, setlist booklet PDF, Gig page-turn that follows the audio
