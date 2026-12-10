@@ -28,3 +28,4 @@ Goal: reference-audio practice with chart sync (not a playback band), OnSong-sty
 
 ## Done outside the plan
 - [x] Capo modes (shapes / number only), view-only transpose, Gig uses the right song's capo (7G)
+- [x] Tag results actions: add all shown songs to a setlist (or a new one named after the tag), practice them back to back in Gig, Match all/any, tag chips and #search in the setlist song picker (7H)

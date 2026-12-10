@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.7G';
+  const VERSION = '12.0.0-alpha.7H';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -513,9 +513,11 @@
     if (!compact) h += '<div class="search"><i class="fas fa-search"></i><input placeholder="Search songs or artists" id="q" value="' + esc(S.query) + '"></div>' +
       '<div class="pill-row">' + '<select id="sortSel" aria-label="Sort songs">' + [['recent', 'Recent'], ['title', 'Title A–Z'], ['artist', 'Artist A–Z'], ['key', 'Key'], ['mine', 'Mine first']].map(o => '<option value="' + o[0] + '"' + (S.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>' + [['all', 'All'], ['mine', 'Mine'], ['shared', 'Shared with me']].map(p => '<button class="pill' + (S.filter === p[0] ? ' on' : '') + '" data-filter="' + p[0] + '">' + p[1] + '</button>').join('') + '</div>';
     const q = S.query.trim().toLowerCase(), tsel = (S.tagSel || []).map(t => t.toLowerCase()), tq = q[0] === '#' ? q.slice(1) : null;
-    const list = S.songs.filter(x => (!tsel.length || tsel.every(t => (x.tags || []).some(y => y.toLowerCase() === t))) && (tq === null || (x.tags || []).some(y => y.toLowerCase().indexOf(tq) === 0)) && (S.filter === 'all' || (S.filter === 'mine' ? x.ownerUid === S.user.uid : x.ownerUid !== S.user.uid)) && (!q || tq !== null || ((x.title || '') + ' ' + (x.artist || '') + ' ' + (x.tags || []).join(' ')).toLowerCase().includes(q)));
+    const list = S.songs.filter(x => (!tsel.length || tsel[S.tagAny ? 'some' : 'every'](t => (x.tags || []).some(y => y.toLowerCase() === t))) && (tq === null || (x.tags || []).some(y => y.toLowerCase().indexOf(tq) === 0)) && (S.filter === 'all' || (S.filter === 'mine' ? x.ownerUid === S.user.uid : x.ownerUid !== S.user.uid)) && (!q || tq !== null || ((x.title || '') + ' ' + (x.artist || '') + ' ' + (x.tags || []).join(' ')).toLowerCase().includes(q)));
     list.sort((a, b) => S.sort === 'title' ? (a.title || '').localeCompare(b.title || '') : S.sort === 'artist' ? (a.artist || '').localeCompare(b.artist || '') || (a.title || '').localeCompare(b.title || '') : S.sort === 'key' ? (a.key || '~').localeCompare(b.key || '~') : S.sort === 'mine' ? ((b.ownerUid === S.user.uid) - (a.ownerUid === S.user.uid)) || (tsMs(b.updatedAt) - tsMs(a.updatedAt)) : (tsMs(b.updatedAt) - tsMs(a.updatedAt)));
-    const AT = allTags(); if (AT.length && !compact) h += '<div class="tagrow">' + AT.map(o => '<button class="tagchip' + (tsel.includes(o.t.toLowerCase()) ? ' on' : '') + '" data-tag="' + esc(o.t) + '">#' + esc(o.t) + '<small>' + o.n + '</small></button>').join('') + (tsel.length ? '<button class="tagchip clr" data-tag="">Clear</button>' : '') + '</div>';
+    if (!compact) S.lastList = list.map(x => x.id);
+    const AT = allTags(); if (AT.length && !compact) h += '<div class="tagrow">' + AT.map(o => '<button class="tagchip' + (tsel.includes(o.t.toLowerCase()) ? ' on' : '') + '" data-tag="' + esc(o.t) + '">#' + esc(o.t) + '<small>' + o.n + '</small></button>').join('') + (tsel.length > 1 ? '<button class="tagchip mode" data-tagany="1">Match ' + (S.tagAny ? 'any' : 'all') + '</button>' : '') + (tsel.length ? '<button class="tagchip clr" data-tag="">Clear</button>' : '') + '</div>';
+    if ((tsel.length || tq !== null) && list.length && !compact) h += '<div class="tagact"><b>' + list.length + ' song' + (list.length === 1 ? '' : 's') + (tsel.length ? ' with ' + tsel.map(t => '#' + esc((AT.find(z => z.t.toLowerCase() === t) || { t }).t)).join(S.tagAny ? ' or ' : ' + ') : '') + '</b><span><button class="mini-btn" data-tg="addset">Add all to setlist</button><button class="mini-btn" data-tg="play">Practice back to back</button></span></div>';
     h += '<div class="card"><h3>Songs' + (S.libLoading ? ' · loading' : '') + '</h3>';
     if (S.libErr) h += '<div class="err" style="margin:8px">' + esc(S.libErr) + '</div>';
     const SORTS = [['recent', 'Recent'], ['title', 'Title A–Z'], ['artist', 'Artist A–Z'], ['key', 'Key'], ['mine', 'Mine first']];

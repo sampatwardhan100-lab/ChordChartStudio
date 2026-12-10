@@ -8,3 +8,4 @@
 - Fixed in 7F: the facelift's save cleanup used to drop `marks` on audio tracks (tap-synced bar times). `pos` on bars was already kept.
 - Capo vs transpose (facelift 7G): `song.capoMode` = 'shapes' (capo number plus shapes, like Classic) or 'label' (number only, chords unchanged); app default in Settings. View-only transpose is per song per device (`ccs_vtr`). Idea for Classic: add the same Number-only capo option; Classic always shows shapes.
 - Facelift Gig used the open chart song's capo for every setlist song; fixed in 7G.
+- Tags (7H): library results bar when a tag filter or #search is active: Add all to setlist / Practice back to back (Gig with a temporary queue, no setlist saved). Idea for Classic: same.

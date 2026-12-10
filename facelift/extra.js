@@ -451,6 +451,19 @@
     return ref.id;
   }
   const slAdd = (id, sg) => slEdit(id, items => items.some(i => i.songId === sg.id) ? items : items.concat([{ id: C.ccsRid(), songId: sg.id, title: String(sg.title || 'Untitled').slice(0, 120), artist: String(sg.artist || '').slice(0, 120), key: String(sg.key || '').slice(0, 10), tempo: '' }]).slice(0, 200));
+  const slAddMany = (id, songs) => slEdit(id, items => { const have = new Set(items.map(i => i.songId)); const add = songs.filter(sg => !have.has(sg.id)).map(sg => ({ id: C.ccsRid(), songId: sg.id, title: String(sg.title || 'Untitled').slice(0, 120), artist: String(sg.artist || '').slice(0, 120), key: String(sg.key || '').slice(0, 10), tempo: '' })); F.__added = add.length; return items.concat(add).slice(0, 200); });
+  const shownSongs = () => (S.lastList || []).map(id => S.songs.find(x => x.id === id)).filter(Boolean);
+  const tagTitle = () => { const t = (S.tagSel || []); return t.length ? t.map(s => '#' + s).join(' ') : 'New setlist'; };
+  function addManySheet() {
+    const songs = shownSongs(); if (!songs.length) return; const el = mkSheet('sheetAddMany');
+    const mine = L.lists.filter(l => { const r = (l.members && l.members[S.user.uid] || {}).role; return r === 'owner' || r === 'editor'; });
+    el.innerHTML = '<div class="grab"></div><h2>Add ' + songs.length + ' song' + (songs.length === 1 ? '' : 's') + ' to…</h2><div class="slist">' + (mine.length ? mine.map(l => '<div class="rowline"><span class="grow"><b>' + esc(l.title) + '</b><small>' + (l.items || []).length + ' songs</small></span><button class="mini-btn" data-sl="addmany" data-id="' + esc(l.id) + '">Add</button></div>').join('') : '<div class="list-empty">No setlists yet.</div>') + '</div><button class="btn alt" data-sl="newmany" style="margin-top:8px">Start a new setlist with them</button><div class="legend" style="padding:6px 2px 0">Songs already in a setlist are skipped. You can reorder afterwards.</div>';
+    openSheet('#sheetAddMany');
+  }
+  function playMany() {
+    const songs = shownSongs(); if (!songs.length) return; if (songs.length > 200) songs.length = 200;
+    gigOpen({ setlist: { id: null, title: tagTitle(), items: songs.map(sg => ({ id: C.ccsRid(), songId: sg.id, title: sg.title || 'Untitled', artist: sg.artist || '', key: sg.key || '' })) }, idx: 0 });
+  }
   function setHTML() {
     if (!S.user) return '<div class="empty-note">Sign in to make setlists and share them with your band.<br><button class="btn" data-goauth="1" style="margin-top:12px">Sign in or create account</button></div>';
     if (L.open) {
@@ -534,8 +547,10 @@
   }
   function pickSheet(setId, filter) {
     const el = mkSheet('sheetPick', 'tall'); const d = L.lists.find(x => x.id === setId) || L.doc; const have = new Set(((d && d.items) || []).map(i => i.songId)); const q = (filter || '').toLowerCase();
-    const list = S.songs.filter(x => !have.has(x.id) && (!q || ((x.title || '') + ' ' + (x.artist || '')).toLowerCase().includes(q)));
-    el.innerHTML = '<div class="grab"></div><h2>Add songs</h2><div class="search" style="margin:0 0 6px"><i class="fas fa-search"></i><input id="pkQ" placeholder="Search your songs" value="' + esc(filter || '') + '"></div><div class="slist">' + (list.length ? list.map(x => '<div class="rowline"><span class="grow"><b>' + esc(x.title || 'Untitled') + '</b><small>' + esc(x.artist || '') + (x.key ? ' · ' + esc(x.key) : '') + '</small></span><button class="mini-btn" data-sl="pick" data-id="' + esc(setId) + '" data-sid="' + esc(x.id) + '">Add</button></div>').join('') : '<div class="list-empty">' + (S.songs.length ? 'Everything is already in this setlist.' : 'Make some songs in your library first.') + '</div>') + '</div><button class="btn alt" data-ask="no" style="margin-top:8px">Done</button>';
+    const pt = (F.__pkTags || []).map(t => t.toLowerCase()), tq = q[0] === '#' ? q.slice(1) : null;
+    const list = S.songs.filter(x => !have.has(x.id) && (!pt.length || pt.every(t => (x.tags || []).some(y => y.toLowerCase() === t))) && (tq !== null ? (x.tags || []).some(y => y.toLowerCase().indexOf(tq) === 0) : (!q || ((x.title || '') + ' ' + (x.artist || '') + ' ' + (x.tags || []).join(' ')).toLowerCase().includes(q))));
+    F.__pkList = list.map(x => x.id); const AT = F.allTags ? F.allTags() : [];
+    el.innerHTML = '<div class="grab"></div><h2>Add songs</h2><div class="search" style="margin:0 0 6px"><i class="fas fa-search"></i><input id="pkQ" placeholder="Search songs, or #tag" value="' + esc(filter || '') + '"></div>' + (AT.length ? '<div class="tagrow" style="margin:0 0 6px">' + AT.map(o => '<button class="tagchip' + (pt.includes(o.t.toLowerCase()) ? ' on' : '') + '" data-pkt="' + esc(o.t) + '">#' + esc(o.t) + '<small>' + o.n + '</small></button>').join('') + '</div>' : '') + ((pt.length || tq !== null) && list.length ? '<button class="btn" data-sl="pickall" data-id="' + esc(setId) + '" style="margin:0 0 6px">Add all ' + list.length + ' shown</button>' : '') + '<div class="slist">' + (list.length ? list.map(x => '<div class="rowline"><span class="grow"><b>' + esc(x.title || 'Untitled') + '</b><small>' + esc(x.artist || '') + (x.key ? ' · ' + esc(x.key) : '') + '</small></span><button class="mini-btn" data-sl="pick" data-id="' + esc(setId) + '" data-sid="' + esc(x.id) + '">Add</button></div>').join('') : '<div class="list-empty">' + (S.songs.length ? 'Everything is already in this setlist.' : 'Make some songs in your library first.') + '</div>') + '</div><button class="btn alt" data-ask="no" style="margin-top:8px">Done</button>';
     openSheet('#sheetPick');
   }
   function addToSetlistSheet(songId) {
@@ -552,8 +567,11 @@
         case 'open': L.open = d.id; L.doc = L.lists.find(x => x.id === d.id) || null; paintSet(); break;
         case 'back': L.open = null; L.doc = null; paintSet(); break;
         case 'rename': nameSheet('Rename setlist', L.doc && L.doc.title, 'sl-rename', { id: d.id }); break;
-        case 'add': pickSheet(d.id); break;
+        case 'add': F.__pkTags = []; pickSheet(d.id); break;
         case 'pick': { const sg = S.songs.find(x => x.id === d.sid); if (sg) { await slAdd(d.id, sg); toast('Added'); setTimeout(() => pickSheet(d.id, ($('#pkQ') || {}).value), 150); } break; }
+        case 'addmany': { await slAddMany(d.id, shownSongs()); closeSheets(); toast((F.__added || 0) + ' added'); break; }
+        case 'pickall': { const ids = new Set(F.__pkList || []); await slAddMany(d.id, S.songs.filter(x => ids.has(x.id))); toast((F.__added || 0) + ' added'); F.__pkTags = []; setTimeout(() => pickSheet(d.id, ''), 150); break; }
+        case 'newmany': nameSheet('New setlist', tagTitle(), 'sl-newmany'); break;
         case 'addto': { const sg = S.songs.find(x => x.id === d.sid); if (sg) { await slAdd(d.id, sg); closeSheets(); toast('Added to setlist'); } break; }
         case 'up': case 'down': await slEdit(d.id, items => { const i = items.findIndex(x => x.id === d.item), j = i + (d.sl === 'up' ? -1 : 1); if (i < 0 || j < 0 || j >= items.length) return items; const t = items[i]; items[i] = items[j]; items[j] = t; return items; }); break;
         case 'rm': await slEdit(d.id, items => items.filter(x => x.id !== d.item)); break;
@@ -981,6 +999,9 @@
     if (d.cm != null && t.tagName === 'BUTTON') { if (!F.canEdit()) return true; F.mutate(s => { if (d.cm) s.capoMode = d.cm; else delete s.capoMode; }); F.render(); if ($('#sheetView.on')) viewSheet(); else if ($('#sheetInfo.on')) { const h = $('#capoModeBox'); if (h) h.innerHTML = F.capoChips(F.S.cur.song); } return true; }
     if (d.tagrm != null && t.tagName === 'BUTTON') { tagSet(c => c.filter(x => x.toLowerCase() !== d.tagrm.toLowerCase())); return true; }
     if (d.tagadd != null && t.tagName === 'BUTTON') { tagSet(c => c.concat([d.tagadd])); return true; }
+    if (d.tg) { if (d.tg === 'addset') addManySheet(); else if (d.tg === 'play') playMany(); return true; }
+    if (d.tagany) { F.S.tagAny = !F.S.tagAny; F.paintLists(); return true; }
+    if (d.pkt) { const k = d.pkt.toLowerCase(), cur = F.__pkTags || []; F.__pkTags = cur.some(y => y.toLowerCase() === k) ? cur.filter(y => y.toLowerCase() !== k) : cur.concat([d.pkt]); pickSheet(L.open, ($('#pkQ') || {}).value); return true; }
     if (d.tag != null && t.closest('.tagrow')) { if (!d.tag) F.S.tagSel = []; else { const k = d.tag.toLowerCase(), cur = F.S.tagSel || []; F.S.tagSel = cur.some(x => x.toLowerCase() === k) ? cur.filter(x => x.toLowerCase() !== k) : cur.concat([d.tag]); } F.paintLists(); return true; }
     if (d.bk && t.tagName === 'BUTTON') { if (d.bk === 'make') backupAll(); else { if (!$('#ioFile')) F.ioSheet(); ioAct('file'); } return true; }
     if (d.so && t.tagName === 'BUTTON') { if (d.so.startsWith('name:')) { const i = $('#soSet'); if (i) i.value = d.so.slice(5); $$('#soNames button').forEach(b => b.classList.toggle('on', b === t)); } else if (d.so === 'save') slOptSave(d.id, d.item); return true; }
@@ -1019,6 +1040,7 @@
       const v = (($('#nmVal') || {}).value || '').trim();
       (async () => { try {
         if (d.nm === 'sl-new') { const id = await slCreate(v); closeSheets(); L.open = id; L.doc = null; F.showView('set'); toast('Setlist created'); }
+        else if (d.nm === 'sl-newmany') { const id = await slCreate(v); await slAddMany(id, shownSongs()); closeSheets(); toast('Setlist created with ' + (F.__added || 0) + ' songs'); }
         else if (d.nm === 'sl-newwith') { const id = await slCreate(v); const sg = S.songs.find(x => x.id === d.sid); if (sg) await slAdd(id, sg); closeSheets(); toast('Setlist created'); }
         else if (d.nm === 'sl-rename') { await slEdit(d.id, items => items, { title: v || 'Setlist' }); closeSheets(); }
       } catch (x) { err(x); } })(); return true;
