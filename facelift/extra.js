@@ -451,12 +451,34 @@
         '<div class="saverow"><button class="btn" data-sl="perform" data-id="' + esc(d.id) + '"' + (items.length ? '' : ' disabled') + '><i class="fas fa-guitar"></i> Perform</button>' + (ed ? '<button class="btn alt" data-sl="add" data-id="' + esc(d.id) + '"><i class="fas fa-plus"></i> Add songs</button>' : '<span></span>') + '</div>' +
         '<div class="saverow"><button class="btn alt" data-sl="share" data-id="' + esc(d.id) + '"><i class="fas fa-user-group"></i> Share</button><button class="btn alt" data-sl="offline" data-id="' + esc(d.id) + '"' + (items.length ? '' : ' disabled') + '><i class="fas fa-cloud-arrow-down"></i> <span id="slOffTxt">Save offline</span></button></div>' +
         '<div class="saverow">' + (ed ? '<button class="btn alt" data-sl="titles" data-id="' + esc(d.id) + '"><i class="fas fa-paste"></i> Add from titles</button>' : '<span></span>') + '<button class="btn alt" data-sl="expccs" data-id="' + esc(d.id) + '"' + (items.length ? '' : ' disabled') + '><i class="fas fa-file-export"></i> Export .ccs</button></div>' +
-        '<div class="legend" style="padding:0 2px 6px">' + (ed && items.length ? 'Hold a song and drag to reorder. Swipe left to remove.' : '') + '</div><div class="card slist" style="padding:4px 8px">' + (items.length ? items.map((it, i) => '<div class="swp slrow" data-slidx="' + i + '" data-item="' + esc(it.id) + '"' + (ed ? ' data-swfull="1"' : '') + '>' + (ed ? '<div class="swbg"><button class="d" data-sl="rm" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '"><i class="fas fa-trash"></i> Remove</button></div>' : '') + '<div class="swfg"><button class="slmain" data-sl="song" data-sid="' + esc(it.songId) + '"><b class="n">' + (i + 1) + '</b><span class="sltxt"><b>' + esc(it.title) + '</b><small>' + esc(it.artist || '') + (it.key ? ' · ' + esc(it.key) : '') + '</small></span><span class="thumb" data-th="' + esc(it.songId) + '"><i class="fas fa-music"></i></span></button>' +
-          (ed ? '<label class="capochip">Capo <select data-sl="capo" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '" aria-label="Capo">' + Array.from({ length: 12 }, (_, c) => '<option value="' + c + '"' + ((+it.capo || 0) === c ? ' selected' : '') + '>' + (c || '–') + '</option>').join('') + '</select></label>' : (+it.capo ? '<span class="capochip">Capo ' + (+it.capo) + '</span>' : '')) + '</div></div>').join('') : '<div class="list-empty">No songs yet. Tap Add songs.</div>') + '</div>' +
+        '<div class="legend" style="padding:0 2px 6px">' + (ed && items.length ? 'Hold a song and drag to reorder. Swipe left to remove.' : '') + '</div><div class="card slist" style="padding:4px 8px">' + (items.length ? items.map((it, i) => (it.set ? setHead(items, i) : '') + '<div class="swp slrow" data-slidx="' + i + '" data-item="' + esc(it.id) + '"' + (ed ? ' data-swfull="1"' : '') + '>' + (ed ? '<div class="swbg"><button class="d" data-sl="rm" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '"><i class="fas fa-trash"></i> Remove</button></div>' : '') + '<div class="swfg"><button class="slmain" data-sl="song" data-sid="' + esc(it.songId) + '"><b class="n">' + (i + 1) + '</b><span class="sltxt"><b>' + esc(it.title) + '</b><small>' + esc(it.artist || '') + (it.key ? ' · ' + esc(it.key) : '') + (+it.mins ? ' · ' + (+it.mins) + ' min' : '') + '</small>' + (it.note ? '<small class="slnote">' + esc(it.note) + '</small>' : '') + '</span><span class="thumb" data-th="' + esc(it.songId) + '"><i class="fas fa-music"></i></span></button>' +
+          (ed ? '<button class="slopt" data-sl="opt" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '" aria-label="Set marker, note and time">⋯ Set &amp; notes</button><label class="capochip">Capo <select data-sl="capo" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '" aria-label="Capo">' + Array.from({ length: 12 }, (_, c) => '<option value="' + c + '"' + ((+it.capo || 0) === c ? ' selected' : '') + '>' + (c || '–') + '</option>').join('') + '</select></label>' : (+it.capo ? '<span class="capochip">Capo ' + (+it.capo) + '</span>' : '')) + '</div></div>').join('') : '<div class="list-empty">No songs yet. Tap Add songs.</div>') + '</div>' +
         '<div class="card" style="padding:8px"><button class="btn alt" style="margin:0" data-sl="' + (own ? 'delete' : 'leave') + '" data-id="' + esc(d.id) + '">' + (own ? 'Delete this setlist' : 'Leave this setlist') + '</button></div>';
     }
     return '<button class="btn" data-sl="new"><i class="fas fa-plus"></i> New setlist</button>' + (L.err ? '<div class="err">' + esc(L.err) + '</div>' : '') +
       '<div class="card"><h3>Setlists' + (L.loading ? ' · loading' : '') + '</h3>' + (L.lists.length ? L.lists.map(l => '<div class="swp"><div class="swbg"><button class="d" data-sl="' + (l.ownerUid === S.user.uid ? 'delete' : 'leave') + '" data-id="' + esc(l.id) + '"><i class="fas fa-trash"></i> ' + (l.ownerUid === S.user.uid ? 'Delete' : 'Leave') + '</button></div><div class="swfg"><button class="item" data-sl="open" data-id="' + esc(l.id) + '"><span class="art"><i class="fas fa-list-ol"></i></span><span class="t"><b>' + esc(l.title) + '</b><small>' + (l.items || []).length + ' songs' + (l.updatedAt ? ' · ' + ago(l.updatedAt) : '') + '</small></span></button></div></div>').join('') : '<div class="list-empty">' + (L.loading ? 'Loading…' : 'No setlists yet. Make one for your next gig.') + '</div>') + '</div>';
+  }
+
+  /* set markers: item.set on the first song of a set ("Set 1", "Encore"); item.note and item.mins per song. Classic keeps these fields untouched. */
+  function setHead(items, i) {
+    let n = 0, m = 0; for (let k = i; k < items.length; k++) { if (k > i && items[k].set) break; n++; m += +items[k].mins || 0; }
+    return '<div class="sethead"><b>' + esc(items[i].set) + '</b><small>' + n + ' song' + (n === 1 ? '' : 's') + (m ? ' · ' + (Math.round(m * 10) / 10) + ' min' : '') + '</small></div>';
+  }
+  function slOptSheet(id, itemId) {
+    const d = L.doc && L.doc.id === id ? L.doc : null; const it = d && (d.items || []).find(i => i.id === itemId); if (!it) return;
+    const el = mkSheet('sheetSlOpt', 'tall');
+    const names = ['Set 1', 'Set 2', 'Set 3', 'Encore', 'Soundcheck', 'Break'];
+    el.innerHTML = '<div class="grab"></div><h2>' + esc(it.title) + '</h2><div class="form"><div class="panel-h">Start a new set here</div><div class="chiprow" id="soNames">' + names.map(n => '<button data-so="name:' + n + '"' + (it.set === n ? ' class="on"' : '') + '>' + n + '</button>').join('') + '</div>' +
+      '<input class="fld" id="soSet" maxlength="30" placeholder="Or type a name (e.g. Second half)" value="' + esc(it.set || '') + '" style="font-size:16px;width:100%;box-sizing:border-box"><div class="legend">Leave empty to continue the set above.</div>' +
+      '<div class="panel-h">Note for this song</div><input class="fld" id="soNote" maxlength="140" placeholder="e.g. Key change at the end, drums intro" value="' + esc(it.note || '') + '" style="font-size:16px;width:100%;box-sizing:border-box">' +
+      '<div class="panel-h">Length (minutes)</div><input class="fld" id="soMins" type="number" inputmode="decimal" min="0" max="60" step="0.5" placeholder="e.g. 4.5" value="' + (+it.mins || '') + '" style="font-size:16px;width:120px">' +
+      '<button class="btn" data-so="save" data-id="' + esc(id) + '" data-item="' + esc(itemId) + '" style="margin-top:12px">Save</button></div>';
+    openSheet('#sheetSlOpt');
+  }
+  async function slOptSave(id, itemId) {
+    const set = String(($('#soSet') || {}).value || '').trim().slice(0, 30), note = String(($('#soNote') || {}).value || '').trim().slice(0, 140), mins = Math.max(0, Math.min(60, parseFloat(($('#soMins') || {}).value) || 0));
+    closeSheets();
+    await slEdit(id, items => items.map(i => { if (i.id !== itemId) return i; const o = Object.assign({}, i); if (set) o.set = set; else delete o.set; if (note) o.note = note; else delete o.note; if (mins) o.mins = mins; else delete o.mins; return o; })).catch(err);
   }
   async function slExport(id) {
     const d = L.doc && L.doc.id === id ? L.doc : L.lists.find(l => l.id === id); if (!d) return; toast('Collecting songs…'); const songs = [], miss = [];
@@ -530,6 +552,7 @@
         case 'offline': await slOffline(d.id); break;
         case 'expccs': await slExport(d.id); break;
         case 'titles': titlesSheet(d.id); break;
+        case 'opt': slOptSheet(d.id, d.item); break;
         case 'titlesgo': await titlesGo(d.id); break;
         case 'perform': { const sl = L.lists.find(x => x.id === d.id); if (sl) gigOpen({ setlist: sl, idx: 0 }); break; }
         case 'delete': confirmSheet('Delete this setlist for everyone?', 'Delete', async () => { try { await f.deleteDoc(f.doc(f.db, SETLISTS, d.id)); L.open = null; L.doc = null; toast('Setlist deleted'); paintSet(); } catch (e) { err(e); } }); break;
@@ -615,7 +638,7 @@
     $('#gtheme').textContent = G.theme === 'dark' ? 'Light' : 'Dark';
     $('#gfit').classList.toggle('on', G.fit);
     el.classList.toggle('single', !(sl && sl.items.length > 1));
-    const gl = $('#glist'); if (gl) { gl.classList.toggle('on', !!G.list); if (G.list && sl) gl.innerHTML = '<div class="glh">Songs<button id="glclose" class="gbtn">Close</button></div>' + sl.items.map((it, i) => '<button class="gli' + (i === G.idx ? ' cur' : '') + '" data-gi="' + i + '"><b>' + (i + 1) + '</b><span>' + esc(it.title) + '<small>' + esc(it.artist || '') + (it.key ? ' · ' + esc(it.key) : '') + '</small></span></button>').join(''); }
+    const gl = $('#glist'); if (gl) { gl.classList.toggle('on', !!G.list); if (G.list && sl) gl.innerHTML = '<div class="glh">Songs<button id="glclose" class="gbtn">Close</button></div>' + sl.items.map((it, i) => '<button class="gli' + (i === G.idx ? ' cur' : '') + '" data-gi="' + i + '"><b>' + (i + 1) + '</b><span>' + esc(it.title) + '<small>' + esc(it.artist || '') + (it.key ? ' · ' + esc(it.key) : '') + (+it.mins ? ' · ' + (+it.mins) + ' min' : '') + '</small>' + (it.note ? '<small class="slnote">' + esc(it.note) + '</small>' : '') + '</span></button>').join(''); }
     gigAutoArm();
   }
   async function gigJump(i) { if (!G.on || !G.sl || i < 0 || i >= G.sl.items.length) return; await gigLoad(i); G.page = 0; G.startBlock = 0; gigPaginate(); gigPaint(); }
@@ -863,10 +886,23 @@
       '<div class="card"><h3>Print &amp; export</h3><div class="kv"><span>Paper size</span><span class="chiprow" style="margin:0">' + chip('paper', 'a4', 'A4') + chip('paper', 'letter', 'Letter') + '</span></div>' +
       '<div class="kv"><span>Bar numbers on printouts</span><button class="chip" data-st="barNums:' + (st.barNums ? 'off' : 'on') + '">' + (st.barNums ? 'On' : 'Off') + '</button></div>' +
       '<div class="legend" style="padding:4px 12px 12px">Applies to Print, PDF, picture and setlist thumbnails. Chords land on the same beat as in the chart.</div></div>' +
+      '<div class="card"><h3>Backup</h3><div class="kv"><span>All songs in one file</span><button class="chip" data-bk="make">Back up</button></div><div class="kv"><span>Restore from a backup</span><button class="chip" data-bk="restore">Choose file</button></div><div class="legend" style="padding:4px 12px 12px">Keep a copy somewhere safe (Files, iCloud, email). Restoring adds the songs back as copies; nothing is overwritten.</div></div>' +
       '<div class="card"><h3>Chord typing</h3><div class="kv"><span>Auto jump to next bar</span><button class="chip" data-st="autoJump:' + (st.autoJump ? 'off' : 'on') + '">' + (st.autoJump ? 'On' : 'Off') + '</button></div>' +
       '<div class="kv"><span>Wait before jumping</span><span class="chiprow" style="margin:0">' + chip('jumpDelay', 1, '1 s') + chip('jumpDelay', 2, '2 s') + chip('jumpDelay', 3, '3 s') + '</span></div>' +
       '<div class="legend" style="padding:4px 12px 12px">After you tap a chord on the keypad, the next bar opens by itself. The wait lets you add a quality, bass note or mark first. Tapping anything else cancels the jump.</div></div>';
   };
+  /* backup: every song in your library (and the setlists loaded on this device) in one .ccs file. Restore = import that file. */
+  async function backupAll() {
+    if (!S.user) { ioAct('ccs'); return; }
+    const list = (S.songs || []).filter(s => s && s.id); if (!list.length) { toast('No songs in your library yet.'); return; }
+    toast('Collecting ' + list.length + ' songs…'); const songs = [], miss = [];
+    for (let i = 0; i < list.length; i++) { try { const sn = await songForThumb(list[i].id); if (sn) songs.push(C.ccsStrip(sn)); else miss.push(list[i].title); } catch (e) { miss.push(list[i].title); } if (i % 10 === 9) toast('Collecting… ' + (i + 1) + ' of ' + list.length); }
+    if (!songs.length) { toast('Could not read your songs (offline?).'); return; }
+    const sls = (L.lists || []).map(l => ({ title: l.title, items: (l.items || []).map(it => ({ title: it.title, artist: it.artist || '', key: it.key || '', capo: it.capo || 0, set: it.set || '', note: it.note || '', mins: it.mins || 0 })) }));
+    const body = JSON.stringify({ ccs: 1, app: 'Chord Chart Studio', version: '12.0', kind: 'backup', exportedAt: new Date().toISOString(), songs, setlists: sls });
+    const d = new Date(); saveBlob('CCS_backup_' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.ccs', body, 'application/json');
+    toast('Backed up ' + songs.length + ' song' + (songs.length === 1 ? '' : 's') + (miss.length ? ' · ' + miss.length + ' could not be read' : ''));
+  }
   function stAct(spec) {
     const [k, v] = spec.split(':'); const set = window.CCSSET.set;
     if (k === 'barNums' || k === 'autoJump') set(k, v === 'on'); else if (k === 'jumpDelay') set(k, Number(v)); else set(k, v);
@@ -880,6 +916,8 @@
     if (d.io && t.tagName === 'BUTTON') { ioAct(d.io); return true; }
     if (d.qs && t.tagName === 'BUTTON') { qsAct(d.qs); return true; }
     if (d.st && t.tagName === 'BUTTON') { stAct(d.st); return true; }
+    if (d.bk && t.tagName === 'BUTTON') { if (d.bk === 'make') backupAll(); else { if (!$('#ioFile')) F.ioSheet(); ioAct('file'); } return true; }
+    if (d.so && t.tagName === 'BUTTON') { if (d.so.startsWith('name:')) { const i = $('#soSet'); if (i) i.value = d.so.slice(5); $$('#soNames button').forEach(b => b.classList.toggle('on', b === t)); } else if (d.so === 'save') slOptSave(d.id, d.item); return true; }
     if (d.vw) { viewAct(d); return true; }
     if (d.nt && t.tagName === 'BUTTON') { ntAct(d, t); return true; }
     if (d.ss && t.tagName === 'BUTTON') { slShareAct(d); return true; }

@@ -9,10 +9,11 @@ Goal: reference-audio practice with chart sync (not a playback band), OnSong-sty
 - [ ] Tempo-follow (match audio speed to the song tempo), BPM detection, YouTube
 
 ## 3. OnSong-style sets and stage
-- [ ] Set structure (Set 1, Encore, breaks), per-song key/capo/notes, set time
+- [x] Set structure (Set 1, Encore, breaks), per-song notes and length, set times (7D)
 - [ ] Tags, themes and smart folders, search filters
 - [ ] Band sync (leader moves the chart, followers follow)
-- [ ] MIDI program change out, backup and restore, setlist booklet PDF
+- [x] Backup of all songs to one file, restore by import (7D; setlists are listed in the file but not rebuilt on restore yet)
+- [ ] MIDI program change out, setlist booklet PDF, Gig page-turn that follows the audio
 - [ ] More imports (OnSong, ChordPro folders and zips, Word)
 
 ## 4. forScore-style scores

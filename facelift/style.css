@@ -645,3 +645,9 @@ html[data-cstyle=cards] body.dark .bar:not(.sel){background:rgba(148,163,184,.16
 .aubpm{display:flex;gap:6px;align-items:center;margin-top:6px}.aubpm label{display:flex;gap:6px;align-items:center;font-weight:800;font-size:13px}.aubpm input{width:76px;font-size:16px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}.aubpm button{flex:1;min-height:42px;border-radius:10px;background:var(--bg);font-weight:800}
 .tapbig{width:100%;min-height:120px;border-radius:18px;background:var(--accent);color:#fff;font-size:30px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;margin:6px 0}.tapbig small{font-size:13px;font-weight:700;opacity:.85}
 body.hasmini .fab{bottom:68px}
+
+/* set markers in setlists */
+.sethead{display:flex;align-items:baseline;gap:8px;padding:12px 6px 4px;margin-top:4px;border-top:2px solid var(--accent)}
+.sethead:first-child{border-top:0;margin-top:0}.sethead b{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}.sethead small{color:var(--ink3);font-size:12px}
+.slrow .slnote{display:block;color:#92400e;font-style:italic;margin-top:2px}
+.slrow .slopt{margin:4px 6px 0 30px;font-size:11px;font-weight:700;color:var(--ink2);background:var(--bg);padding:4px 9px;border-radius:999px}
