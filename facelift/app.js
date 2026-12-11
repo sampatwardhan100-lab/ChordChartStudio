@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.8B';
+  const VERSION = '12.0.0-alpha.8C';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -447,7 +447,7 @@
   }
   function lineBarHTML(si, li, n) {
     const pb = !!(S.cur.song.sections[si] && S.cur.song.sections[si].lines[li] && S.cur.song.sections[si].lines[li][0] && S.cur.song.sections[si].lines[li][0].pageBreak);
-    return '<div class="linebar" data-si="' + si + '" data-li="' + li + '"><span>Line</span><button data-lb="-" data-si="' + si + '" data-li="' + li + '" aria-label="Remove a bar from this line">−</button><b>' + n + ' bar' + (n === 1 ? '' : 's') + '</b><button data-lb="+" data-si="' + si + '" data-li="' + li + '" aria-label="Add a bar to this line">+</button><button data-op="more" class="wide2">Bar menu</button><button data-op="split" class="wide2">New section here</button><button data-op="sel-line" class="wide">Select line</button><button data-lb="pb" data-si="' + si + '" data-li="' + li + '" class="wide2' + (pb ? ' on' : '') + '">' + (pb ? 'Remove page break' : 'Page break before') + '</button><button data-lb="menu" data-si="' + si + '" data-li="' + li + '" class="wide2">Line options</button></div>';
+    return '<div class="linebar" data-si="' + si + '" data-li="' + li + '"><span>Line</span><button data-lb="-" data-si="' + si + '" data-li="' + li + '" aria-label="Remove a bar from this line">−</button><b>' + n + ' bar' + (n === 1 ? '' : 's') + '</b><button data-lb="+" data-si="' + si + '" data-li="' + li + '" aria-label="Add a bar to this line">+</button><button data-op="more" class="wide2">Bar menu</button><button data-op="split" class="wide2">New section here</button><button data-op="sel-line" class="wide">Select line</button><button data-lb="pb" data-si="' + si + '" data-li="' + li + '" class="wide2' + (pb ? ' on' : '') + '">' + (pb ? 'Remove page break' : 'Page break before') + '</button><button data-lb="menu" data-si="' + si + '" data-li="' + li + '" class="wide2">Line options</button><button data-lb="del" data-si="' + si + '" data-li="' + li + '" class="wide2 dl"><i class="fas fa-trash"></i> Delete line</button></div>';
   }
   function setLineCount(si, li, delta) {
     const sel = S.sel;
@@ -1048,7 +1048,7 @@
     }
     if (d.tr) { transposeSong(+d.tr); return; }
     if (d.bpl) { const n = +d.bpl; mutate(s => { s.barsPerLine = n; }); $$('#infoForm [data-bpl]').forEach(b => b.classList.toggle('on', +b.dataset.bpl === n)); return; }
-    if (d.lb) { const si = +d.si, li = +d.li; if (d.lb === 'pb') { mutate(s => { const b = s.sections[si].lines[li][0]; if (b.pageBreak) delete b.pageBreak; else b.pageBreak = true; }); toast('Page break toggled'); return; } if (d.lb === '+') setLineCount(si, li, 1); else if (d.lb === '-') setLineCount(si, li, -1); else if (window.__fl.lineSheet) window.__fl.lineSheet(si, li); return; }
+    if (d.lb) { const si = +d.si, li = +d.li; if (d.lb === 'pb') { mutate(s => { const b = s.sections[si].lines[li][0]; if (b.pageBreak) delete b.pageBreak; else b.pageBreak = true; }); toast('Page break toggled'); return; } if (d.lb === 'del') { const only = S.cur.song.sections.length === 1 && S.cur.song.sections[0].lines.length === 1; mutate(s => { const sec = s.sections[si]; if (!sec) return false; if (only) { sec.lines[li].forEach(b => { b.slots = ['']; }); } else { sec.lines.splice(li, 1); if (!sec.lines.length) s.sections.splice(si, 1); } }); hideLineTools(); S.sel = null; S.anchor = null; render(); toast(only ? 'Line cleared · tap Undo to bring it back' : 'Line deleted · tap Undo to bring it back'); return; } if (d.lb === '+') setLineCount(si, li, 1); else if (d.lb === '-') setLineCount(si, li, -1); else if (window.__fl.lineSheet) window.__fl.lineSheet(si, li); return; }
     if (d.sb) { const ms = e.target.closest('[data-ms]'); setSel(d.sb, ms ? +ms.dataset.ms : 0, true); return; }
     if (t.id === 'hTitle' || t.closest('#hTitle')) return;
     if (d.sec != null) { openSecSheet(+d.sec); return; }
@@ -1154,12 +1154,12 @@
     for (const b of bars) { const q = b.getBoundingClientRect(); if (x >= q.left && x < q.right) return b; }
     return x < bars[0].getBoundingClientRect().left ? bars[0] : bars[bars.length - 1];
   }
-  const holdAt2 = () => { if (!hold) return; const b = barNear(hpx, hpy); if (!b || b.dataset.bid === S.sel) return; hold.moved = true; S.anchor = hold.bid; S.sel = b.dataset.bid; S.selKind = 'bars'; S.slot = 0; dragPaint(); buzz(5); };
+  const holdAt2 = () => { if (!hold) return; if (!hold.armed) { if (Math.hypot(hpx - hold.x0, hpy - hold.y0) < 22) return; hold.armed = true; } const b = barNear(hpx, hpy); if (!b || b.dataset.bid === S.sel) return; hold.moved = true; S.anchor = hold.bid; S.sel = b.dataset.bid; S.selKind = 'bars'; S.slot = 0; dragPaint(); buzz(5); };
   // auto-scroll like Photos: near the top or bottom edge the page scrolls (faster the closer to the edge), otherwise the selection just follows the finger
-  const holdTick = () => { if (!hold) return; const v = $('#v-chart'); if (v) { const r = v.getBoundingClientRect(); const zone = 90; let d = 0; if (hpy < r.top + zone) d = -Math.min(16, (r.top + zone - hpy) / zone * 16 + 1.5); else if (hpy > r.bottom - zone) d = Math.min(16, (hpy - (r.bottom - zone)) / zone * 16 + 1.5); if (d) v.scrollTop += d; } holdAt2(); holdRaf = requestAnimationFrame(holdTick); };
+  const holdTick = () => { if (!hold) return; const v = $('#v-chart'); if (v && hold.armed) { const r = v.getBoundingClientRect(); const zone = 90; let d = 0; if (hpy < r.top + zone) d = -Math.min(16, (r.top + zone - hpy) / zone * 16 + 1.5); else if (hpy > r.bottom - zone) d = Math.min(16, (hpy - (r.bottom - zone)) / zone * 16 + 1.5); if (d) v.scrollTop += d; } holdAt2(); holdRaf = requestAnimationFrame(holdTick); };
   document.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; if (e.target.closest('#gig')) return; const b = e.target.closest('.bar'), it = e.target.closest('.item[data-song],.item[data-draft]'); const touch = e.pointerType !== 'mouse'; const pid = e.pointerId;
     if ((b && !e.shiftKey) || it) lp = setTimeout(() => { lp = null; buzz(22);
-      if (b && touch && canEdit()) { ghostUntil = Date.now() + 700; hold = { bid: b.dataset.bid, moved: false, pid, multi: !!(S.anchor || S.selKind === 'lines'), prev: { anchor: S.anchor, kind: S.selKind } }; holdAt = Date.now(); hpx = sx; hpy = sy; if (S.dock) closeDock(); $$('.bartools').forEach(x => x.remove()); hideLineTools(); S.sel = b.dataset.bid; S.slot = 0; S.typing = false; S.selKind = 'bars'; S.rangeMode = false; S.anchor = b.dataset.bid; $$('.bar.sel,.bar.rsel').forEach(x => x.classList.remove('sel', 'rsel')); dragPaint(); cancelAnimationFrame(holdRaf); holdRaf = requestAnimationFrame(holdTick); return; }
+      if (b && touch && canEdit()) { ghostUntil = Date.now() + 700; hold = { bid: b.dataset.bid, moved: false, armed: false, x0: sx, y0: sy, pid, multi: !!(S.anchor || S.selKind === 'lines'), prev: { anchor: S.anchor, kind: S.selKind } }; holdAt = Date.now(); hpx = sx; hpy = sy; if (S.dock) closeDock(); $$('.bartools').forEach(x => x.remove()); hideLineTools(); S.sel = b.dataset.bid; S.slot = 0; S.typing = false; S.selKind = 'bars'; S.rangeMode = false; S.anchor = b.dataset.bid; $$('.bar.sel,.bar.rsel').forEach(x => x.classList.remove('sel', 'rsel')); dragPaint(); cancelAnimationFrame(holdRaf); holdRaf = requestAnimationFrame(holdTick); return; }
       if (b) { ghostUntil = Date.now() + 700; if (S.anchor || S.selKind === 'lines') { S.sel = b.dataset.bid; render(); openBarSheet(); } else showLineTools(b.dataset.bid); } else if (it.dataset.song) openLibSheet(it.dataset.song); else openDraftSheet(); }, 480); });
   document.addEventListener('pointermove', e => { if (hold && e.pointerId === hold.pid) { hpx = e.clientX; hpy = e.clientY; holdAt2(); return; } if (lp && (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10)) { clearTimeout(lp); lp = null; } });
   document.addEventListener('touchmove', e => { if (hold) { e.preventDefault(); const t = e.touches[0]; if (t) { hpx = t.clientX; hpy = t.clientY; } } }, { passive: false });
@@ -1191,6 +1191,6 @@
     if (window.ccsFb || window.ccsFbFailed) start(); else { window.addEventListener('ccsfb', start, { once: true }); setTimeout(start, 6500); }
   }
   window.__ccsFacelift = { S, VERSION };
-  window.__fl = Object.assign(window.__fl || {}, { drawTies, backErase, viewTr, setViewTr, capoMode, capoNum, paintLists, allTags, hasPos, beatsOf, slotFrac, vwNote, barEdges, edgeType, S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, vwChord, fmtView, vwActive, vwSave, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
+  window.__fl = Object.assign(window.__fl || {}, { openBarSheet, drawTies, backErase, viewTr, setViewTr, capoMode, capoNum, paintLists, allTags, hasPos, beatsOf, slotFrac, vwNote, barEdges, edgeType, S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, vwChord, fmtView, vwActive, vwSave, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
   boot();
 })();

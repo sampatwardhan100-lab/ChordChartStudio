@@ -59,5 +59,6 @@ Goal: reference-audio practice with chart sync (not a playback band), OnSong-sty
 - Who is here: coloured name flags on bars others have selected and avatars, same `presence` docs as Classic. ccs-presence.js
 - 7V is frozen at /facelift-7v/.
 
-## 8B
-- Positions: "Use capo N in this song". Layering planner: Nashville numbers line.
+## 8C
+- Hold on a bar: small finger drift no longer starts range selection or auto-scroll (needs a deliberate drag). New "Delete line" button in the line toolbar (undoable).
+- Proofing pass: search box and sort menu 16px (no iOS zoom), small tap targets enlarged, layer planner selects 16px. Audit scripts in the session: no JS errors across all views and sheets, phone / small phone / iPad / landscape / desktop, light and dark.

@@ -755,3 +755,9 @@ pre.layprint{font:14px/1.6 system-ui,sans-serif;white-space:pre-wrap;padding:18m
 #presRow{display:flex;align-items:center;gap:4px;padding:4px 12px 0}
 #presRow small{font-size:11px;font-weight:700;color:var(--ink2);margin-left:4px}
 .pav{width:22px;height:22px;border-radius:50%;color:#fff;font:800 11px/22px system-ui;text-align:center}
+
+.linebar .dl{color:var(--danger,#dc2626)}
+.search input,#q{font-size:16px!important}#sortSel{font-size:16px!important}
+.laycard .mi,.laycard select{font-size:16px}
+.vwnote button{min-height:32px;padding:0 12px;border-radius:999px;background:rgba(55,48,163,.1)}
+.poscard .mini-btn{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:800;font-size:12px;margin-top:4px}
