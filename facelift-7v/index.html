@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
+<title>Chord Chart Studio · Facelift (new design)</title>
+<link rel="stylesheet" href="style.css?v=12.0.0-a7V">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+<body>
+<script>window.addEventListener("error",function(e){var b=document.getElementById("errbar");if(b){b.textContent="Something went wrong: "+(e.message||"error")+" (tap to dismiss)";b.classList.add("on")}});window.addEventListener("unhandledrejection",function(e){var b=document.getElementById("errbar");if(b){b.textContent="Something went wrong: "+((e.reason&&e.reason.message)||e.reason||"error")+" (tap to dismiss)";b.classList.add("on")}});document.addEventListener("click",function(e){if(e.target.id==="errbar")e.target.classList.remove("on")});</script>
+<div id="app">
+  <header>
+    <div class="ttl"><b id="hTitle">Chord Chart Studio</b><small id="hSub"></small></div>
+    <button class="tap" data-act="share" data-slot="share" aria-label="Share" data-tip="Share"><i class="fas fa-share-nodes"></i></button><button class="tap" data-act="dl" data-slot="dl" aria-label="Download" data-tip="Download"><i class="fas fa-download"></i></button><button class="tap" data-act="gig" data-slot="gig" aria-label="Perform" data-tip="Perform (Gig mode)"><i class="fas fa-guitar"></i></button><button class="tap" data-act="info" data-slot="info" aria-label="Song details" data-tip="Song details"><i class="fas fa-circle-info"></i></button><button class="tap" data-act="keys" data-slot="keys" aria-label="Chords keypad" data-tip="Chords keypad"><i class="fas fa-keyboard"></i></button><button class="tap" data-vw="open" data-slot="view" aria-label="View (transpose, notation)" data-tip="View (transpose, notation)"><i class="fas fa-eye"></i></button><button class="tap" data-pr="open" data-slot="practice" aria-label="Practice" data-tip="Practice"><i class="fas fa-stopwatch"></i></button><button class="tap" data-nt="open" data-slot="notes" aria-label="Notes" data-tip="Notes"><i class="fas fa-comment-dots"></i></button><button class="tap" data-aud="1" data-slot="audio" aria-label="Practice audio" data-tip="Practice audio"><i class="fas fa-file-audio"></i></button><button class="tap" data-nt="history" data-slot="history" aria-label="History" data-tip="History"><i class="fas fa-clock-rotate-left"></i></button><button class="tap" data-act="saveas" data-slot="saveas" aria-label="Save as…" data-tip="Save as…"><i class="fas fa-copy"></i></button><button class="tap" data-newsong="1" data-slot="newsong" aria-label="New song" data-tip="New song"><i class="fas fa-file-circle-plus"></i></button><button class="tap" data-pos="open" data-slot="positions" aria-label="Chord positions" data-tip="Chord positions"><i class="fas fa-hand-point-up"></i></button><button class="tap" id="undoBtn" data-slot="undo" aria-label="Undo" data-tip="Undo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+    <button class="tap" id="redoBtn" data-slot="redo" aria-label="Redo" data-tip="Redo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+    <button class="tap" data-act="save" data-slot="save" aria-label="Save"><svg viewBox="0 0 24 24" width="31" height="31" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5H6a4 4 0 0 1-.6-7.96A6 6 0 0 1 17 8.6a4.9 4.9 0 0 1 1 9.9h-1"/><g class="sy"><path d="M15.2 13.2a3.4 3.4 0 0 0-6.3-.9"/><path d="M8.8 10.6v1.8h1.8"/><path d="M8.8 15.8a3.4 3.4 0 0 0 6.3.9"/><path d="M15.2 18.4v-1.8h-1.8"/></g><path class="sl" d="M4 4l16 16"/></svg></button><button class="tap" data-act="more" data-slot="more" aria-label="More" data-tip="More"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+  </header>
+
+  <main>
+    <aside id="left" class="pane" aria-label="Library"></aside>
+    <section id="center" class="pane">
+      <div class="view on" id="v-chart"></div>
+      <div class="view" id="v-lib"></div>
+      <div class="view" id="v-set"></div>
+      <div class="view" id="v-you"></div>
+      <div id="inkbar" role="toolbar" aria-label="Pencil"></div>
+      <div id="selbarHost"></div>
+      <button class="fab tap" id="kbBtn" aria-label="Chord keypad"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
+    </section>
+    <aside id="right" class="pane" aria-label="Tools"></aside>
+  </main>
+
+  <div class="transport" id="transport">
+    <span class="chip stat" id="statChip"><i></i><span>Draft</span></span>
+    <span class="chip" id="infoChip">Key – · ♩ –</span>
+    <span class="grow"></span>
+    <button class="chip" data-act="gig" id="gigChip" aria-label="Gig mode">Gig</button>
+    <span class="chip" id="selInfo">Tap a bar</span>
+  </div>
+
+  <nav class="tabs" id="tabs" aria-label="Main">
+    <i id="tabInd"></i>
+    <button data-v="lib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5l8 3 8-3v14l-8-3z"/></svg>Library</button>
+    <button data-v="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Setlist</button>
+    <button data-v="chart" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-3-3M20 16a3 3 0 1 1-3-3"/></svg>Chart</button>
+        <button data-v="you"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Settings</button>
+  </nav>
+</div>
+
+<div id="errbar" role="alert"></div>
+<div id="auth" role="dialog" aria-label="Sign in"></div>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheetBar" role="dialog" aria-label="Bar actions"><div class="grab"></div><h2 id="sbT">Bar</h2><div class="actions" id="barActions"></div></div>
+<div id="dock" role="dialog" aria-label="Chord keypad"><div class="dgrab" role="separator" aria-label="Drag up to expand the keypad, down to shrink it" title="Drag to expand"></div><div class="kp" id="dockBody"></div></div>
+<div class="sheet" id="sheetInfo" role="dialog" aria-label="Song details"><div class="grab"></div><h2>Song details</h2><div class="form" id="infoForm"></div></div>
+<div class="sheet" id="sheetSec" role="dialog" aria-label="Section"><div class="grab"></div><h2 id="ssT">Section</h2><div class="form" id="secForm"></div></div>
+<div class="sheet" id="sheetLib" role="dialog" aria-label="Song options"><div class="grab"></div><h2 id="slT">Song</h2><div class="actions" id="libActions" style="grid-template-columns:repeat(3,1fr)"></div></div>
+<div class="sheet" id="sheetSave" role="dialog" aria-label="Save"><div class="grab"></div><h2>Save</h2><div class="form" id="saveForm"></div></div>
+<div class="sheet" id="sheetMore" role="dialog" aria-label="More"><div class="grab"></div><h2>More</h2><div class="actions" id="moreActs" style="grid-template-columns:repeat(3,1fr)"></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="ccs-settings.js?v=12.0.0-a7V"></script>
+<script src="ccs-core.js?v=12.0.0-a7V"></script>
+<script src="ccs-music.js?v=12.0.0-a7V"></script>
+<script src="ccs-io.js?v=12.0.0-a7V"></script>
+<script src="ccs-pdf.js?v=12.0.0-a7V"></script>
+<script src="ccs-imp.js?v=12.0.0-a7V"></script>
+<script type="module" src="ccs-fb.js?v=12.0.0-a7V"></script>
+<script src="app.js?v=12.0.0-a7V" defer></script>
+<script src="extra.js?v=12.0.0-a7V" defer></script>
+<script src="ccs-score.js?v=12.0.0-a7V" defer></script>
+<script src="ccs-audio.js?v=12.0.0-a7V" defer></script>
+<script src="ccs-pos.js?v=12.0.0-a7V" defer></script>
+</body>
+</html>

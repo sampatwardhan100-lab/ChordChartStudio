@@ -1,0 +1,54 @@
+# Facelift roadmap (agreed order: 2, 3, 4, 1)
+
+Goal: reference-audio practice with chart sync (not a playback band), OnSong-style sets and stage tools, forScore-style score tools, then a faster way to build the song library. Re-rate with the same scorecard after each step. Last rating: Classic 7.1, Facelift 8.0.
+
+## 2. Reference audio synced to the chart (7C: first version done)
+- [x] Repeat-aware bar timeline (repeats, endings, D.S./Coda) from BPM plus first bar, or from tapped bar marks
+- [x] Moving playhead with sweeping cursor, auto-scroll, mini player, count-in, loop selected bars, jump to selected bar
+- [x] Follow in Gig mode: page turns with the playhead (7E)
+- [ ] Waveform view, count-in using tapped tempo
+- [ ] Tempo-follow (match audio speed to the song tempo), BPM detection, YouTube
+
+## 3. OnSong-style sets and stage
+- [x] Set structure (Set 1, Encore, breaks), per-song notes and length, set times (7D)
+- [x] Tags (#Pop, #Fest2026): add in Song details, filter chips and #search in the library (7F); stored in the song, so they sync. [ ] Smart folders, add all songs with a tag to a setlist
+- [x] Band sync: leader moves the chart, followers follow (7E; needs one database rule, see FIRESTORE_RULES_NOTE.md)
+- [x] Backup of all songs to one file, restore by import (7D; setlists are listed in the file but not rebuilt on restore yet)
+- [ ] MIDI program change out, setlist booklet PDF, Gig page-turn that follows the audio
+- [ ] More imports (OnSong, ChordPro folders and zips, Word)
+
+## 4. forScore-style scores
+- [ ] Annotations (pen, highlighter, text, stamps), bookmarks and page ranges
+- [ ] Half-page turns, links between pages, score metadata, merge and reorder pages
+
+## 1. Building the library
+- [ ] Import assistant (paste any chart, preview, bar split, key and tempo guess, tags, duplicates, batch)
+- [ ] iReal Pro import, AI scan of photos, batch MusicXML/MIDI, public-domain songbooks
+- [ ] Keep copyrighted charts private to the band (no bulk copying from third-party sites)
+
+## Done outside the plan
+- [x] Capo modes (shapes / number only), view-only transpose, Gig uses the right song's capo (7G)
+- [x] Tag results actions: add all shown songs to a setlist (or a new one named after the tag), practice them back to back in Gig, Match all/any, tag chips and #search in the setlist song picker (7H)
+- [x] Smart setlists: Settings toggle; ON = one setlist per tag kept in sync (song with 2 tags in both); OFF = suggestions in the Setlist tab only (7I)
+- [x] Setlist booklet PDF with contents page, set headers, notes and minutes (7J)
+- [x] Imports: zip folders, OnSong, Word (.docx), iReal Pro links/files (7K; iReal checked only against a synthetic chart)
+- [x] Small things: swipe up/down in Gig = next/previous song, swipe a sheet down to close, MIDI program change out (per song + Settings), setlists rebuilt on backup/setlist restore, backup no longer forces capo 0 (7L)
+- [x] Scores: bookmarks, pen and highlighter markings saved per file, half-page turn, score details (title, composer, key, tags) and page range (7M). Not done: links between pages, merging scores, reordering pages.
+- [x] Scores: links between pages, arrange pages (merge several scores, reorder, remove) as a non-destructive page list, also used by Gig (7N)
+- [x] Audio: waveform with tap-to-seek and synced-bar lines, tempo and first-beat detection, "fill the rest of the bars from my taps", count-in tempo from tapped bars (7O)
+- [x] Fixes (7P): "Type a chord" keeps the phone keyboard open; backspace (keypad and keyboard) steps back through bars and keeps erasing; ties are arcs from the tied chord across the bar line to the next chord, also in PDF/JPG/print
+
+## 7Q
+- No more chart→library flash on open/refresh: signed-in users start on Library directly (remembered via `ccs_wasin`).
+- Open setlist: action area is now one row of icon-only buttons; labels appear on hover (computer) or press-and-hold (phone). Song rows: "⋯" and capo chip compacted.
+
+## 7T
+- Top bar icon-only and customisable (Settings → Top bar): default Share, Download, Undo, Save; options add Redo, Perform, Song details; reorder/remove, up to 5; stored in ccs_bar.
+
+## 7U
+- Auto jump now works after the % (repeat previous chord) key.
+- Top bar: up to 9 icons; new options Chords, View, Practice, Notes, Practice audio, History, Save as, New song.
+- Capo: clear "Change chords" / "Same chords" switch under the key row with sounding-key hint.
+
+## 7V
+- Chord positions (CAGED): More menu / top-bar option; shapes up the neck with diagrams, tap to hear. ccs-pos.js

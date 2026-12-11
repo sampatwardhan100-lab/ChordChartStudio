@@ -52,3 +52,9 @@ Goal: reference-audio practice with chart sync (not a playback band), OnSong-sty
 
 ## 7V
 - Chord positions (CAGED): More menu / top-bar option; shapes up the neck with diagrams, tap to hear. ccs-pos.js
+
+## 8A (iteration 8)
+- Online audio: YouTube, YouTube Music, Spotify, SoundCloud links behind the same panel (play/pause, ±5 s, back to start, seek bar, speed on YouTube, loop, chart sync, follow, count-in). ccs-online.js. A small video box sits top right with a hide toggle.
+- Layering planner: every capo position with shapes + easy score, saved layers on the song (song.layers), session sheet (copy / print). ccs-layer.js
+- Who is here: coloured name flags on bars others have selected and avatars, same `presence` docs as Classic. ccs-presence.js
+- 7V is frozen at /facelift-7v/.
