@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.8M';
+  const VERSION = '12.0.0-alpha.8N';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -487,7 +487,7 @@
     const r = $('#right'); if (!r) return;
     const edit = canEdit(); const dis = edit ? '' : ' disabled';
     const s = S.cur && S.cur.song; const wide = document.body.classList.contains('wide');
-    r.innerHTML = '<div class="saverow"><button class="btn" data-act="save">Save</button><button class="btn alt" data-act="saveas">Save as…</button></div>' +
+    r.innerHTML = '<button class="rtbtn" data-rt="hide" aria-label="Hide this panel"><i class="fas fa-angles-right"></i> Hide panel</button><div class="saverow"><button class="btn" data-act="save">Save</button><button class="btn alt" data-act="saveas">Save as…</button></div>' +
       '<div class="panel-h">Chords</div><div class="card" style="padding:8px">' + (wide ? '<div class="kp wide" id="kpWide"></div>' : '<button class="btn" data-act="keys" style="margin:0"' + dis + '><i class="fas fa-keyboard"></i> Open chord keypad</button><div class="legend">You can also type on a physical keyboard or play a MIDI keyboard.</div>') + '</div>' +
       '<div class="panel-h">Selection</div><div class="card" style="padding:8px">' + (sb ? editPanelHTML({ cols: 3 }) : '<div class="legend">Click a bar to edit it. Shift-click, drag, or use Select range to pick several bars.</div>') + '</div>' +
       '<div class="panel-h">Tools</div><div class="card" style="padding:8px"><div class="actions" style="grid-template-columns:repeat(3,1fr)">' + toolButtons() + '</div></div>' +
@@ -643,8 +643,13 @@
   }
 
   /* ------------------------------------------------------------ keypad (bottom dock on phones, side panel on wide landscape) */
-  const isWide = () => matchMedia('(min-width:700px) and (orientation:landscape)').matches || matchMedia('(min-width:1100px)').matches;
-  function applyWide() { const w = isWide(); document.body.classList.toggle('wide', w); if (w && S.dock) closeDock(); render(); }
+  const rawWide = () => matchMedia('(min-width:700px) and (orientation:landscape)').matches || matchMedia('(min-width:1100px)').matches;
+  /* the right-hand tools panel can be hidden; on a portrait tablet it starts hidden, on a landscape screen it starts open */
+  const rightHidden = () => { try { const v = localStorage.getItem('ccs_right'); if (v === '1') return false; if (v === '0') return true; } catch (e) {} return (!rawWide() && innerWidth >= 700) || (innerHeight < 500 && innerWidth < 1000); };
+  const isWide = () => rawWide() && !rightHidden();
+  function rightApply() { const hid = rightHidden(); document.body.classList.toggle('noright', hid && innerWidth >= 700); const t = document.getElementById('rtOpen'); if (t) t.style.display = hid && innerWidth >= 700 ? '' : 'none'; }
+  function rightSet(show) { try { localStorage.setItem('ccs_right', show ? '1' : '0'); } catch (e) {} rightApply(); applyWide(); }
+  function applyWide() { rightApply(); const w = isWide(); document.body.classList.toggle('wide', w); if (w && S.dock) closeDock(); render(); }
   const chordStr = k => k.root ? k.root + k.q + (k.bass ? '/' + k.bass : '') + (k.mods || '') : '';
   const slotsOf = b => (b.slots && b.slots.length ? b.slots : ['']);
   const QUALS_X = QUALS.concat(['m6', 'maj9', 'm9', '11', '13', '7sus4', 'dim7', '7b9', '7#9', '7b5', 'add11', 'mmaj7', 'maj7#11', 'm11']);
@@ -1052,6 +1057,7 @@
     if (t.id === 'scrim') { closeSheets(); return; }
     if (t.tagName === 'A') return;
     const d = t.dataset;
+    if (t && t.closest && t.closest('[data-rt]')) { rightSet(t.closest('[data-rt]').dataset.rt === 'show'); return; }
     for (const hk of HOOKS) { try { if (hk(e, t, d)) return; } catch (x) { console.error(x); } }
     if (d.v) { showView(d.v); buzz(6); return; }
     if (t.id === 'undoBtn') { undo(); return; } if (t.id === 'redoBtn') { redo(); return; }
@@ -1196,7 +1202,7 @@
   /* ------------------------------------------------------------ boot */
   function boot() {
     try { S.guest = localStorage.getItem('ccs_guest') === '1'; } catch (e) {}
-    try { S.autoKeys = localStorage.getItem('ccs_autokeys') !== '0'; } catch (e) {} document.body.classList.toggle('wide', isWide()); openDraft(); { let was = false; try { was = localStorage.getItem('ccs_wasin') === '1' && !localStorage.getItem('ccs_guest'); } catch (e) {} S.startedOn = was ? 'lib' : 'chart'; showView(was ? 'lib' : 'chart'); } paintAuth();
+    try { S.autoKeys = localStorage.getItem('ccs_autokeys') !== '0'; } catch (e) {} rightApply(); document.body.classList.toggle('wide', isWide()); openDraft(); { let was = false; try { was = localStorage.getItem('ccs_wasin') === '1' && !localStorage.getItem('ccs_guest'); } catch (e) {} S.startedOn = was ? 'lib' : 'chart'; showView(was ? 'lib' : 'chart'); } paintAuth();
     try { matchMedia('(orientation:landscape)').addEventListener('change', applyWide); } catch (e) {}
     let started = false;
     const start = () => {

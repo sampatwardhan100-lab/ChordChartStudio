@@ -105,3 +105,6 @@ Settings is Account + five collapsible groups (remembered open/closed): Look · 
 
 ## 8M — Pencil on the top bar
 Pencil (draw on chart) is now a top-bar option (Settings → Controls & devices → Top bar). Highlights while on; viewers get a notice instead.
+
+## 8N — collapsible right panel
+Right tools panel has "Hide panel" and an edge handle to bring it back (remembered, ccs_right). Starts hidden on portrait tablets and landscape phones, open on landscape tablets/desktop. When hidden the chord keypad uses the floating button, as on phone.
