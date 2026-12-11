@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.7P';
+  const VERSION = '12.0.0-alpha.7Q';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -626,10 +626,10 @@
   }
   function onAuth(u) {
     const had = !!S.user; S.user = u || null; S.auth = u ? 'in' : 'out'; S.authForce = false;
-    if (u) { S.guest = false; try { localStorage.removeItem('ccs_guest'); } catch (e) {} }
+    if (u) { S.guest = false; try { localStorage.removeItem('ccs_guest'); localStorage.setItem('ccs_wasin', '1'); } catch (e) {} } else if (had) { try { localStorage.removeItem('ccs_wasin'); } catch (e) {} }
     paintAuth(); subscribeLibrary();
     if (!u && !S.cur) openDraft();
-    if (u && !had) { const first = S.songs.length === 0; if (S.cur && S.cur.mode === 'draft') { /* keep the draft open until the user picks a song */ } showView('lib'); }
+    if (u && !had) { const first = S.songs.length === 0; if (S.cur && S.cur.mode === 'draft') { /* keep the draft open until the user picks a song */ } if (S.startedOn !== 'lib' && S.view === 'chart') showView('lib'); }
     if (!u && had) { openDraft(); }
     paintLists(); paintStatus(); $('#v-you').innerHTML = youHTML();
   }
@@ -1170,7 +1170,7 @@
   /* ------------------------------------------------------------ boot */
   function boot() {
     try { S.guest = localStorage.getItem('ccs_guest') === '1'; } catch (e) {}
-    try { S.autoKeys = localStorage.getItem('ccs_autokeys') !== '0'; } catch (e) {} document.body.classList.toggle('wide', isWide()); openDraft(); showView('chart'); paintAuth();
+    try { S.autoKeys = localStorage.getItem('ccs_autokeys') !== '0'; } catch (e) {} document.body.classList.toggle('wide', isWide()); openDraft(); { let was = false; try { was = localStorage.getItem('ccs_wasin') === '1' && !localStorage.getItem('ccs_guest'); } catch (e) {} S.startedOn = was ? 'lib' : 'chart'; showView(was ? 'lib' : 'chart'); } paintAuth();
     try { matchMedia('(orientation:landscape)').addEventListener('change', applyWide); } catch (e) {}
     let started = false;
     const start = () => {

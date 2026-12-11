@@ -687,3 +687,13 @@ body.hasmini .fab{bottom:68px}
 .sc-row button:not(.grow){padding:10px 12px;font-weight:800;color:var(--accent)}.sc-row button:disabled{opacity:.3}
 
 .auwave{display:block;width:100%;height:64px;background:var(--surface2,#f3f5f9);border-radius:10px;touch-action:manipulation}
+
+/* icon-only action bars and labels on hover / press-and-hold */
+.iconbar{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 10px}
+.ib{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:var(--surface);border:1px solid var(--line);color:var(--ink);font-size:18px;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;position:relative}
+.ib.pri{background:var(--accent);border-color:var(--accent);color:#fff}.ib:disabled{opacity:.4}
+.ib .sr,.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.tipbubble{position:fixed;z-index:99999;background:#0f172a;color:#fff;font-size:12px;font-weight:700;padding:6px 10px;border-radius:8px;pointer-events:none;max-width:70vw;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+body.dark .tipbubble{background:#e5e9f0;color:#0f172a}
+.slrow .slopt{display:inline-grid;place-items:center;width:30px;height:26px;padding:0;font-size:13px}
+.slrow .capochip{gap:3px;padding:3px 7px}

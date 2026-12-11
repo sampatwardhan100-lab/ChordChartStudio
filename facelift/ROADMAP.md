@@ -37,3 +37,7 @@ Goal: reference-audio practice with chart sync (not a playback band), OnSong-sty
 - [x] Scores: links between pages, arrange pages (merge several scores, reorder, remove) as a non-destructive page list, also used by Gig (7N)
 - [x] Audio: waveform with tap-to-seek and synced-bar lines, tempo and first-beat detection, "fill the rest of the bars from my taps", count-in tempo from tapped bars (7O)
 - [x] Fixes (7P): "Type a chord" keeps the phone keyboard open; backspace (keypad and keyboard) steps back through bars and keeps erasing; ties are arcs from the tied chord across the bar line to the next chord, also in PDF/JPG/print
+
+## 7Q
+- No more chart→library flash on open/refresh: signed-in users start on Library directly (remembered via `ccs_wasin`).
+- Open setlist: action area is now one row of icon-only buttons; labels appear on hover (computer) or press-and-hold (phone). Song rows: "⋯" and capo chip compacted.
