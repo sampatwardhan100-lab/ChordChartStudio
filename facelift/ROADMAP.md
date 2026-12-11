@@ -41,3 +41,6 @@ Goal: reference-audio practice with chart sync (not a playback band), OnSong-sty
 ## 7Q
 - No more chart→library flash on open/refresh: signed-in users start on Library directly (remembered via `ccs_wasin`).
 - Open setlist: action area is now one row of icon-only buttons; labels appear on hover (computer) or press-and-hold (phone). Song rows: "⋯" and capo chip compacted.
+
+## 7T
+- Top bar icon-only and customisable (Settings → Top bar): default Share, Download, Undo, Save; options add Redo, Perform, Song details; reorder/remove, up to 5; stored in ccs_bar.
