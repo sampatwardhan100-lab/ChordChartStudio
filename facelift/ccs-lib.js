@@ -130,6 +130,8 @@
     switch (k) {
       case 'sw': runSwipe(t.dataset.a, t.dataset.id); setTimeout(() => F.paintLists(), 250); break;
       case 'swreset': [['swipeL', 'delete'], ['swipeR', 'setlist'], ['slL', 'remove'], ['slR', 'none'], ['stL', 'delete'], ['stR', 'none'], ['cmL', 'resolve'], ['cmR', 'none']].forEach(p => window.CCSSET.set(p[0], p[1])); if (S.view === 'you') $('#v-you').innerHTML = F.youHTML(); F.paintLists(); break;
+      case 'syncnow': syncNow(true); break;
+      case 'syncoff': { const m = sMeta(); m.off = !m.off; if (!m.off) m.dirty = true; sPut(m); if (S.view === 'you') $('#v-you').innerHTML = F.youHTML(); if (!m.off) syncNow(true); break; }
       case 'select': setBulk(true); toast('Tap songs to select them'); break;
       case 'bdone': setBulk(false); break;
       case 'ball': S.bulk = new Set((S.lastList || []).slice()); F.paintLists(); bar(); break;
@@ -180,11 +182,11 @@
     ['play', 'guitar', 'Playing & editing', 'Chord typing, audio in Gig, keypad', ['Editing', 'Chord typing', 'Audio in Gig']],
     ['ctl', 'sliders', 'Controls & devices', 'Top bar, swipe actions, MIDI, pedal', ['Top bar', 'Swipe actions', 'MIDI', 'Page-turner pedal (Gig mode)']],
     ['data', 'box-archive', 'Print, backup & setlists', 'Paper size, backup, smart setlists', ['Print & export', 'Backup', 'Smart setlists']],
-    ['app', 'circle-info', 'App & help', 'Install, diagnostics, version', ['App & help']]
+    ['app', 'circle-info', 'App & help', 'Sync, install, diagnostics, version', ['Sync across devices', 'App & help']]
   ];
   const sgOpen = () => { try { return JSON.parse(localStorage.getItem('ccs_sgopen')) || {}; } catch (e) { return {}; } };
   F.groupSettings = function (h) {
-    const box = document.createElement('div'); box.innerHTML = h + swSettingsCard(); const cards = [...box.children], by = {}, used = new Set();
+    const box = document.createElement('div'); box.innerHTML = h + swSettingsCard() + syncCard(); const cards = [...box.children], by = {}, used = new Set();
     cards.forEach(c => { const t = (c.querySelector('h3') || {}).textContent; if (t) by[t.replace(/\s+/g, ' ').trim()] = c; });
     const op = sgOpen(); let out = by['Account'] ? by['Account'].outerHTML : ''; if (by['Account']) used.add(by['Account']);
     const grp = (id, ic, name, sub, titles) => { const cs = titles.map(t => by[t]).filter(Boolean); if (!cs.length) return ''; cs.forEach(c => used.add(c)); return '<details class="sg" data-g="' + id + '"' + (op[id] ? ' open' : '') + '><summary><i class="fas fa-' + ic + '"></i><span><b>' + name + '</b><small>' + sub + '</small></span><i class="fas fa-chevron-down chev"></i></summary>' + cs.map(c => c.outerHTML).join('') + '</details>'; };
@@ -255,5 +257,42 @@
       '<div class="kv"><span>Back to the defaults</span><button class="chip" data-lib="swreset">Reset</button></div></div>';
   }
   document.addEventListener('change', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.swsel) return; window.CCSSET.set(t.dataset.swsel, t.value); if (S.view === 'you') $('#v-you').innerHTML = F.youHTML(); F.paintLists(); if (F.repaintSet) F.repaintSet(); });
+  /* ------------------------------------------------------------ settings sync across devices
+     Stores one small document per user, ccs_users/<uid>. It needs ONE Firestore rule (see FIRESTORE_RULES_NOTE.md).
+     Until that rule exists the write is refused, the app says so in Settings, and everything keeps working locally. */
+  const SYNCED = ['ccs_set', 'ccs_bar', 'ccs_folders', 'ccs_tuning', 'ccs_posjazz'], MK = 'ccs_sync';
+  const sMeta = () => { try { return Object.assign({ ms: 0, dirty: false, off: false, st: '', at: 0 }, JSON.parse(localStorage.getItem(MK)) || {}); } catch (e) { return { ms: 0, dirty: false, off: false, st: '', at: 0 }; } };
+  const sPut = m => { try { localStorage.setItem(MK, JSON.stringify(m)); } catch (e) {} };
+  let applying = false, pushT = 0, busy = false;
+  const rawSet = Storage.prototype.setItem, rawRem = Storage.prototype.removeItem;
+  const touched = k => { if (applying || SYNCED.indexOf(k) < 0) return; const m = sMeta(); if (m.off) return; m.dirty = true; sPut(m); clearTimeout(pushT); pushT = setTimeout(syncNow, 3000); };
+  Storage.prototype.setItem = function (k, v) { rawSet.call(this, k, v); if (this === window.localStorage) touched(k); };
+  Storage.prototype.removeItem = function (k) { rawRem.call(this, k); if (this === window.localStorage) touched(k); };
+  const snap = () => { const o = {}; SYNCED.forEach(k => { const v = localStorage.getItem(k); if (v != null) o[k] = v; }); return o; };
+  async function syncNow(manual) {
+    if (busy || !S.user) return; const m = sMeta(); if (m.off) return; busy = true;
+    try {
+      const f = C.fbx(), ref = f.doc(f.db, 'ccs_users', S.user.uid), s = await f.getDoc(ref), rd = s.exists() ? s.data() : null, rms = rd ? +rd.ms || 0 : 0;
+      if (rd && rms > m.ms && !m.dirty) { /* another device changed things: take them */
+        let o = {}; try { o = JSON.parse(rd.prefs || '{}'); } catch (e) {} applying = true; SYNCED.forEach(k => { if (o[k] != null) rawSet.call(localStorage, k, String(o[k])); else rawRem.call(localStorage, k); }); applying = false;
+        const n = sMeta(); n.ms = rms; n.dirty = false; n.st = 'ok'; n.at = Date.now(); sPut(n);
+        if (!sessionStorage.getItem('ccs_sync_reload')) { sessionStorage.setItem('ccs_sync_reload', '1'); location.reload(); return; }
+      } else if (m.dirty || !rd) { /* we have newer settings, or nothing is stored yet */
+        const ms = Date.now(); await f.setDoc(ref, { prefs: JSON.stringify(snap()), ms, updatedAt: f.serverTimestamp(), device: String(navigator.userAgent).slice(0, 80) });
+        const n = sMeta(); n.ms = ms; n.dirty = false; n.st = 'ok'; n.at = Date.now(); sPut(n);
+      } else { const n = sMeta(); n.st = 'ok'; n.at = Date.now(); sPut(n); }
+      if (manual) toast('Settings are in sync');
+    } catch (e) { const n = sMeta(); n.st = (e && e.code === 'permission-denied') ? 'rule' : 'err'; n.at = Date.now(); sPut(n); if (manual) toast(n.st === 'rule' ? 'The database rule for settings sync is not added yet' : 'Could not sync: ' + ((e && (e.code || e.message)) || 'error')); }
+    busy = false; if (S.view === 'you') { const v = document.getElementById('v-you'); if (v && !document.activeElement.closest('#v-you select')) v.innerHTML = F.youHTML(); }
+  }
+  let lastU = null; setInterval(() => { const u = S.user && S.user.uid; if (u !== lastU) { lastU = u; if (u) setTimeout(syncNow, 1500); } }, 1500);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
+  window.addEventListener('online', () => syncNow());
+  sessionStorage.removeItem('ccs_sync_reload_done');
+  function syncCard() {
+    const m = sMeta(), who = !!S.user; const ago = m.at ? F.ago(m.at) : '';
+    const line = !who ? 'Sign in to sync your settings.' : m.off ? 'Off. This device keeps its own settings.' : m.st === 'rule' ? 'Waiting for one database rule. See FIRESTORE_RULES_NOTE.md. Your settings are kept on this device meanwhile.' : m.st === 'err' ? 'Could not reach the cloud. It will try again.' : m.st === 'ok' ? 'In sync · ' + ago : 'Not synced yet.';
+    return '<div class="card"><h3>Sync across devices</h3><div class="kv"><span>Sync my settings</span><button class="chip" data-lib="syncoff">' + (m.off ? 'Off' : 'On') + '</button></div><div class="legend" style="padding:0 12px 6px">Theme, skin, top bar, folders, swipe actions, tuning and the other settings follow you to your other phones and iPads. Not synced: the panel position, thumbnails and drafts.</div><div class="kv"><span>' + esc(line) + '</span>' + (who && !m.off ? '<button class="chip" data-lib="syncnow">Sync now</button>' : '') + '</div></div>';
+  }
   F.__lib = { groups, norm, lsGet, lsSet, FK };
 })();

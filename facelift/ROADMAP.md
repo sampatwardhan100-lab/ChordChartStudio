@@ -114,3 +114,6 @@ Right panel: swipe it right to hide, swipe in from the right edge to show. Libra
 
 ## 8P — all swipe actions editable
 Settings → Controls & devices → Swipe actions now covers four places, left and right each: Library songs, songs inside a setlist (Remove / Move up / Move down / Open), the list of setlists (Delete or Leave / Open / Rename / Share), comments (Resolve / Jump to bar). One Reset button.
+
+## 8Q — settings sync + capo label
+Settings sync across devices (ccs_users/<uid>, needs the second rule in FIRESTORE_RULES_NOTE.md; shows "Waiting for one database rule" until then). Synced: ccs_set, ccs_bar, ccs_folders, ccs_tuning, ccs_posjazz. Last change wins; device B applies and reloads once. Setlist capo chip now reads "Capo" + number or "none", no icon.
