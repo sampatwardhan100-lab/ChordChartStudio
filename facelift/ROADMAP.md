@@ -89,3 +89,6 @@ More menu → Diagnostics: device/browser report (UA, screen, features, storage)
 
 ## 8H — Offline + install (F, first part)
 `sw.js` (scope /facelift/, cache `ccsfl-v1`: app files precached from index.html, pages network-first, others cached copy + background refresh, plus icon font and Firebase code), `manifest.webmanifest` (own id, so it installs next to Classic), `ccs-pwa.js` + More → Install app (native prompt on Android/desktop Chrome, step-by-step help on iPhone/iPad). Classic's own sw.js/manifest untouched. Songs still come from Firebase (no offline cloud cache yet). Not done: Android APK, replacing Classic.
+
+## 8I — rest of D + extras (no Firestore changes)
+Positions: bass (4/5 string) grips, Jazz voicings toggle (3rd+7th based, extensions) for guitar tunings. Layers: each layer can link to an audio take (`layer.take`, "Hear this take"); session sheet names it. Booklet: optional "Layer plan pages" (one extra page after songs that have layers). Library: "Recent" chips (this device). Shipping: experimental workflow `android-apk-facelift.yml` (separate app id), `REPLACE_CLASSIC_PLAN.md`.

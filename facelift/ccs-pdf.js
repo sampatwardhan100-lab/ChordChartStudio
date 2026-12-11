@@ -81,8 +81,10 @@
      items: [{ song, set?, note?, mins? }] */
   function booklet(items, opts) {
     opts = opts || {}; const letter = opts.paper === 'letter', PW = 595 + (letter ? 17 : 0), PH = letter ? 792 : 842;
+    const text0 = (ops, x, y, s, sz, o) => ops.push(Object.assign({ t: 'text', x, y, s: String(s), sz }, o || {}));
     const bodies = items.map(it => { if (opts.onSong) opts.onSong(it.song); return layout(it.song, Object.assign({}, opts, { noFooter: true, notes: [it.note ? String(it.note).slice(0, 110) : '', it.mins ? it.mins + ' min' : ''].filter(Boolean) })); });
     if (opts.onSong) opts.onSong(null);
+    items.forEach((it, i) => { if (!it.plan) return; const ops = []; let y = 70; text0(ops, 48, y, 'Layer plan · ' + String(it.song.title || 'Untitled'), 16, { bold: 1 }); y += 28; String(it.plan).split('\n').forEach(ln => { const ind = /^\s/.test(ln); if (ln === '') { y += 6; return; } if (y > PH - 60) return; text0(ops, ind ? 64 : 48, y, ln.trim().slice(0, 95), ind ? 10.5 : 12, ind ? {} : { bold: 1 }); y += ind ? 15 : 19; }); bodies[i].push(ops); });
     const rows = []; items.forEach((it, i) => { if (it.set) rows.push({ set: it.set }); rows.push({ i, it }); });
     const perPage = 34, tocPages = opts.toc ? Math.max(1, Math.ceil(rows.length / perPage)) : 0;
     const out = []; out.pw = PW; out.ph = PH; const text = (ops, x, y, s, sz, o) => ops.push(Object.assign({ t: 'text', x, y, s: String(s), sz }, o || {}));

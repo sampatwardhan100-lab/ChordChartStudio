@@ -549,15 +549,15 @@
     await slEdit(id, items => items.map(i => { if (i.id !== itemId) return i; const o = Object.assign({}, i); if (set) o.set = set; else delete o.set; if (note) o.note = note; else delete o.note; if (mins) o.mins = mins; else delete o.mins; return o; })).catch(err);
   }
   /* setlist booklet: every song of a setlist in one PDF */
-  const BK = { toc: true, notes: true };
+  const BK = { toc: true, notes: true, lay: true };
   function bookSheet(id) {
     const el = mkSheet('sheetBook'); const on = (k, l) => '<button data-sl="bookopt" data-k="' + k + '"' + (BK[k] ? ' class="on"' : '') + '>' + l + '</button>';
-    el.innerHTML = '<div class="grab"></div><h2>Setlist booklet (PDF)</h2><div class="legend" style="padding:0 2px 8px">Every song in this setlist in one PDF, each starting on its own page, in the chart style and paper size from Settings. Chords follow your View settings (notation, instrument, capo, transpose).</div><div class="chiprow">' + on('toc', 'Contents page') + on('notes', 'Song notes &amp; minutes') + '</div><button class="btn" data-sl="bookgo" data-id="' + esc(id) + '" style="margin-top:10px"><i class="fas fa-file-pdf"></i> Make the booklet</button>';
+    el.innerHTML = '<div class="grab"></div><h2>Setlist booklet (PDF)</h2><div class="legend" style="padding:0 2px 8px">Every song in this setlist in one PDF, each starting on its own page, in the chart style and paper size from Settings. Chords follow your View settings (notation, instrument, capo, transpose).</div><div class="chiprow">' + on('toc', 'Contents page') + on('notes', 'Song notes &amp; minutes') + on('lay', 'Layer plan pages') + '</div><button class="btn" data-sl="bookgo" data-id="' + esc(id) + '" style="margin-top:10px"><i class="fas fa-file-pdf"></i> Make the booklet</button>';
     openSheet('#sheetBook');
   }
   async function slBooklet(id) {
     const d = L.doc && L.doc.id === id ? L.doc : L.lists.find(l => l.id === id); if (!d || !window.CCSPDF) return; toast('Building the booklet…'); const items = [], miss = [];
-    for (const it of (d.items || [])) { try { const sn = await songForThumb(it.songId); if (sn) { const s = C.ccsStrip(sn); if (it.capo != null) s.capo = it.capo; items.push({ song: s, set: it.set || '', note: BK.notes ? it.note : '', mins: BK.notes ? it.mins : '' }); } else miss.push(it.title); } catch (e) { miss.push(it.title); } }
+    for (const it of (d.items || [])) { try { const sn = await songForThumb(it.songId); if (sn) { const s = C.ccsStrip(sn); if (it.capo != null) s.capo = it.capo; items.push({ song: s, set: it.set || '', note: BK.notes ? it.note : '', mins: BK.notes ? it.mins : '', plan: BK.lay && s.layers && s.layers.length && F.__lay ? F.__lay.planText(s) : '' }); } else miss.push(it.title); } catch (e) { miss.push(it.title); } }
     if (!items.length) { toast('Nothing to export (offline or no access).'); return; }
     try {
       const pages = window.CCSPDF.booklet(items, Object.assign({}, F.pdfOpts(), { title: d.title || 'Setlist', toc: BK.toc, onSong: s => { F.__ovr = s ? { song: s } : null; } }));

@@ -13,21 +13,25 @@
     maj7: [['Cmaj7', 0, [-1, 3, 2, 0, 0, 0]], ['Amaj7', 9, [-1, 0, 2, 1, 2, 0]], ['Gmaj7', 7, [3, 2, 0, 0, 0, 2]], ['Emaj7', 4, [0, 2, 1, 1, 0, 0]], ['Dmaj7', 2, [-1, -1, 0, 2, 2, 2]]]
   };
   const QL = [['maj', 'Major', ''], ['min', 'Minor', 'm'], ['dom7', '7', '7'], ['m7', 'm7', 'm7'], ['maj7', 'maj7', 'maj7']];
-  const TUN = [['std', 'Guitar · standard (EADGBE)', [40, 45, 50, 55, 59, 64]], ['dropd', 'Guitar · drop D', [38, 45, 50, 55, 59, 64]], ['dadgad', 'Guitar · DADGAD', [38, 45, 50, 55, 57, 62]], ['openg', 'Guitar · open G (DGDGBD)', [38, 43, 50, 55, 59, 62]], ['opend', 'Guitar · open D (DADF#AD)', [38, 45, 50, 54, 57, 62]], ['half', 'Guitar · half step down', [39, 44, 49, 54, 58, 63]], ['uke', 'Ukulele · GCEA', [67, 60, 64, 69]], ['bari', 'Baritone ukulele · DGBE', [50, 55, 59, 64]]];
+  const TUN = [['std', 'Guitar · standard (EADGBE)', [40, 45, 50, 55, 59, 64]], ['dropd', 'Guitar · drop D', [38, 45, 50, 55, 59, 64]], ['dadgad', 'Guitar · DADGAD', [38, 45, 50, 55, 57, 62]], ['openg', 'Guitar · open G (DGDGBD)', [38, 43, 50, 55, 59, 62]], ['opend', 'Guitar · open D (DADF#AD)', [38, 45, 50, 54, 57, 62]], ['half', 'Guitar · half step down', [39, 44, 49, 54, 58, 63]], ['uke', 'Ukulele · GCEA', [67, 60, 64, 69]], ['bari', 'Baritone ukulele · DGBE', [50, 55, 59, 64]], ['bass4', 'Bass · 4 string (EADG)', [28, 33, 38, 43], 'bass'], ['bass5', 'Bass · 5 string (BEADG)', [23, 28, 33, 38, 43], 'bass']];
   const TL = () => { try { return localStorage.getItem('ccs_tuning') || 'std'; } catch (e) { return 'std'; } };
   const tun = () => TUN.find(t => t[0] === TL()) || TUN[0];
+  const jazzOn = () => { try { return localStorage.getItem('ccs_posjazz') === '1'; } catch (e) { return false; } };
   const P = { root: 0, q: 'maj', note: '' };
   const IV = { maj: { need: [0, 4, 7], opt: [] }, min: { need: [0, 3, 7], opt: [] }, dom7: { need: [0, 4, 10], opt: [7] }, m7: { need: [0, 3, 10], opt: [7] }, maj7: { need: [0, 4, 11], opt: [7] } };
   /* any tuning: search the neck window by window for the best playable voicing that holds every chord tone */
-  function generate(open, root, q) {
-    const n = open.length, need = IV[q].need.map(i => (root + i) % 12), opt = IV[q].opt.map(i => (root + i) % 12), allowed = new Set(need.concat(opt)), fifth = (root + 7) % 12, minPlayed = n >= 6 ? 4 : 3, out = [];
+  const JZ = { maj: 'maj7', min: 'm7', dom7: 'dom7', m7: 'm7', maj7: 'maj7' };
+  const JIV = { maj7: { need: [0, 4, 11], opt: [7, 2, 9] }, m7: { need: [0, 3, 10], opt: [7, 2, 5] }, dom7: { need: [0, 4, 10], opt: [7, 2, 9] } };
+  function generate(open, root, q, mode) {
+    let spec = IV[q]; if (mode === 'jazz') spec = JIV[JZ[q]]; if (mode === 'bass') spec = { need: [0, 7], opt: IV[q].need.concat(IV[q].opt).filter(i => i !== 0 && i !== 7) };
+    const n = open.length, need = spec.need.map(i => (root + i) % 12), opt = spec.opt.map(i => (root + i) % 12), allowed = new Set(need.concat(opt)), fifth = (root + 7) % 12, minPlayed = mode === 'bass' ? 2 : n >= 6 ? 4 : 3, out = [];
     for (let w = 0; w <= 12; w++) {
       let best = null; const fr = new Array(n).fill(-1);
       const rec = i => {
         if (i === n) { const idx = fr.map((f, k) => f >= 0 ? k : -1).filter(k => k >= 0); if (idx.length < minPlayed) return; for (let k = idx[0]; k <= idx[idx.length - 1]; k++) if (fr[k] < 0) return;
           const pcs = new Set(idx.map(k => (open[k] + fr[k]) % 12)); if (!need.every(x => pcs.has(x))) return; const fretted = idx.filter(k => fr[k] > 0); if (w > 0 && !(fretted.length && Math.min.apply(null, fretted.map(k => fr[k])) === w)) return;
           const mn = fretted.length ? Math.min.apply(null, fretted.map(k => fr[k])) : 0, atMin = fretted.filter(k => fr[k] === mn).length; const fingers = (atMin >= 2 ? 1 : atMin) + fretted.filter(k => fr[k] !== mn).length; if (fingers > 4) return;
-          const bass = (open[idx[0]] + fr[idx[0]]) % 12; let sc = idx.length * 3 + (bass === root ? 5 : bass === fifth ? 1 : -5) - fingers * .6 + idx.filter(k => fr[k] === 0).length * .4; if (!best || sc > best.sc) best = { sc, fr: fr.slice() }; return; }
+          const bass = (open[idx[0]] + fr[idx[0]]) % 12; let dpc = new Set(idx.map(k => (open[k] + fr[k]) % 12)).size; if (mode === 'jazz' && (idx.length > 5 || dpc < 3)) return; let sc = (mode === 'jazz' ? dpc * 3 + (idx.length > dpc ? -2 : 0) : mode === 'bass' ? Math.min(idx.length, 3) * 3 : idx.length * 3) + (bass === root ? 5 : bass === fifth ? 1 : -5) - fingers * .6 + idx.filter(k => fr[k] === 0).length * .4; if (!best || sc > best.sc) best = { sc, fr: fr.slice() }; return; }
         fr[i] = -1; rec(i + 1);
         for (let f = (w === 0 ? 0 : w); f <= w + 3; f++) { if (!allowed.has((open[i] + f) % 12)) continue; fr[i] = f; rec(i + 1); } fr[i] = -1;
       };
@@ -65,9 +69,9 @@
   }
   const ord = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
   function html() {
-    const rn = NAMES[P.root], ql = QL.find(x => x[0] === P.q), T = tun(), shapes = T[0] === 'std' ? shapesFor(P.root, P.q) : generate(T[2], P.root, P.q);
+    const rn = NAMES[P.root], ql = QL.find(x => x[0] === P.q), T = tun(), jz = jazzOn() && T[3] !== 'bass' && T[0] !== 'uke' && T[0] !== 'bari', shapes = T[0] === 'std' && !jz ? shapesFor(P.root, P.q) : generate(T[2], P.root, P.q, T[3] === 'bass' ? 'bass' : jz ? 'jazz' : '');
     const chips = (arr, cur, key) => '<div class="chiprow">' + arr.map(a => '<button data-pos="' + key + '" data-v="' + esc(a[0]) + '"' + (cur === a[0] ? ' class="on"' : '') + '>' + esc(a[1]) + '</button>').join('') + '</div>';
-    return '<div class="grab"></div><h2>Positions of ' + esc(rn + ql[2]) + '</h2><div class="legend" style="padding:0 2px 6px">The same chord in different places on the neck' + (T[0] === 'std' ? ' (the CAGED shapes)' : ' (voicings worked out for this tuning)') + '. Tap a picture to hear it.</div><select class="tunsel" data-pos="tun" aria-label="Instrument and tuning">' + TUN.map(t => '<option value="' + t[0] + '"' + (t[0] === T[0] ? ' selected' : '') + '>' + esc(t[1]) + '</option>').join('') + '</select>' +
+    return '<div class="grab"></div><h2>Positions of ' + esc(rn + ql[2]) + '</h2><div class="legend" style="padding:0 2px 6px">The same chord in different places on the neck' + (jz ? ' (jazz voicings with the 7th, built on the 3rd and 7th; the chord is played as ' + esc(NAMES[P.root] + (JZ[P.q] === 'maj7' ? 'maj7' : JZ[P.q] === 'm7' ? 'm7' : '7')) + ')' : T[3] === 'bass' ? ' (root and fifth first, then the other chord tones)' : T[0] === 'std' ? ' (the CAGED shapes)' : ' (voicings worked out for this tuning)') + '. Tap a picture to hear it.</div><select class="tunsel" data-pos="tun" aria-label="Instrument and tuning">' + TUN.map(t => '<option value="' + t[0] + '"' + (t[0] === T[0] ? ' selected' : '') + '>' + esc(t[1]) + '</option>').join('') + '</select>' + (T[3] === 'bass' || T[0] === 'uke' || T[0] === 'bari' ? '' : '<div class="chiprow"><button data-pos="jazz" data-v="0"' + (jz ? '' : ' class="on"') + '>Standard</button><button data-pos="jazz" data-v="1"' + (jz ? ' class="on"' : '') + '>Jazz voicings</button></div>') +
       (P.note ? '<div class="legend" style="padding:0 2px 6px;color:var(--accent)">' + esc(P.note) + '</div>' : '') +
       chips(NAMES.map((n, i) => [i, n]), P.root, 'root') + chips(QL.map(x => [x[0], x[1]]), P.q, 'q') +
       '<div class="posgrid">' + shapes.map(s => '<button class="poscard" data-pos="play" data-f="' + s.fr.join(',') + '" data-t="' + T[0] + '">' + svg(s) + '<b>' + esc(s.shape) + ' shape</b><small>' + (s.open ? 'Open position' : 'Fret ' + s.pos + (T[0] === 'std' && s.pos <= 9 ? ' · capo ' + s.pos + ' + ' + esc(s.name) + ' open' : '') + '</small>' + (s.pos > 0 && s.pos <= 11 && F.canEdit && F.canEdit() ? '<span class="mini-btn" role="button" data-pos="capo" data-n="' + s.pos + '">Use capo ' + s.pos + ' in this song</span>' : '') + '<small style="display:none">') + '</small></button>').join('') + '</div>' +
@@ -86,6 +90,7 @@
     const t = e.target.closest && e.target.closest('[data-pos]'); if (!t) return; const k = t.dataset.pos; e.stopPropagation();
     if (k === 'open') { F.positions(); return; }
     if (k === 'done') { F.closeSheets(); return; }
+    if (k === 'jazz') { try { localStorage.setItem('ccs_posjazz', t.dataset.v); } catch (x) {} show(); return; }
     if (k === 'root') { P.root = +t.dataset.v; P.note = ''; show(); return; }
     if (k === 'q') { P.q = t.dataset.v; P.note = ''; show(); return; }
     if (k === 'capo') { e.preventDefault(); const n = +t.dataset.n; F.mutate(s => { s.capo = n; s.capoMode = 'shapes'; }); F.toast('Capo ' + n + ' set. The chart now shows the shapes for it.'); return; }

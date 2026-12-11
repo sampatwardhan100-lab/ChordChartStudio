@@ -785,3 +785,5 @@ pre.layprint{font:14px/1.6 system-ui,sans-serif;white-space:pre-wrap;padding:18m
 .tagchip.fold{border-style:dashed}.tagchip.fold.on{border-style:solid}
 .duprow{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 4px;border-top:1px solid var(--line)}.duprow input{width:22px;height:22px}.duprow .t{display:flex;flex-direction:column}.duprow small{font-size:12px;opacity:.75}
 .dupg .btn{margin-top:8px}
+
+.foldrow.recent .rl{font-size:12px;font-weight:700;opacity:.6;align-self:center;padding:0 4px}

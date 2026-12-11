@@ -21,6 +21,11 @@
     const caged = ['C', 'A', 'G', 'E', 'D'].includes(sk.replace(/m$/, ''));
     return '<div class="layrow' + (capo === 0 ? ' z' : '') + '"><div class="lh"><b>' + (capo ? 'Capo ' + capo : 'No capo') + '</b><span class="lk">' + esc(sk) + ' shapes' + (caged ? ' · CAGED' : '') + '</span><span class="ls ' + cls + '">' + lab + (chs.length ? ' ' + e.n + '/' + e.of : '') + '</span></div><div class="lc">' + chs.slice(0, 12).map(c => esc(tr(c, -capo))).join(' · ') + (chs.length > 12 ? ' …' : '') + '</div>' + (canEd() ? '<button class="mini-btn" data-lay="add:' + capo + '">+ Add as a layer</button>' : '') + '</div>';
   }
+  function takeSel(l, i) {
+    const au = (song() && song().audio) || []; if (!au.length) return '';
+    const cur = au.find(a => a.id === l.take);
+    return '<div class="laytake"><label>Take<select class="mi" data-layf="take:' + i + '"' + (canEd() ? '' : ' disabled') + '><option value="">None</option>' + au.map(a => '<option value="' + esc(a.id) + '"' + (a.id === l.take ? ' selected' : '') + '>' + esc((a.name || 'Audio').slice(0, 40)) + '</option>').join('') + '</select></label>' + (cur ? '<button class="mini-btn" data-lay="play:' + i + '"><i class="fas fa-play"></i> Hear this take</button>' : '') + '</div>';
+  }
   function html() {
     const s = song(); if (!s) return '<div class="grab"></div><h2>Layering planner</h2><div class="legend">Open a song first.</div>';
     const key = keyOf(s), chs = chordsOf(s), ls = L();
@@ -31,21 +36,22 @@
     h += ls.map((l, i) => '<div class="laycard"><div class="lh"><b>Layer ' + (i + 1) + '</b><span class="lk">' + (l.capo ? 'Capo ' + l.capo : 'No capo') + ' · ' + esc(M.ccsTransposeKey(key, -l.capo)) + ' shapes</span>' + (canEd() ? '<button class="mv" data-lay="up:' + i + '"' + (i ? '' : ' disabled') + ' aria-label="Move up"><i class="fas fa-arrow-up"></i></button><button class="mv" data-lay="rm:' + i + '" aria-label="Remove layer"><i class="fas fa-trash"></i></button>' : '') + '</div>' +
       '<div class="lc">' + chs.slice(0, 12).map(c => esc(tr(c, -l.capo))).join(' · ') + '</div>' +
       '<div class="layf"><label>Capo<select class="mi" data-layf="capo:' + i + '"' + (canEd() ? '' : ' disabled') + '>' + Array.from({ length: 12 }, (_, c) => '<option value="' + c + '"' + (c === l.capo ? ' selected' : '') + '>' + (c || '–') + '</option>').join('') + '</select></label>' +
-      '<input class="fld" data-layf="label:' + i + '" placeholder="Name, e.g. Rhythm" value="' + esc(l.label || '') + '"' + (canEd() ? '' : ' disabled') + '><input class="fld" data-layf="note:' + i + '" placeholder="Notes: guitar, tuning, voicing, pan…" value="' + esc(l.note || '') + '"' + (canEd() ? '' : ' disabled') + '></div></div>').join('');
+      '<input class="fld" data-layf="label:' + i + '" placeholder="Name, e.g. Rhythm" value="' + esc(l.label || '') + '"' + (canEd() ? '' : ' disabled') + '><input class="fld" data-layf="note:' + i + '" placeholder="Notes: guitar, tuning, voicing, pan…" value="' + esc(l.note || '') + '"' + (canEd() ? '' : ' disabled') + '>' + takeSel(l, i) + '</div></div>').join('');
     if (ls.length) h += '<div class="auloop" style="margin-top:6px"><button data-lay="copy">Copy session sheet</button><button data-lay="print">Print</button></div>';
     h += '<div class="panel-h">Every capo position</div>' + Array.from({ length: 12 }, (_, c) => rowFor(c, chs, key)).join('') + '<button class="btn" data-lay="done" style="margin-top:10px">Done</button>';
     return h;
   }
   function show() { let el = document.getElementById('sheetLay'); if (!el) { el = document.createElement('div'); el.id = 'sheetLay'; el.className = 'sheet tall'; el.setAttribute('role', 'dialog'); document.body.appendChild(el); } const sc = el.scrollTop; el.innerHTML = html(); openSheet('#sheetLay'); el.scrollTop = sc; }
-  function sheetText() {
-    const s = song(), key = keyOf(s), chs = chordsOf(s); const lines = [(s.title || 'Untitled') + (s.artist ? ' · ' + s.artist : '') + ' · key ' + key + ' · layering plan', ''];
-    L().forEach((l, i) => lines.push('Layer ' + (i + 1) + (l.label ? ': ' + l.label : '') + '\n  ' + (l.capo ? 'Capo ' + l.capo : 'No capo') + ', ' + M.ccsTransposeKey(key, -l.capo) + ' shapes: ' + chs.map(c => tr(c, -l.capo)).join(' ') + (l.note ? '\n  ' + l.note : '')));
+  function sheetText(s0) {
+    const s = s0 || song(), key = keyOf(s), chs = chordsOf(s); const lines = [(s.title || 'Untitled') + (s.artist ? ' · ' + s.artist : '') + ' · key ' + key + ' · layering plan', ''];
+    (s0 ? (Array.isArray(s0.layers) ? s0.layers : []) : L()).forEach((l, i) => lines.push('Layer ' + (i + 1) + (l.label ? ': ' + l.label : '') + '\n  ' + (l.capo ? 'Capo ' + l.capo : 'No capo') + ', ' + M.ccsTransposeKey(key, -l.capo) + ' shapes: ' + chs.map(c => tr(c, -l.capo)).join(' ') + (l.note ? '\n  ' + l.note : '') + (l.take && (s.audio || []).find(a => a.id === l.take) ? '\n  Take: ' + (s.audio.find(a => a.id === l.take).name || 'audio') : '')));
     return lines.join('\n');
   }
   F.layers = function () { F.closeSheets(); setTimeout(show, 120); };
   document.addEventListener('click', e => {
     const t = e.target.closest && e.target.closest('[data-lay]'); if (!t || t.disabled) return; e.stopPropagation(); const [k, v] = t.dataset.lay.split(':'), i = +v;
     if (k === 'open') { F.layers(); return; } if (k === 'done') { F.closeSheets(); return; }
+    if (k === 'play') { const l = L()[i]; if (l && l.take && F.audio) { try { F.audio._A.sel = l.take; } catch (x) {} F.closeSheets(); setTimeout(() => F.audio.open(), 150); } return; }
     if (k === 'add') { ed(a => { if (a.length < 12) a.push({ id: 'l' + Date.now().toString(36), capo: i }); }); setTimeout(show, 30); return; }
     if (k === 'rm') { ed(a => { a.splice(i, 1); }); setTimeout(show, 30); return; }
     if (k === 'up') { ed(a => { if (i > 0) { const x = a.splice(i, 1)[0]; a.splice(i - 1, 0, x); } }); setTimeout(show, 30); return; }
@@ -53,5 +59,5 @@
     if (k === 'print') { let pr = document.getElementById('printRoot'); if (pr) pr.remove(); pr = document.createElement('div'); pr.id = 'printRoot'; pr.innerHTML = '<pre class="layprint">' + esc(sheetText()) + '</pre>'; document.body.appendChild(pr); const clean = () => { const r = document.getElementById('printRoot'); if (r) r.remove(); window.removeEventListener('afterprint', clean); }; window.addEventListener('afterprint', clean); setTimeout(() => window.print(), 100); }
   }, true);
   document.addEventListener('change', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.layf) return; const [k, v] = t.dataset.layf.split(':'), i = +v; ed(a => { if (!a[i]) return; if (k === 'capo') a[i].capo = +t.value; else if (t.value.trim()) a[i][k] = t.value.trim().slice(0, k === 'label' ? 60 : 200); else delete a[i][k]; }); if (k === 'capo') setTimeout(show, 30); });
-  F.__lay = { chordsOf, keyOf, easy, nash };
+  F.__lay = { chordsOf, keyOf, easy, nash, planText: sheetText };
 })();
