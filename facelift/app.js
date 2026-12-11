@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.7Q';
+  const VERSION = '12.0.0-alpha.7R';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -469,7 +469,7 @@
         else if (c.status === 'error') { t = 'Save problem'; k = 'error'; } else if (c.status === 'loading') { t = 'Loading…'; k = 'saving'; } else { t = 'Saved'; }
       }
     }
-    const sv = document.querySelector('header [data-act=save]'); if (sv) sv.dataset.st = k || (c && c.mode === 'draft' ? 'offline' : 'ok');
+    const sv = document.querySelector('header [data-act=save]'); if (sv) { sv.dataset.st = k || (c && c.mode === 'draft' ? 'offline' : 'ok'); const tip = (c && c.mode === 'draft') ? 'Orange dot: draft is only on this phone. Tap to save it to your library' : k === 'offline' ? 'Orange dot: offline, will sync when you are back' : k === 'saving' ? 'Orange dot: saving…' : k === 'error' ? 'Red dot: save problem, tap to retry' : k === 'view' ? 'View only' : 'Saved to your library'; sv.dataset.tip = tip; sv.setAttribute('aria-label', tip); sv.removeAttribute('title'); }
     const el = $('#statChip'); el.className = 'chip stat ' + k; el.lastElementChild.textContent = t;
     const sub = $('#hSub'); if (c && c.song) { const who = c.mode === 'cloud' ? (c.meta && c.meta.ownerName ? c.meta.ownerName : '') : 'Draft'; sub.textContent = [c.song.artist, t].filter(Boolean).join(' · '); }
     else sub.textContent = '';
