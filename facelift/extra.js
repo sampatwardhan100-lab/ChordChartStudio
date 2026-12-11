@@ -521,6 +521,7 @@
         '<div class="saverow"><button class="btn" data-sl="perform" data-id="' + esc(d.id) + '"' + (items.length ? '' : ' disabled') + '><i class="fas fa-guitar"></i> Perform</button>' + (ed ? '<button class="btn alt" data-sl="add" data-id="' + esc(d.id) + '"><i class="fas fa-plus"></i> Add songs</button>' : '<span></span>') + '</div>' +
         '<div class="saverow"><button class="btn alt" data-sl="share" data-id="' + esc(d.id) + '"><i class="fas fa-user-group"></i> Share</button><button class="btn alt" data-sl="offline" data-id="' + esc(d.id) + '"' + (items.length ? '' : ' disabled') + '><i class="fas fa-cloud-arrow-down"></i> <span id="slOffTxt">Save offline</span></button></div>' +
         '<div class="saverow">' + (ed ? '<button class="btn alt" data-sl="titles" data-id="' + esc(d.id) + '"><i class="fas fa-paste"></i> Add from titles</button>' : '<span></span>') + '<button class="btn alt" data-sl="expccs" data-id="' + esc(d.id) + '"' + (items.length ? '' : ' disabled') + '><i class="fas fa-file-export"></i> Export .ccs</button></div>' +
+        '<div class="saverow"><button class="btn alt" data-sl="booklet" data-id="' + esc(d.id) + '"' + (items.length ? '' : ' disabled') + '><i class="fas fa-book-open"></i> Booklet PDF</button><span></span></div>' +
         '<div class="legend" style="padding:0 2px 6px">' + (ed && items.length ? 'Hold a song and drag to reorder. Swipe left to remove.' : '') + '</div><div class="card slist" style="padding:4px 8px">' + (items.length ? items.map((it, i) => (it.set ? setHead(items, i) : '') + '<div class="swp slrow" data-slidx="' + i + '" data-item="' + esc(it.id) + '"' + (ed ? ' data-swfull="1"' : '') + '>' + (ed ? '<div class="swbg"><button class="d" data-sl="rm" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '"><i class="fas fa-trash"></i> Remove</button></div>' : '') + '<div class="swfg"><button class="slmain" data-sl="song" data-sid="' + esc(it.songId) + '"><b class="n">' + (i + 1) + '</b><span class="sltxt"><b>' + esc(it.title) + '</b><small>' + esc(it.artist || '') + (it.key ? ' · ' + esc(it.key) : '') + (+it.mins ? ' · ' + (+it.mins) + ' min' : '') + '</small>' + (it.note ? '<small class="slnote">' + esc(it.note) + '</small>' : '') + '</span><span class="thumb" data-th="' + esc(it.songId) + '"><i class="fas fa-music"></i></span></button>' +
           (ed ? '<button class="slopt" data-sl="opt" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '" aria-label="Set marker, note and time">⋯ Set &amp; notes</button><label class="capochip">Capo <select data-sl="capo" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '" aria-label="Capo">' + Array.from({ length: 12 }, (_, c) => '<option value="' + c + '"' + ((+it.capo || 0) === c ? ' selected' : '') + '>' + (c || '–') + '</option>').join('') + '</select></label>' : (+it.capo ? '<span class="capochip">Capo ' + (+it.capo) + '</span>' : '')) + '</div></div>').join('') : '<div class="list-empty">No songs yet. Tap Add songs.</div>') + '</div>' +
         '<div class="card" style="padding:8px"><button class="btn alt" style="margin:0" data-sl="' + (own ? 'delete' : 'leave') + '" data-id="' + esc(d.id) + '">' + (own ? 'Delete this setlist' : 'Leave this setlist') + '</button></div>';
@@ -549,6 +550,23 @@
     const set = String(($('#soSet') || {}).value || '').trim().slice(0, 30), note = String(($('#soNote') || {}).value || '').trim().slice(0, 140), mins = Math.max(0, Math.min(60, parseFloat(($('#soMins') || {}).value) || 0));
     closeSheets();
     await slEdit(id, items => items.map(i => { if (i.id !== itemId) return i; const o = Object.assign({}, i); if (set) o.set = set; else delete o.set; if (note) o.note = note; else delete o.note; if (mins) o.mins = mins; else delete o.mins; return o; })).catch(err);
+  }
+  /* setlist booklet: every song of a setlist in one PDF */
+  const BK = { toc: true, notes: true };
+  function bookSheet(id) {
+    const el = mkSheet('sheetBook'); const on = (k, l) => '<button data-sl="bookopt" data-k="' + k + '"' + (BK[k] ? ' class="on"' : '') + '>' + l + '</button>';
+    el.innerHTML = '<div class="grab"></div><h2>Setlist booklet (PDF)</h2><div class="legend" style="padding:0 2px 8px">Every song in this setlist in one PDF, each starting on its own page, in the chart style and paper size from Settings. Chords follow your View settings (notation, instrument, capo, transpose).</div><div class="chiprow">' + on('toc', 'Contents page') + on('notes', 'Song notes &amp; minutes') + '</div><button class="btn" data-sl="bookgo" data-id="' + esc(id) + '" style="margin-top:10px"><i class="fas fa-file-pdf"></i> Make the booklet</button>';
+    openSheet('#sheetBook');
+  }
+  async function slBooklet(id) {
+    const d = L.doc && L.doc.id === id ? L.doc : L.lists.find(l => l.id === id); if (!d || !window.CCSPDF) return; toast('Building the booklet…'); const items = [], miss = [];
+    for (const it of (d.items || [])) { try { const sn = await songForThumb(it.songId); if (sn) { const s = C.ccsStrip(sn); if (it.capo != null) s.capo = it.capo; items.push({ song: s, set: it.set || '', note: BK.notes ? it.note : '', mins: BK.notes ? it.mins : '' }); } else miss.push(it.title); } catch (e) { miss.push(it.title); } }
+    if (!items.length) { toast('Nothing to export (offline or no access).'); return; }
+    try {
+      const pages = window.CCSPDF.booklet(items, Object.assign({}, F.pdfOpts(), { title: d.title || 'Setlist', toc: BK.toc, onSong: s => { F.__ovr = s ? { song: s } : null; } }));
+      saveBlob(((d.title || 'Setlist').replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') || 'Setlist') + '_booklet.pdf', window.CCSPDF.toPDF(pages), 'application/pdf'); closeSheets();
+      toast('Booklet saved · ' + items.length + ' songs, ' + pages.length + ' pages' + (miss.length ? ' · ' + miss.length + ' could not be read' : ''));
+    } catch (e) { console.error(e); toast('Could not make the booklet.'); }
   }
   async function slExport(id) {
     const d = L.doc && L.doc.id === id ? L.doc : L.lists.find(l => l.id === id); if (!d) return; toast('Collecting songs…'); const songs = [], miss = [];
@@ -605,6 +623,19 @@
     el.innerHTML = '<div class="grab"></div><h2>Add “' + esc(sg.title || 'song') + '” to…</h2><div class="slist">' + (L.lists.length ? L.lists.filter(l => { const r = (l.members && l.members[S.user.uid] || {}).role; return r === 'owner' || r === 'editor'; }).map(l => '<div class="rowline"><span class="grow"><b>' + esc(l.title) + '</b><small>' + (l.items || []).length + ' songs</small></span><button class="mini-btn" data-sl="addto" data-id="' + esc(l.id) + '" data-sid="' + esc(songId) + '">Add</button></div>').join('') : '<div class="list-empty">No setlists yet.</div>') + '</div><button class="btn alt" data-sl="newwith" data-sid="' + esc(songId) + '" style="margin-top:8px">Start a new setlist with it</button>';
     openSheet('#sheetAddTo');
   }
+  /* ---- MIDI program change out (Gig): sends the song's program to a chosen MIDI device. Needs a browser with Web MIDI (Chrome, Edge; not Safari on iPhone). ---- */
+  const MIDI = { access: null, outs: [] };
+  F.midiSupported = () => !!navigator.requestMIDIAccess;
+  F.midiFind = async () => {
+    if (!F.midiSupported()) { toast('This browser cannot send MIDI. Chrome on Mac or Android can.'); return []; }
+    try { MIDI.access = MIDI.access || await navigator.requestMIDIAccess(); MIDI.outs = [...MIDI.access.outputs.values()].map(o => ({ id: o.id, name: o.name || 'MIDI output' })); } catch (e) { toast('MIDI access was refused.'); MIDI.outs = []; }
+    return MIDI.outs;
+  };
+  F.midiOuts = () => MIDI.outs;
+  F.midiSend = async song => {
+    const st = window.CCSSET.get(); if (!st.midiPC || !song || !song.midiPC || !F.midiSupported()) return;
+    try { await F.midiFind(); const out = MIDI.access && [...MIDI.access.outputs.values()].find(o => o.id === st.midiOut) || (MIDI.access && [...MIDI.access.outputs.values()][0]); if (out) out.send([0xC0 | ((song.midiPC.ch || 1) - 1), song.midiPC.prog]); } catch (e) {}
+  };
   async function slAct(d) {
     const f = fb();
     try {
@@ -629,6 +660,9 @@
         case 'share': slShareSheet(d.id); break;
         case 'offline': await slOffline(d.id); break;
         case 'expccs': await slExport(d.id); break;
+        case 'booklet': bookSheet(d.id); break;
+        case 'bookopt': BK[d.k] = !BK[d.k]; bookSheet(L.open); break;
+        case 'bookgo': await slBooklet(d.id); break;
         case 'titles': titlesSheet(d.id); break;
         case 'opt': slOptSheet(d.id, d.item); break;
         case 'titlesgo': await titlesGo(d.id); break;
@@ -652,7 +686,7 @@
     let song = G.cache[it.songId];
     if (!song) { try { const f = fb(); const sn = await f.getDoc(f.doc(f.db, SONGS, it.songId)); if (sn.exists()) { song = C.sanitizeSong(JSON.parse(sn.data().content), C.getFreshSong); G.cache[it.songId] = song; } } catch (e) {} }
     if (!G.on || G.idx !== idx) return;
-    G.sid = it.songId || ''; G.song = song || null; if (F.audioSongChanged) F.audioSongChanged(); if (!song) G.err = 'Can’t open “' + it.title + '”. You may no longer have access, or you are offline.'; G.capo = it.capo != null ? it.capo : (song ? song.capo : 0);
+    G.sid = it.songId || ''; G.song = song || null; if (song && F.midiSend) F.midiSend(song); if (F.audioSongChanged) F.audioSongChanged(); if (!song) G.err = 'Can’t open “' + it.title + '”. You may no longer have access, or you are offline.'; G.capo = it.capo != null ? it.capo : (song ? song.capo : 0);
   }
   function gbar(b, bi, line) {
     const l = b.leftBar == null ? '|' : b.leftBar, r = b.rightBar || ''; const EDG = F.barEdges(b, line[bi + 1], bi === 0); const pb = line[bi - 1]; if (pb) { const t = F.edgeType(pb.rightBar || '', l); if (t === 'sr' || t === 'rr') EDG.cls += ' pl'; }
@@ -833,7 +867,7 @@
     });
     let sx = 0, sy = 0, st = 0;
     root.addEventListener('pointerdown', e => { if (!e.isPrimary) G.multi = Date.now(); sx = e.clientX; sy = e.clientY; st = Date.now(); });
-    root.addEventListener('pointerup', e => { const dx = e.clientX - sx, dy = e.clientY - sy; if (Date.now() - st < 700 && Math.abs(dx) > 70 && Math.abs(dy) < 60) { root.dataset.sw = '1'; gigGo(dx < 0 ? 1 : -1); setTimeout(() => { delete root.dataset.sw; }, 50); } });
+    root.addEventListener('pointerup', e => { const dx = e.clientX - sx, dy = e.clientY - sy; if (Date.now() - st < 700 && Math.abs(dy) > 120 && Math.abs(dx) < 60 && !G.list && sy > 70 && G.sl && G.sl.items.length > 1) { root.dataset.sw = '1'; gigJump(G.idx + (dy < 0 ? 1 : -1)); setTimeout(() => { delete root.dataset.sw; }, 50); return; } if (Date.now() - st < 700 && Math.abs(dx) > 70 && Math.abs(dy) < 60) { root.dataset.sw = '1'; gigGo(dx < 0 ? 1 : -1); setTimeout(() => { delete root.dataset.sw; }, 50); } });
     root.addEventListener('click', e => { if (root.dataset.sw) e.stopImmediatePropagation(); }, true);
     ['touchmove', 'gesturestart', 'gesturechange', 'contextmenu', 'dblclick', 'wheel'].forEach(n => root.addEventListener(n, e => e.preventDefault(), { passive: false }));
   }
@@ -877,8 +911,8 @@
     el.innerHTML = '<div class="grab"></div><h2>Download &amp; import</h2><div class="legend" style="margin:0 0 6px">Save this chart as a file</div><div class="actions c3">' +
       A('copy', 'copy', 'Copy as text', !has) + A('share', 'share-nodes', 'Share…', !has || !canShare) + A('txt', 'file-lines', 'Text file', !has) + A('cho', 'guitar', 'ChordPro', !has) + A('ccs', 'file-code', '.ccs file', !has) + A('json', 'download', 'JSON', !has) + A('pdf', 'file-pdf', 'PDF', !has) + A('jpg', 'image', 'Picture (JPG)', !has) + A('print', 'print', 'Print', !has) + A('mid', 'music', 'MIDI file', !has) + '</div>' +
       '<div class="legend" style="margin:12px 0 6px">Bring a chart in</div><div class="actions c3">' + A('file', 'folder-open', 'Open file') + A('paste', 'paste', 'Paste text') + '</div>' +
-      '<div class="legend" style="margin-top:10px">Files: .ccs, .json, ChordPro, .txt, MusicXML, MIDI, and PDF or picture scores (kept on this device). Imports become a new song in your library, or your draft if you are signed out.</div>' +
-      '<input type="file" id="ioFile" accept=".ccs,.json,.cho,.chordpro,.crd,.chopro,.txt,.mid,.midi,.xml,.musicxml,.mxl,.pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/*,text/plain,application/json,audio/midi" multiple hidden>';
+      '<div class="legend" style="margin-top:10px">Files: .ccs, .json, ChordPro, OnSong, Word (.docx), .zip folders of charts, iReal Pro links (paste them, or open the saved file), .txt, MusicXML, MIDI, and PDF or picture scores (kept on this device). Imports become a new song in your library, or your draft if you are signed out.</div>' +
+      '<input type="file" id="ioFile" accept=".ccs,.json,.cho,.chordpro,.crd,.chopro,.pro,.onsong,.zip,.docx,.html,.htm,.txt,.mid,.midi,.xml,.musicxml,.mxl,.pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/*,text/plain,application/json,audio/midi" multiple hidden>';
     openSheet('#sheetIO');
   }
   function pasteSheet() {
@@ -890,20 +924,35 @@
   async function importSongs(songs) {
     if (!songs.length) { toast('No chart found in that.'); return; }
     if (S.user) {
-      try { let id; for (const s of songs) { id = await F.createSong(C.ensureIds(s)); } closeSheets(); F.openCloud(id); toast(songs.length > 1 ? songs.length + ' songs imported' : 'Imported “' + (songs[0].title || 'song') + '”'); } catch (e) { err(e); }
+      try { let id; const ids = []; for (const s of songs) { id = await F.createSong(C.ensureIds(s)); ids.push(id); }
+        const sets = F.__pendingSets; F.__pendingSets = null; let rebuilt = 0;
+        if (sets && sets.length) { const nk = z => String(z || '').toLowerCase().replace(/\s+/g, ' ').trim(); const byTA = {}, byT = {}; songs.forEach((s, i) => { byTA[nk(s.title) + '|' + nk(s.artist)] = ids[i]; if (!byT[nk(s.title)]) byT[nk(s.title)] = ids[i]; });
+          for (const sl of sets) { const items = []; for (const it of sl.items) { const sid = byTA[nk(it.title) + '|' + nk(it.artist)] || byT[nk(it.title)]; if (!sid) continue; const sg = songs[ids.indexOf(sid)] || {}; items.push(Object.assign({ id: C.ccsRid(), songId: sid, title: String(it.title || sg.title || 'Untitled').slice(0, 120), artist: String(it.artist || '').slice(0, 120), key: String(it.key || sg.key || '').slice(0, 10), tempo: '' }, it.capo != null ? { capo: it.capo } : {}, it.set ? { set: String(it.set).slice(0, 60) } : {}, it.note ? { note: String(it.note).slice(0, 200) } : {}, it.mins ? { mins: +it.mins || 0 } : {})); }
+            if (!items.length) continue; const lid = await slCreate(String(sl.title || 'Setlist').slice(0, 120)); await slEdit(lid, () => items.slice(0, 200)); rebuilt++; } }
+        closeSheets(); F.openCloud(id); toast((songs.length > 1 ? songs.length + ' songs imported' : 'Imported “' + (songs[0].title || 'song') + '”') + (rebuilt ? ' · ' + rebuilt + ' setlist' + (rebuilt === 1 ? '' : 's') + ' rebuilt' : '')); } catch (e) { err(e); }
     } else {
-      const s = songs[0]; let has = false; try { const d = F.loadDraft(); (d.sections || []).forEach(sc => sc.lines.forEach(l => l.forEach(b => (b.slots || []).forEach(x => { if (x) has = true; })))); } catch (e) {}
+      F.__pendingSets = null; const s = songs[0]; let has = false; try { const d = F.loadDraft(); (d.sections || []).forEach(sc => sc.lines.forEach(l => l.forEach(b => (b.slots || []).forEach(x => { if (x) has = true; })))); } catch (e) {}
       if (has && !confirm('Replace the draft on this device with the imported chart?')) return;
       try { localStorage.setItem(F.DRAFT_KEY, JSON.stringify(C.ccsStrip(C.ensureIds(s)))); } catch (e) {}
       closeSheets(); if (S.cur && S.cur.mode === 'draft') { clearTimeout(S.cur.timer); S.cur = null; } F.openDraft(); toast('Imported “' + (s.title || 'song') + '”' + (songs.length > 1 ? ' (first of ' + songs.length + ' only; sign in to import many)' : ''));
     }
   }
-  function textToSongs(txt) {
-    const io = IO(), t = String(txt || ''); const bun = io.ccsParseBundle(t);
-    if (bun) return bun.songs.map(s => C.sanitizeSong(s, C.getFreshSong)).filter(Boolean);
+  function textToSongs(txt, opt) {
+    opt = opt || {}; const io = IO(), I = window.CCSIMP, t = String(txt || ''); const bun = io.ccsParseBundle(t);
+    if (bun) {
+      const out = bun.songs.map(s => C.sanitizeSong(s, C.getFreshSong)).filter(Boolean);
+      if (bun.kind === 'backup' && Array.isArray(bun.setlists)) F.__pendingSets = (F.__pendingSets || []).concat(bun.setlists.filter(l => l && Array.isArray(l.items)));
+      else if (bun.kind === 'setlist' && bun.setlist) F.__pendingSets = (F.__pendingSets || []).concat([{ title: bun.setlist.title || 'Setlist', items: out.map(s => ({ title: s.title, artist: s.artist || '', key: s.key || '' })) }]);
+      return out;
+    }
+    if (I && /irealb(ook)?:\/\//i.test(t)) { const r = I.ccsIrealSongs(t, C.getFreshSong).map(s => C.sanitizeSong(s, C.getFreshSong)).filter(Boolean); if (r.length) return r; }
     let s = null;
     if (/^\s*\{\s*"/.test(t)) { try { s = C.sanitizeSong(JSON.parse(t), C.getFreshSong); } catch (e) {} }
-    if (!s) { const raw = io.parseChordPro(t, C.getFreshSong) || io.parsePlainChords(t, C.getFreshSong); if (raw) s = C.sanitizeSong(raw, C.getFreshSong); }
+    if (!s) {
+      let src = t; if (I && !/^\s*\{\s*(title|t)\s*:/i.test(t) && (opt.sheet || /^\s*(key|tempo):\s*\S/mi.test(t))) src = I.ccsSheetToCho(t, opt.name);
+      const raw = io.parseChordPro(src, C.getFreshSong) || io.parsePlainChords(src, C.getFreshSong); if (raw) s = C.sanitizeSong(raw, C.getFreshSong);
+    }
+    if (s && opt.name && (!s.title || /^(imported song|untitled song|untitled|imported chart)$/i.test(s.title.trim()))) s.title = (window.CCSIMP ? window.CCSIMP.ccsTitleFromFile(opt.name) : opt.name).toUpperCase();
     return s ? [s] : [];
   }
   async function ioAct(k) {
@@ -943,8 +992,13 @@
     else if (k === 'json') { saveBlob(base + '.json', JSON.stringify(clean, null, 1), 'application/json'); toast('Saved ' + base + '.json'); }
   }
   document.addEventListener('change', async e => {
-    const t = e.target; if (!t || t.id !== 'ioFile') return; const files = Array.from(t.files || []).slice(0, 50); t.value = '';
+    const t = e.target; if (!t || t.id !== 'ioFile') return; let files = Array.from(t.files || []).slice(0, 50); t.value = '';
     const songs = []; let bad = 0;
+    /* zip folders (ChordPro / OnSong / text sets) open into their files; backups of .ccs are handled as before */
+    { const out = []; for (const f of files) {
+        if (/\.(zip|onsongarchive|backup)$/i.test(f.name) && window.CCSIMP) { try { const ents = await window.CCSIMP.ccsZipAll(new Uint8Array(await f.arrayBuffer()), 300); let k = 0; for (const en of ents) { if (!/\.(ccs|json|cho|chordpro|crd|chopro|pro|txt|onsong|docx|mid|midi|musicxml|xml|mxl|html?)$/i.test(en.name)) continue; if (++k > 200) break; const d = en.data; out.push({ name: en.name.split('/').pop(), type: '', text: async () => new TextDecoder().decode(d), arrayBuffer: async () => d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) }); } if (!k) bad++; } catch (x) { bad++; }
+        } else out.push(f); }
+      files = out; }
     const notes = [];
     for (const f of files) {
       try {
@@ -957,7 +1011,8 @@
           else r = I.ccsMidiSong(new Uint8Array(await f.arrayBuffer()), C.getFreshSong, f.name);
           const sg = C.sanitizeSong(r.song || r, C.getFreshSong); if (sg) { songs.push(sg); if (r.report && r.report.warnings && r.report.warnings[0]) notes.push(r.report.warnings[0]); } else bad++; continue;
         }
-        const r = textToSongs(await f.text()); if (r.length) songs.push(...r); else bad++;
+        if (/\.docx$/i.test(f.name) && window.CCSIMP) { let tx = ''; try { tx = await window.CCSIMP.ccsDocxText(new Uint8Array(await f.arrayBuffer())); } catch (x) {} const r = textToSongs(tx, { name: f.name, sheet: true }); if (r.length) songs.push(...r); else bad++; continue; }
+        const r = textToSongs(await f.text(), { name: f.name, sheet: /\.(onsong|pro)$/i.test(f.name) }); if (r.length) songs.push(...r); else bad++;
       } catch (x) { bad++; const m = String(x && x.message); notes.push(m === 'nothing-found' ? 'No chords or bars found in ' + f.name : m === 'xml-timewise' ? f.name + ' is a timewise MusicXML file, not supported' : m.indexOf('midi') === 0 ? f.name + ' is not a MIDI file this app can read' : 'Could not read ' + f.name); }
     }
     if (!songs.length) { toast(notes[0] || (bad ? 'Couldn’t read that file here yet (PDF, pictures and Guitar Pro come in a later step).' : 'No file chosen')); return; }
@@ -1006,6 +1061,7 @@
       '<div class="legend" style="padding:4px 12px 12px">Applies to Print, PDF, picture and setlist thumbnails. Chords land on the same beat as in the chart.</div></div>' +
       '<div class="card"><h3>Backup</h3><div class="kv"><span>All songs in one file</span><button class="chip" data-bk="make">Back up</button></div><div class="kv"><span>Restore from a backup</span><button class="chip" data-bk="restore">Choose file</button></div><div class="legend" style="padding:4px 12px 12px">Keep a copy somewhere safe (Files, iCloud, email). Restoring adds the songs back as copies; nothing is overwritten.</div></div>' +
       '<div class="card"><h3>Smart setlists</h3><div class="kv"><span>Automatic setlists from tags</span><button class="chip" data-st="smartSets:' + (st.smartSets ? 'off' : 'on') + '">' + (st.smartSets ? 'On' : 'Off') + '</button></div><div class="legend" style="padding:0 12px 8px">' + (st.smartSets ? 'Every tag gets a setlist (#Fest2026) that fills itself. A song with two tags appears in both lists. Songs you remove by hand stay out. Turning this off keeps the lists but stops them updating.' : 'Off: nothing is created automatically. The Setlist tab suggests lists from your tags and you decide.') + '</div></div>' +
+      '<div class="card"><h3>MIDI</h3><div class="kv"><span>Send program change in Gig</span><button class="chip" data-st="midiPC:' + (st.midiPC ? 'off' : 'on') + '">' + (st.midiPC ? 'On' : 'Off') + '</button></div>' + (st.midiPC ? (F.midiSupported() ? '<div class="chiprow" style="padding:0 12px 6px">' + (F.midiOuts().length ? F.midiOuts().map(o => '<button data-st="midiOut:' + encodeURIComponent(o.id) + '"' + (st.midiOut === o.id ? ' class="on"' : '') + '>' + esc(o.name) + '</button>').join('') : '') + '<button data-st="midiFind:x">Find MIDI devices</button></div>' : '<div class="legend" style="padding:0 12px 8px">This browser cannot send MIDI (Safari on iPhone and iPad cannot). Chrome on Mac or Android can.</div>') : '') + '<div class="legend" style="padding:0 12px 8px">Set a program number per song in Song details. When the song opens in Gig, it is sent to your keyboard, pedalboard or rig.</div></div>' +
       '<div class="card"><h3>Chord typing</h3><div class="kv"><span>Auto jump to next bar</span><button class="chip" data-st="autoJump:' + (st.autoJump ? 'off' : 'on') + '">' + (st.autoJump ? 'On' : 'Off') + '</button></div>' +
       '<div class="kv"><span>Wait before jumping</span><span class="chiprow" style="margin:0">' + chip('jumpDelay', 1, '1 s') + chip('jumpDelay', 2, '2 s') + chip('jumpDelay', 3, '3 s') + '</span></div>' +
       '<div class="legend" style="padding:4px 12px 12px">After you tap a chord on the keypad, the next bar opens by itself. The wait lets you add a quality, bass note or mark first. Tapping anything else cancels the jump.</div></div>';
@@ -1017,7 +1073,7 @@
     toast('Collecting ' + list.length + ' songs…'); const songs = [], miss = [];
     for (let i = 0; i < list.length; i++) { try { const sn = await songForThumb(list[i].id); if (sn) songs.push(C.ccsStrip(sn)); else miss.push(list[i].title); } catch (e) { miss.push(list[i].title); } if (i % 10 === 9) toast('Collecting… ' + (i + 1) + ' of ' + list.length); }
     if (!songs.length) { toast('Could not read your songs (offline?).'); return; }
-    const sls = (L.lists || []).map(l => ({ title: l.title, items: (l.items || []).map(it => ({ title: it.title, artist: it.artist || '', key: it.key || '', capo: it.capo || 0, set: it.set || '', note: it.note || '', mins: it.mins || 0 })) }));
+    const sls = (L.lists || []).map(l => ({ title: l.title, items: (l.items || []).map(it => ({ title: it.title, artist: it.artist || '', key: it.key || '', ...(it.capo != null ? { capo: it.capo } : {}), set: it.set || '', note: it.note || '', mins: it.mins || 0 })) }));
     const body = JSON.stringify({ ccs: 1, app: 'Chord Chart Studio', version: '12.0', kind: 'backup', exportedAt: new Date().toISOString(), songs, setlists: sls });
     const d = new Date(); saveBlob('CCS_backup_' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.ccs', body, 'application/json');
     toast('Backed up ' + songs.length + ' song' + (songs.length === 1 ? '' : 's') + (miss.length ? ' · ' + miss.length + ' could not be read' : ''));
@@ -1035,12 +1091,19 @@
   document.addEventListener('keydown', e => { if (e.target && e.target.id === 'tagIn' && (e.key === 'Enter' || e.key === ',')) { e.preventDefault(); tagAddFromInput(); } });
   document.addEventListener('change', e => { if (e.target && e.target.id === 'tagIn') tagAddFromInput(); });
   function stAct(spec) {
-    const [k, v] = spec.split(':'); const set = window.CCSSET.set;
-    if (k === 'barNums' || k === 'autoJump' || k === 'smartSets') set(k, v === 'on'); else if (k === 'jumpDelay') set(k, Number(v)); else set(k, v);
+    let [k, v] = spec.split(':'); const set = window.CCSSET.set; if (k === 'midiFind') { F.midiFind().then(() => { if (S.view === 'you') $('#v-you').innerHTML = F.youHTML(); }); return; } if (k === 'midiOut') v = decodeURIComponent(v);
+    if (k === 'barNums' || k === 'autoJump' || k === 'smartSets' || k === 'midiPC') set(k, v === 'on'); else if (k === 'jumpDelay') set(k, Number(v)); else set(k, v);
     for (const id in TH) delete TH[id];
+    if (k === 'midiPC' && v === 'on' && F.midiSupported()) F.midiFind().then(() => { if (S.view === 'you') $('#v-you').innerHTML = F.youHTML(); });
     if (k === 'smartSets' && v === 'on') { F.smartSchedule(); toast('Smart setlists on'); }
     F.render(); if (S.view === 'you') $('#v-you').innerHTML = F.youHTML(); if (S.view === 'set') paintSet();
   }
+  /* swipe a sheet down (from its handle or title area) to close it */
+  { let sh = null, y0 = 0, dy = 0;
+    document.addEventListener('touchstart', e => { const s = e.target.closest && e.target.closest('.sheet.on'); sh = null; if (!s || e.touches.length !== 1) return; const r = s.getBoundingClientRect(), y = e.touches[0].clientY; if (y - r.top > 64 || e.target.closest('input,textarea,select')) return; sh = s; y0 = y; dy = 0; }, { passive: true });
+    document.addEventListener('touchmove', e => { if (!sh) return; dy = e.touches[0].clientY - y0; if (dy > 0) { if (sh._b === undefined) { const b = getComputedStyle(sh).transform; sh._b = b && b !== 'none' ? b : ''; } sh.style.transition = 'none'; sh.style.transform = 'translateY(' + dy + 'px) ' + sh._b; } }, { passive: true });
+    const end = () => { if (!sh) return; const s = sh; sh = null; s.style.transition = ''; s.style.transform = ''; s._b = undefined; if (dy > 90) closeSheets(); dy = 0; };
+    document.addEventListener('touchend', end, { passive: true }); document.addEventListener('touchcancel', end, { passive: true }); }
   F.quickShare = quickShare;
   F.ioSheet = ioSheet; F.textToSongs = textToSongs;
 

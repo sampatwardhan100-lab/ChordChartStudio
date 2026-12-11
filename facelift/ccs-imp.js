@@ -341,5 +341,104 @@
       const k0 = m.keys[0]; const key = (k0 && k0.sf >= -7 && k0.sf <= 7 && k0.sf !== 0) ? (k0.mi ? KM : KEYS)[k0.sf + 7] : null;
       return ccsBuildFromBars({ fresh, title: ccsTitleFromFile(fileName), bars, tempo: m.tempos.length ? 60000000 / m.tempos[0].mpq : null, key, warnings, mode: 'midi' });
     }
-  window.CCSIMP = { ccsMusicXmlSong, ccsMidiSong, ccsMxlToXml, ccsTitleFromFile };
+
+    /* ---------- more import formats: zip folders, Word (.docx), OnSong / plain chord sheets, iReal Pro ---------- */
+    async function ccsZipAll(buf, max) {
+      const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength); let eocd = -1;
+      for (let i = buf.length - 22; i >= Math.max(0, buf.length - 70000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      if (eocd < 0) throw new Error('bad zip');
+      const n = dv.getUint16(eocd + 10, true); let p = dv.getUint32(eocd + 16, true); const out = [];
+      for (let k = 0; k < n && out.length < (max || 400); k++) {
+        if (dv.getUint32(p, true) !== 0x02014b50) break;
+        const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+        const name = new TextDecoder().decode(buf.subarray(p + 46, p + 46 + nl)); p += 46 + nl + el + cl;
+        if (/\/$/.test(name) || /(^|\/)(__MACOSX|\.)/.test(name) || csize > 30e6) continue;
+        const l2 = dv.getUint16(off + 26, true), e2 = dv.getUint16(off + 28, true); let data = buf.subarray(off + 30 + l2 + e2, off + 30 + l2 + e2 + csize);
+        if (method !== 0) { try { const ds = new DecompressionStream('deflate-raw'); const w = ds.writable.getWriter(); w.write(data); w.close(); data = new Uint8Array(await new Response(ds.readable).arrayBuffer()); } catch (e) { continue; } }
+        out.push({ name, data });
+      }
+      return out;
+    }
+    async function ccsDocxText(buf) {
+      const e = (await ccsZipAll(buf, 200)).find(x => x.name === 'word/document.xml'); if (!e) throw new Error('not a docx');
+      const x = new TextDecoder().decode(e.data), ent = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+      return x.split(/<\/w:p>/).map(par => ent(par.replace(/<w:tab\s*\/>/g, '    ').replace(/<w:br[^>]*\/>/g, '\n').replace(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g, '$1\u0001').replace(/<[^>]+>/g, '').replace(/\u0001/g, ''))).join('\n');
+    }
+    /* chord sheets in the OnSong / "chords above lyrics" style become ChordPro text the existing reader understands */
+    function ccsSheetToCho(text, fileName) {
+      const CH = /^[A-G][#b♯♭]?(?:m|maj|min|dim|aug|sus|add|M|\+|°|ø|\d|\(|\)|b|#|\/|-|[A-G])*$/, L = String(text || '').replace(/\r/g, '').split('\n'); const out = []; let i = 0, title = '', artist = '';
+      while (i < L.length && !L[i].trim()) i++;
+      const isMeta = s => /^(key|tempo|time|capo|artist|title|subtitle|copyright|flow|ccli[^:]*|duration|book|keywords|topic|number|bpm):\s*/i.test(s), isChordLine = s => { const t = s.trim().split(/\s+/); return t.length && t.every(w => CH.test(w)) && !/^[A]$/.test(s.trim()); };
+      if (i < L.length && !/^[{\[.|]/.test(L[i].trim()) && !isMeta(L[i].trim()) && !isChordLine(L[i])) { title = L[i++].trim(); if (i < L.length && L[i].trim() && !/^[{\[.|]/.test(L[i].trim()) && !isMeta(L[i].trim()) && !isChordLine(L[i]) && !/^[A-Za-z][A-Za-z0-9 \-']{0,28}:\s*$/.test(L[i].trim())) artist = L[i++].trim(); }
+      if (!title) title = ccsTitleFromFile(fileName || '');
+      out.push('{title: ' + title + '}'); if (artist) out.push('{artist: ' + artist + '}');
+      for (; i < L.length; i++) {
+        const raw = L[i], s = raw.trim(); if (!s) { out.push(''); continue; }
+        let m = s.match(/^(key|tempo|time|capo|bpm):\s*(.*)$/i);
+        if (m) { const k = m[1].toLowerCase(); if (k === 'key') out.push('{key: ' + m[2].trim().split(/\s/)[0] + '}'); else if (k === 'tempo' || k === 'bpm') out.push('{tempo: ' + m[2].replace(/[^\d.]/g, '') + '}'); else if (k === 'time') out.push('{time: ' + m[2].trim() + '}'); continue; }
+        if (isMeta(s)) continue;
+        if (/^[A-Za-z][A-Za-z0-9 \-']{0,28}:\s*$/.test(s)) { out.push('{comment: ' + s.replace(/:\s*$/, '') + '}'); continue; }
+        if (/^\[[^\]]+\]\s*$/.test(s) && !CH.test(s.slice(1, -1).trim())) { out.push('{comment: ' + s.slice(1, -1).trim() + '}'); continue; }
+        if (s[0] === '.' && /^\.\s*\S/.test(s)) { out.push('| ' + s.slice(1).trim().split(/\s+/).join(' | ') + ' |'); continue; }
+        if (s[0] === '!' || s[0] === '#') continue;
+        if (!/\[[^\]]+\]/.test(s) && !/\|/.test(s) && isChordLine(s)) { out.push('| ' + s.split(/\s+/).join(' | ') + ' |'); continue; }
+        out.push(raw);
+      }
+      return out.join('\n');
+    }
+    const IR_PRE = '1r34LbKcu7';
+    function ccsIrealScramble(o) { const a = o.split(''); for (let i = 0; i < 5; i++) { const j = 49 - i; const t = a[i]; a[i] = a[j]; a[j] = t; } for (let i = 10; i < 24; i++) { const j = 49 - i; const t = a[i]; a[i] = a[j]; a[j] = t; } return a.join(''); }
+    function ccsIrealUnscramble(s) { let r = ''; while (s.length > 50) { const p = s.slice(0, 50); s = s.slice(50); r += s.length < 2 ? p : ccsIrealScramble(p); } return r + s; }
+    function ccsIrealChord(c) {
+      const m = /^([A-G][#b]?)(.*?)(?:\/([A-G][#b]?))?$/.exec(c); if (!m) return c;
+      let q = m[2].replace(/-\^/g, 'mMaj').replace(/\^(\d)/g, 'maj$1').replace(/\^/g, 'maj7').replace(/-/g, 'm').replace(/h\d*/g, 'm7b5').replace(/o(\d*)/g, 'dim$1').replace(/\+/g, 'aug').replace(/[()]/g, '');
+      return m[1] + q + (m[3] ? '/' + m[3] : '');
+    }
+    function ccsIrealChart(music, song) {
+      const s = String(music).replace(/XyQ/g, '   ').replace(/Kcl/g, ' | x ').replace(/LZ/g, ' |'); const secs = []; let sec = null, bars = [], cur = null, i = 0;
+      const nb = left => ({ leftBar: left || '|', rightBar: '', slots: [] });
+      const endSec = () => { if (sec && bars.length) { sec.lines = []; for (let k = 0; k < bars.length; k += 4) sec.lines.push(bars.slice(k, k + 4)); secs.push(sec); } bars = []; };
+      const flush = () => { if (cur && (cur.slots.length || cur.topText)) bars.push(cur); cur = nb(); };
+      const close = r => { if (cur.slots.length || cur.topText) { cur.rightBar = r; flush(); } else if (bars.length) bars[bars.length - 1].rightBar = r; };
+      const newSec = nm => { flush(); endSec(); sec = { id: Date.now() + secs.length, name: nm, lines: [] }; };
+      cur = nb(); sec = { id: Date.now(), name: 'Song', lines: [] };
+      const SEP = ' ,|[]{}Z<';
+      while (i < s.length) {
+        const ch = s[i];
+        if (ch === '{') { flush(); cur.leftBar = '|:'; i++; }
+        else if (ch === '[') { flush(); cur.leftBar = '||'; i++; }
+        else if (ch === '}') { close(':|'); i++; }
+        else if (ch === ']' || ch === 'Z') { close('||'); i++; }
+        else if (ch === '|') { flush(); i++; }
+        else if (ch === 'T' && /\d/.test(s[i + 1] || '')) { const m = /^T(\d{2,3})/.exec(s.slice(i)); if (m) { const d = m[1], ts = d.length === 2 ? d[0] + '/' + d[1] : d.slice(0, 2) + '/' + d[2]; if (!song.timeSignature) song.timeSignature = ts; else if (ts !== song.timeSignature) cur.timeSignature = ts; i += m[0].length; } else i++; }
+        else if (ch === '*' && s[i + 1]) { const c = s[i + 1]; newSec(c === 'i' ? 'Intro' : c === 'V' ? 'Verse' : c === 'C' ? 'Chorus' : c === 'B' ? 'B' : c.toUpperCase()); i += 2; }
+        else if (ch === 'N' && /\d/.test(s[i + 1] || '')) { flush(); cur.topText = s[i + 1] + '.'; i += 2; }
+        else if (ch === 'Q') { cur.topText = 'Coda'; i++; }
+        else if (ch === 'S') { cur.topText = 'Segno'; i++; }
+        else if (ch === '<') { const e = s.indexOf('>', i); const t = s.slice(i + 1, e < 0 ? s.length : e).trim(); if (t && t.length <= 18 && !cur.topText) cur.topText = t; i = e < 0 ? s.length : e + 1; }
+        else if (ch === 'x' || ch === 'r') { const pb = bars[bars.length - 1]; if (pb && !cur.slots.length) cur.slots = pb.slots.slice(); i++; }
+        else if (ch === 'n' && (i + 1 >= s.length || SEP.includes(s[i + 1]) || /[\sA-Z]/.test(s[i + 1]))) { cur.slots.push('N.C.'); i++; }
+        else if ((ch === 's' || ch === 'l') && /[A-Gn]/.test(s[i + 1] || '')) i++;
+        else if (/[A-G]/.test(ch)) { let j = i + 1; while (j < s.length && !SEP.includes(s[j])) j++; const tok = s.slice(i, j); if (cur.slots.length < 8) cur.slots.push(ccsIrealChord(tok)); i = j; }
+        else i++;
+      }
+      flush(); endSec(); return secs.length ? secs : [];
+    }
+    function ccsIrealSongs(text, fresh) {
+      const urls = String(text).match(/irealb(?:ook)?:\/\/[^\s"'<>]+/gi) || []; const songs = [];
+      for (const u of urls) {
+        let body = u.replace(/^irealb(?:ook)?:\/\//i, ''); try { body = decodeURIComponent(body); } catch (e) {}
+        const parts = body.split('===').filter(Boolean); const list = parts.length > 1 ? parts.slice(0, -1) : parts;
+        for (const sp of list) {
+          const f = sp.split('='); let mi = f.findIndex(x => x.startsWith(IR_PRE)); let music;
+          if (mi >= 0) music = ccsIrealUnscramble(f[mi].slice(IR_PRE.length)); else { mi = f.reduce((b, x, k) => (x.length > (f[b] || '').length ? k : b), 0); music = f[mi]; }
+          const song = fresh(); song.title = (f[0] || 'iReal chart').trim().slice(0, 80); song.artist = (f[1] || '').trim().slice(0, 80);
+          const key = (f[3] || '').trim().replace(/-$/, 'm'); if (/^[A-G][#b]?m?$/.test(key)) song.key = key;
+          const bpm = f.slice(mi + 1).find(x => /^\d{2,3}$/.test(x.trim())); if (bpm && +bpm >= 40 && +bpm <= 300) song.tempo = bpm.trim();
+          song.sections = ccsIrealChart(music, song); if (!song.sections.length) continue; if (f[2]) song.notes = ('Style: ' + f[2]).slice(0, 100); songs.push(song);
+        }
+      }
+      return songs;
+    }
+  window.CCSIMP = { ccsMusicXmlSong, ccsMidiSong, ccsMxlToXml, ccsTitleFromFile, ccsZipAll, ccsDocxText, ccsSheetToCho, ccsIrealSongs, ccsIrealScramble, ccsIrealUnscramble };
 })();

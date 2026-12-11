@@ -10,3 +10,4 @@
 - Facelift Gig used the open chart song's capo for every setlist song; fixed in 7G.
 - Tags (7H): library results bar when a tag filter or #search is active: Add all to setlist / Practice back to back (Gig with a temporary queue, no setlist saved). Idea for Classic: same.
 - Smart setlists (7I): setlist doc field smartTag; items carry auto:true. Idea for Classic: ignore/keep unknown fields.
+- Facelift 7J-7L: setlist booklet PDF (CCSPDF.booklet); imports of zip/OnSong/docx/iReal (ccs-imp.js: ccsZipAll, ccsDocxText, ccsSheetToCho, ccsIrealSongs); song.midiPC {prog, ch}; backup restore rebuilds setlists by title+artist. Backup bug fixed: items without a capo were saved with capo 0, which would override the song's capo on restore.

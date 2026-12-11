@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.7I';
+  const VERSION = '12.0.0-alpha.7L';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -323,13 +323,13 @@
      capo = the number you put the capo on; capoMode 'shapes' also shows chord shapes relative to the capo (chords change), 'label' only shows the number (chords stay as written).
      transpose (view) = shifts what is shown, for this song on this device only; the song itself is changed only by Song details > Transpose. */
   const gigNow = () => !!(window.__fl.gigOn && window.__fl.gigSong && window.__fl.gigSong());
-  const activeSong = () => (gigNow() ? window.__fl.gigSong() : (S.cur && S.cur.song)) || {};
+  const activeSong = () => (window.__fl.__ovr ? window.__fl.__ovr.song : gigNow() ? window.__fl.gigSong() : (S.cur && S.cur.song)) || {};
   const capoMode = song => (song && song.capoMode) || (window.CCSSET && window.CCSSET.get().capoMode) || 'shapes';
-  const capoNum = song => Number(gigNow() && window.__fl.gigCapo ? window.__fl.gigCapo() : (song && song.capo)) || 0;
+  const capoNum = song => Number(!window.__fl.__ovr && gigNow() && window.__fl.gigCapo ? window.__fl.gigCapo() : (song && song.capo)) || 0;
   const capoShift = song => (capoMode(song) === 'label' ? 0 : capoNum(song));
   const trId = () => gigNow() ? (window.__fl.gigSid && window.__fl.gigSid()) || 'gig' : (S.cur && (S.cur.id || S.cur.mode)) || 'draft';
   const trMap = () => { try { return JSON.parse(localStorage.getItem('ccs_vtr') || '{}') || {}; } catch (e) { return {}; } };
-  const viewTr = () => Number(trMap()[trId()]) || 0;
+  const viewTr = () => window.__fl.__ovr ? 0 : Number(trMap()[trId()]) || 0;
   function setViewTr(n) { n = Math.max(-11, Math.min(11, Math.round(n))); const m = trMap(); if (n) m[trId()] = n; else delete m[trId()]; try { localStorage.setItem('ccs_vtr', JSON.stringify(m)); } catch (e) {} }
   const vwActive = () => S.vw.mode !== 'standard' || S.vw.style !== 'std' || S.vw.simplify || S.vw.instr !== 'C' || viewTr() !== 0;
   function vwSave() { try { localStorage.setItem('ccs_vw', JSON.stringify(S.vw)); } catch (e) {} }
@@ -956,7 +956,7 @@
     const s = S.cur && S.cur.song; if (!s) return; if (!canEdit()) { toast('View only: you can’t edit this song.'); return; }
     const F = (k, label, v, extra) => '<label>' + label + '</label><input class="fld" data-f="' + k + '" value="' + esc(v) + '" ' + (extra || '') + '>';
     $('#infoForm').innerHTML = F('title', 'Title', s.title) + F('artist', 'Artist', s.artist) + F('key', 'Key', s.key) + F('tempo', 'Tempo (BPM)', s.tempo, 'inputmode="numeric"') + F('timeSignature', 'Time signature', s.timeSignature) + F('capo', 'Capo', s.capo || 0, 'inputmode="numeric"') +
-      '<label>Capo shows</label><div id="capoModeBox">' + (window.__fl.capoChips ? window.__fl.capoChips(s) : '') + '</div>' + (window.__fl.tagsHTML ? window.__fl.tagsHTML(s) : '') + '<label>Default bars per line (new lines)</label><div class="chiprow">' + [2, 3, 4, 5, 6, 8].map(n => '<button data-bpl="' + n + '"' + ((s.barsPerLine || 4) === n ? ' class="on"' : '') + '>' + n + '</button>').join('') + '</div>' +
+      '<label>MIDI program change when this song opens in Gig (optional)</label><div class="row2" style="display:flex;gap:8px"><input class="fld" data-fld="midiPg" inputmode="numeric" placeholder="Program 0–127" value="' + (s.midiPC ? s.midiPC.prog : '') + '" autocomplete="off" aria-label="MIDI program"><input class="fld" data-fld="midiCh" inputmode="numeric" placeholder="Channel 1–16" value="' + (s.midiPC && s.midiPC.ch > 1 ? s.midiPC.ch : '') + '" autocomplete="off" aria-label="MIDI channel"></div>' + '<label>Capo shows</label><div id="capoModeBox">' + (window.__fl.capoChips ? window.__fl.capoChips(s) : '') + '</div>' + (window.__fl.tagsHTML ? window.__fl.tagsHTML(s) : '') + '<label>Default bars per line (new lines)</label><div class="chiprow">' + [2, 3, 4, 5, 6, 8].map(n => '<button data-bpl="' + n + '"' + ((s.barsPerLine || 4) === n ? ' class="on"' : '') + '>' + n + '</button>').join('') + '</div>' +
       '<label>Transpose (changes the chords)</label><div class="rowline" style="border:0"><button class="mini-btn" data-tr="-1" style="flex:1">− semitone</button><b style="min-width:54px;text-align:center" id="trKey">' + esc(s.key || '–') + '</b><button class="mini-btn" data-tr="1" style="flex:1">+ semitone</button></div>' +
       '<button class="btn" data-k="close" style="margin-top:14px">Done</button>';
     openSheet('#sheetInfo');
@@ -1065,6 +1065,7 @@
   document.addEventListener('change', e => {
     const t = e.target; if (t.id === 'sortSel') { S.sort = t.value; try { localStorage.setItem('ccs_sort', S.sort); } catch (x) {} paintLists(); return; }
     if (!t.dataset) return;
+    if (t.dataset.fld === 'midiPg' || t.dataset.fld === 'midiCh') { const v = parseInt(t.value, 10), isP = t.dataset.fld === 'midiPg'; mutate(s => { const m = Object.assign({}, s.midiPC || {}); if (isP) { if (v >= 0 && v <= 127) m.prog = v; else delete m.prog; } else { if (v >= 1 && v <= 16) m.ch = v; else delete m.ch; } if (m.prog == null) delete s.midiPC; else s.midiPC = { prog: m.prog, ch: m.ch || 1 }; }); return; }
     if (t.dataset.fld) { const k = t.dataset.fld; mutate(s => { s[k] = k === 'title' ? t.value.toUpperCase() : k === 'capo' ? (Number(t.value) || 0) : t.value; }); }
     else if (t.dataset.secname != null) { const si = +t.dataset.secname; mutate(s => { if (s.sections[si]) s.sections[si].name = t.value; }); }
   });

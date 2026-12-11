@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const KEY = 'ccs_set';
-  const DEF = { style: 'table', theme: 'auto', paper: 'a4', barNums: true, header: true, gigAuto: 'off', autoJump: true, jumpDelay: 1, capoMode: 'shapes', smartSets: false };
+  const DEF = { style: 'table', theme: 'auto', paper: 'a4', barNums: true, header: true, gigAuto: 'off', autoJump: true, jumpDelay: 1, capoMode: 'shapes', smartSets: false, midiPC: false, midiOut: '' };
   const STYLES = [['table', 'Table', 'Boxed bars, like a grid'], ['open', 'Open', 'Just bar lines, like printed charts'], ['cards', 'Cards', 'Soft rounded bars']];
   let cur = null;
   function load() { if (cur) return cur; let o = {}; try { o = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {} cur = Object.assign({}, DEF, o); if (!STYLES.some(s => s[0] === cur.style)) cur.style = 'table'; return cur; }

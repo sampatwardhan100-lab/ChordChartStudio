@@ -30,3 +30,6 @@ Goal: reference-audio practice with chart sync (not a playback band), OnSong-sty
 - [x] Capo modes (shapes / number only), view-only transpose, Gig uses the right song's capo (7G)
 - [x] Tag results actions: add all shown songs to a setlist (or a new one named after the tag), practice them back to back in Gig, Match all/any, tag chips and #search in the setlist song picker (7H)
 - [x] Smart setlists: Settings toggle; ON = one setlist per tag kept in sync (song with 2 tags in both); OFF = suggestions in the Setlist tab only (7I)
+- [x] Setlist booklet PDF with contents page, set headers, notes and minutes (7J)
+- [x] Imports: zip folders, OnSong, Word (.docx), iReal Pro links/files (7K; iReal checked only against a synthetic chart)
+- [x] Small things: swipe up/down in Gig = next/previous song, swipe a sheet down to close, MIDI program change out (per song + Settings), setlists rebuilt on backup/setlist restore, backup no longer forces capo 0 (7L)
