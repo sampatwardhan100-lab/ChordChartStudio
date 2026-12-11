@@ -663,3 +663,20 @@ body.hasmini .fab{bottom:68px}
 .tagact{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 8px;padding:8px 10px;border-radius:12px;background:var(--accentSoft,#e8f0ff);font-size:13px}
 .tagact span{display:flex;gap:6px;flex-wrap:wrap}
 .tagchip.mode{border-style:dashed}
+
+/* scores: marks, bookmarks, half-page turn */
+.sc-pg{position:relative;display:flex;flex:none}.sc-pg canvas:first-child{display:block}
+.sc-stage{flex-direction:column}.sc-stage:has(.sc-pg:only-child),.sc-stage{align-items:center}
+@media (min-width:900px) and (orientation:landscape){.sc-stage{flex-direction:row}}
+.sc-ov{position:absolute;left:0;top:0;pointer-events:none;background:transparent!important;box-shadow:none!important}
+.score.pen .sc-ov{pointer-events:auto;touch-action:none;cursor:crosshair}
+.sc-bar{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;padding:6px 8px;background:var(--surface);border-top:1px solid var(--line)}
+.sc-bar button{padding:8px 12px;border-radius:999px;background:var(--chip,#eef1f6);color:var(--ink);font-weight:700;font-size:13px}
+.sc-bar button.on{background:var(--accent);color:#fff}.sc-bar button:disabled{opacity:.4}
+.sc-bar .dot{width:30px;height:30px;padding:0;background:var(--c);border:3px solid transparent}.sc-bar .dot.on{border-color:var(--accent);background:var(--c);color:inherit}
+.score.bare .sc-bar{display:none}
+.sc-panel{display:none;position:absolute;left:0;right:0;bottom:0;max-height:70%;overflow:auto;background:var(--surface);color:var(--ink);border-radius:16px 16px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.25);padding:10px 14px calc(14px + var(--sab,0px));z-index:3}
+.sc-panel.on{display:block}.sc-ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.sc-ph button{font-weight:800;color:var(--accent);padding:6px}
+.sc-row{display:flex;gap:6px;align-items:center;border-top:1px solid var(--line)}.sc-row .grow{flex:1;text-align:left;padding:12px 4px;font-weight:700;color:var(--ink)}
+.sc-form label{display:block;font-size:12px;font-weight:700;color:var(--ink2);margin:8px 0 2px}.sc-form input{display:block;width:100%;box-sizing:border-box;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg,#fff);color:var(--ink)}
+.sc-form label input[style]{display:inline-block;width:64px}

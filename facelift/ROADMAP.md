@@ -33,3 +33,4 @@ Goal: reference-audio practice with chart sync (not a playback band), OnSong-sty
 - [x] Setlist booklet PDF with contents page, set headers, notes and minutes (7J)
 - [x] Imports: zip folders, OnSong, Word (.docx), iReal Pro links/files (7K; iReal checked only against a synthetic chart)
 - [x] Small things: swipe up/down in Gig = next/previous song, swipe a sheet down to close, MIDI program change out (per song + Settings), setlists rebuilt on backup/setlist restore, backup no longer forces capo 0 (7L)
+- [x] Scores: bookmarks, pen and highlighter markings saved per file, half-page turn, score details (title, composer, key, tags) and page range (7M). Not done: links between pages, merging scores, reordering pages.
