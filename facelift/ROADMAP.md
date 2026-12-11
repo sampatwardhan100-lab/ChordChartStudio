@@ -111,3 +111,6 @@ Right tools panel has "Hide panel" and an edge handle to bring it back (remember
 
 ## 8O — gestures + library
 Right panel: swipe it right to hide, swipe in from the right edge to show. Library: chart thumbnails instead of letters (made on the phone from the song, cached, redrawn when the song changes). Swipe actions on songs are editable (Settings → Controls & devices → Swipe actions): left default Delete (asks first, own songs only), right default Add to setlist; options Delete / Options / Setlist / Tag / Duplicate / Select / Nothing; long swipe runs it. The ⋯ button stays.
+
+## 8P — all swipe actions editable
+Settings → Controls & devices → Swipe actions now covers four places, left and right each: Library songs, songs inside a setlist (Remove / Move up / Move down / Open), the list of setlists (Delete or Leave / Open / Rename / Share), comments (Resolve / Jump to bar). One Reset button.

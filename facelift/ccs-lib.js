@@ -129,7 +129,7 @@
     const t = e.target.closest && e.target.closest('[data-lib]'); if (!t) return; const k = t.dataset.lib; e.stopPropagation();
     switch (k) {
       case 'sw': runSwipe(t.dataset.a, t.dataset.id); setTimeout(() => F.paintLists(), 250); break;
-      case 'swreset': window.CCSSET.set('swipeL', 'delete'); window.CCSSET.set('swipeR', 'setlist'); if (S.view === 'you') $('#v-you').innerHTML = F.youHTML(); F.paintLists(); break;
+      case 'swreset': [['swipeL', 'delete'], ['swipeR', 'setlist'], ['slL', 'remove'], ['slR', 'none'], ['stL', 'delete'], ['stR', 'none'], ['cmL', 'resolve'], ['cmR', 'none']].forEach(p => window.CCSSET.set(p[0], p[1])); if (S.view === 'you') $('#v-you').innerHTML = F.youHTML(); F.paintLists(); break;
       case 'select': setBulk(true); toast('Tap songs to select them'); break;
       case 'bdone': setBulk(false); break;
       case 'ball': S.bulk = new Set((S.lastList || []).slice()); F.paintLists(); bar(); break;
@@ -234,13 +234,26 @@
     else if (a === 'duplicate') { try { const song = C.sanitizeSong(JSON.parse(x.content), C.getFreshSong); song.title = String(song.title || x.title || 'Untitled').slice(0, 110) + ' (copy)'; await F.createSong(song); toast('Copy made'); } catch (e) { toast('Could not copy: ' + (e.code || e.message || 'error')); } }
     else if (a === 'select') { setBulk(true); S.bulk.add(id); F.paintLists(); bar(); }
   }
+  /* swipe actions for songs inside a setlist, the list of setlists, and comments */
+  const btn = (cls, attrs, ic, label) => '<button class="' + cls + '" ' + attrs + '><i class="fas fa-' + ic + '"></i> ' + label + '</button>';
+  const both = (l, r) => (r ? '<div class="swbgl">' + r + '</div>' : '') + (l ? '<div class="swbg">' + l + '</div>' : '');
+  const CTX = {
+    sl: { title: 'Songs inside a setlist', acts: { remove: 'Remove from the setlist', up: 'Move up', down: 'Move down', song: 'Open the song', none: 'Nothing' }, L: 'slL', R: 'slR' },
+    st: { title: 'Your list of setlists', acts: { delete: 'Delete (or leave, if shared)', song: 'Open the setlist', rename: 'Rename', share: 'Share', none: 'Nothing' }, L: 'stL', R: 'stR' },
+    cm: { title: 'Comments on a song', acts: { resolve: 'Resolve / reopen', jump: 'Jump to the bar', none: 'Nothing' }, L: 'cmL', R: 'cmR' }
+  };
+  const pick = (ctx, side) => { const k = CTX[ctx][side], v = CCSSET()[k]; return CTX[ctx].acts[v] ? v : { slL: 'remove', slR: 'none', stL: 'delete', stR: 'none', cmL: 'resolve', cmR: 'none' }[k]; };
+  F.swSl = (it, d, ed) => { const mkb = a => a === 'none' || (!ed && a !== 'song') ? '' : a === 'remove' ? btn('d', 'data-sl="rm" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '"', 'trash', 'Remove') : a === 'up' || a === 'down' ? btn('', 'data-sl="' + a + '" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '"', 'arrow-' + a, a === 'up' ? 'Up' : 'Down') : btn('g', 'data-sl="song" data-sid="' + esc(it.songId) + '"', 'music', 'Open'); return both(mkb(pick('sl', 'L')), mkb(pick('sl', 'R'))); };
+  F.swSets = l => { const own = l.ownerUid === S.user.uid, mkb = a => a === 'none' ? '' : a === 'delete' ? btn('d', 'data-sl="' + (own ? 'delete' : 'leave') + '" data-id="' + esc(l.id) + '"', 'trash', own ? 'Delete' : 'Leave') : a === 'song' ? btn('g', 'data-sl="open" data-id="' + esc(l.id) + '"', 'folder-open', 'Open') : a === 'rename' ? (own ? btn('', 'data-sl="rename" data-id="' + esc(l.id) + '"', 'pen', 'Rename') : '') : btn('', 'data-sl="share" data-id="' + esc(l.id) + '"', 'share-nodes', 'Share'); return both(mkb(pick('st', 'L')), mkb(pick('st', 'R'))); };
+  F.swCmt = c => { const mkb = a => a === 'none' ? '' : a === 'resolve' ? btn('ok', 'data-nt="resolve" data-cid="' + esc(c.id) + '" data-v="' + (c.resolved ? '0' : '1') + '"', c.resolved ? 'rotate-left' : 'check', c.resolved ? 'Reopen' : 'Resolve') : (c.bid ? btn('', 'data-nt="jump" data-bid="' + esc(c.bid) + '"', 'location-dot', 'Jump') : ''); return both(mkb(pick('cm', 'L')), mkb(pick('cm', 'R'))); };
   function swSettingsCard() {
     const st = CCSSET(), opt = side => Object.keys(ACT).map(k => '<option value="' + k + '"' + ((side === 'L' ? st.swipeL : st.swipeR) === k ? ' selected' : '') + '>' + esc(ACT_LONG[k]) + '</option>').join('');
-    return '<div class="card"><h3>Swipe actions</h3><div class="legend" style="padding:0 12px 6px">Swipe a song in the Library. A long swipe runs the action straight away. Delete always asks first, and only works on your own songs (on others it opens the options).</div>' +
+    return '<div class="card"><h3>Swipe actions</h3><div class="legend" style="padding:0 12px 6px">Choose what a swipe does. First, the songs in your Library. A long swipe runs the action straight away. Delete always asks first, and only works on your own songs (on others it opens the options).</div>' +
       '<div class="kv" style="align-items:flex-start;flex-direction:column;gap:6px"><span>Swipe left</span><select class="mi" data-swsel="swipeL" style="width:100%" aria-label="Swipe left action">' + opt('L') + '</select></div>' +
       '<div class="kv" style="align-items:flex-start;flex-direction:column;gap:6px"><span>Swipe right</span><select class="mi" data-swsel="swipeR" style="width:100%" aria-label="Swipe right action">' + opt('R') + '</select></div>' +
+      Object.keys(CTX).map(k => { const cx = CTX[k], o = side => Object.keys(cx.acts).map(a => '<option value="' + a + '"' + (pick(k, side) === a ? ' selected' : '') + '>' + esc(cx.acts[a]) + '</option>').join(''); return '<div class="legend" style="padding:10px 12px 0;font-weight:700">' + cx.title + '</div><div class="kv" style="align-items:center;gap:8px"><span style="min-width:44px">Left</span><select class="mi" data-swsel="' + cx.L + '" style="flex:1" aria-label="' + cx.title + ' swipe left">' + o('L') + '</select></div><div class="kv" style="align-items:center;gap:8px"><span style="min-width:44px">Right</span><select class="mi" data-swsel="' + cx.R + '" style="flex:1" aria-label="' + cx.title + ' swipe right">' + o('R') + '</select></div>'; }).join('') +
       '<div class="kv"><span>Back to the defaults</span><button class="chip" data-lib="swreset">Reset</button></div></div>';
   }
-  document.addEventListener('change', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.swsel) return; window.CCSSET.set(t.dataset.swsel, t.value); if (S.view === 'you') $('#v-you').innerHTML = F.youHTML(); F.paintLists(); });
+  document.addEventListener('change', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.swsel) return; window.CCSSET.set(t.dataset.swsel, t.value); if (S.view === 'you') $('#v-you').innerHTML = F.youHTML(); F.paintLists(); if (F.repaintSet) F.repaintSet(); });
   F.__lib = { groups, norm, lsGet, lsSet, FK };
 })();
