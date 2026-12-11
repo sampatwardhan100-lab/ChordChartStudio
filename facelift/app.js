@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.8J';
+  const VERSION = '12.0.0-alpha.8K';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -594,7 +594,7 @@
     const m = S.authMode; const busy = S.authBusy ? ' disabled' : '';
     const title = m === 'signup' ? 'Create your account' : m === 'reset' ? 'Reset password' : 'Welcome back';
     const sub = m === 'signup' ? 'Songs you save are kept in the cloud and shared live with your band.' : m === 'reset' ? 'We will email you a link to choose a new password.' : 'Sign in to open your songs.';
-    let h = '<div class="authcard"><div class="logo" style="width:46px;height:46px;font-size:22px">C</div><h1>' + title + '</h1><p>' + sub + '</p>';
+    let h = '<div class="authcard"><img class="alogo" src="icon-192.png" alt="" width="68" height="68"><div class="aname">Chord Chart Studio</div><h1>' + title + '</h1><p>' + sub + '</p>';
     if (S.authErr) h += '<div class="err" role="alert">' + esc(S.authErr) + '</div>';
     if (S.authInfo) h += '<div class="ok" role="status">' + esc(S.authInfo) + '</div>';
     h += '<form id="authForm" novalidate>';

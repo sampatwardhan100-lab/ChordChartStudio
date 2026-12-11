@@ -95,3 +95,6 @@ Positions: bass (4/5 string) grips, Jazz voicings toggle (3rd+7th based, extensi
 
 ## 8J — hidden "Script error." no longer pops the red bar
 Browsers hide the details of errors raised by scripts from other sites (YouTube/Spotify/SoundCloud players, CDN). Those are now only noted in Diagnostics, not shown as a red bar. Errors from the app's own files still show.
+
+## 8K — iPhone feedback
+Login screen: app icon + "Chord Chart Studio" above "Welcome back". Time signature box no longer a white block in dark mode. Skins: Ocean, Violet, Teal, Rose, Amber, Forest, Sunset, Graphite (Settings → Appearance → Skin; works in light and dark; included in backup). Local copies of the icons in /facelift/ (manifest, home-screen icon, login).
