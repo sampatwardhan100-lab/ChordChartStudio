@@ -143,5 +143,30 @@
       case 'fdel': lsSet(lsGet().filter(x => x.id !== t.dataset.id)); F.paintLists(); foldSheet(); break;
     }
   }, true);
+  /* ------------------------------------------------------------ diagnostics (for debugging on a real phone) */
+  function report() {
+    const n = navigator, c = n.connection || {}, q = s => { try { return matchMedia(s).matches; } catch (e) { return '?'; } };
+    const L = ['Chord Chart Studio ' + F.VERSION, 'When: ' + new Date().toString(), 'User agent: ' + n.userAgent, 'Screen: ' + screen.width + 'x' + screen.height + ' · window ' + innerWidth + 'x' + innerHeight + ' · visual ' + (window.visualViewport ? Math.round(visualViewport.width) + 'x' + Math.round(visualViewport.height) : '?') + ' · pixel ratio ' + devicePixelRatio,
+      'Installed app mode: ' + q('(display-mode: standalone)') + ' · dark: ' + q('(prefers-color-scheme: dark)') + ' · reduced motion: ' + q('(prefers-reduced-motion: reduce)') + ' · landscape: ' + q('(orientation: landscape)'),
+      'Online: ' + n.onLine + ' · connection: ' + (c.effectiveType || '?') + ' · saveData: ' + (c.saveData || false), 'Touch points: ' + n.maxTouchPoints + ' · language: ' + n.language,
+      'Features: audio ' + !!(window.AudioContext || window.webkitAudioContext) + ' · wake lock ' + ('wakeLock' in n) + ' · vibrate ' + ('vibrate' in n) + ' · clipboard ' + !!(n.clipboard) + ' · share ' + !!n.share + ' · service worker ' + ('serviceWorker' in n) + ' · MIDI ' + ('requestMIDIAccess' in n) + ' · IndexedDB ' + !!window.indexedDB,
+      'Signed in: ' + !!S.user + ' · songs: ' + (S.songs || []).length + ' · open: ' + (S.cur ? S.cur.mode + ' ' + (S.cur.id || '') : 'none')];
+    try { let used = 0; for (let i = 0; i < localStorage.length; i++) used += (localStorage.getItem(localStorage.key(i)) || '').length; L.push('Local storage: ' + localStorage.length + ' keys, about ' + Math.round(used / 1024) + ' KB'); } catch (e) { L.push('Local storage: blocked (' + e.name + ')'); }
+    const log = window.__ccsLog || []; L.push('', 'Recent errors (' + log.length + '):'); (log.length ? log : ['none']).forEach(x => L.push('  ' + x)); return L.join('\n');
+  }
+  function diagSheet() {
+    const el = mk('sheetDiag', 'tall'), r = report();
+    el.innerHTML = '<div class="grab"></div><h2>Diagnostics</h2><div class="legend" style="padding:0 2px 8px">If something misbehaves on this phone, tap Copy report and paste it to Claude with a line on what you tapped.</div><pre id="dgPre" style="white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.45;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;max-height:46vh;overflow:auto;user-select:text">' + esc(r) + '</pre>' +
+      '<div class="actions" style="grid-template-columns:1fr 1fr;margin-top:8px"><button data-dg="copy"><span>Copy report</span></button><button data-dg="beep"><span>Test sound</span></button><button data-dg="buzz"><span>Test vibrate</span></button><button data-dg="clear"><span>Clear log</span></button></div><button class="btn alt" data-lib="sclose" style="margin-top:8px">Close</button>';
+    openSheet('#sheetDiag');
+  }
+  document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('[data-dg]'); if (!t) return; e.stopPropagation(); const k = t.dataset.dg;
+    if (k === 'open') { F.closeSheets(); setTimeout(diagSheet, 150); }
+    else if (k === 'copy') { const txt = report(); (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Report copied'), () => { const p = document.getElementById('dgPre'); if (p) { const r = document.createRange(); r.selectNodeContents(p); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } toast('Select and copy the text'); }); }
+    else if (k === 'beep') { try { const A = window.AudioContext || window.webkitAudioContext, a = new A(), o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination); g.gain.value = .15; o.frequency.value = 440; o.start(); o.stop(a.currentTime + .4); toast('You should hear a tone'); } catch (x) { toast('Audio failed: ' + x.name); } }
+    else if (k === 'buzz') { toast('vibrate' in navigator ? (navigator.vibrate(200) ? 'Buzzed' : 'Vibrate refused') : 'No vibrate on this browser'); }
+    else if (k === 'clear') { (window.__ccsLog || []).length = 0; const p = document.getElementById('dgPre'); if (p) p.textContent = report(); }
+  }, true);
   F.__lib = { groups, norm, lsGet, lsSet, FK };
 })();

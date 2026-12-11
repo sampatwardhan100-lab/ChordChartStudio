@@ -1,12 +1,18 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>/* diagnostics: remember errors from the very start */
+(function(){var L=window.__ccsLog=[];function add(k,m){try{L.push(new Date().toTimeString().slice(0,8)+' '+k+': '+String(m).slice(0,300));if(L.length>60)L.shift();}catch(e){}}
+window.addEventListener('error',function(e){add('error',(e.message||'')+' @'+String(e.filename||'').split('/').pop()+':'+e.lineno+':'+e.colno);});
+window.addEventListener('unhandledrejection',function(e){var r=e.reason;add('promise',r&&(r.stack||r.message)||r);});
+var ce=console.error;console.error=function(){add('console.error',[].slice.call(arguments).map(function(a){return a&&a.message||a}).join(' '));return ce.apply(console,arguments);};})();</script>
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
 <title>Chord Chart Studio · Facelift (new design)</title>
-<link rel="stylesheet" href="style.css?v=12.0.0-a8F">
+<link rel="stylesheet" href="style.css?v=12.0.0-a8G">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 </head>
 <body>
@@ -63,21 +69,21 @@
 <div class="sheet" id="sheetMore" role="dialog" aria-label="More"><div class="grab"></div><h2>More</h2><div class="actions" id="moreActs" style="grid-template-columns:repeat(3,1fr)"></div></div>
 <div class="toast" id="toast"></div>
 
-<script src="ccs-settings.js?v=12.0.0-a8F"></script>
-<script src="ccs-core.js?v=12.0.0-a8F"></script>
-<script src="ccs-music.js?v=12.0.0-a8F"></script>
-<script src="ccs-io.js?v=12.0.0-a8F"></script>
-<script src="ccs-pdf.js?v=12.0.0-a8F"></script>
-<script src="ccs-imp.js?v=12.0.0-a8F"></script>
-<script type="module" src="ccs-fb.js?v=12.0.0-a8F"></script>
-<script src="app.js?v=12.0.0-a8F" defer></script>
-<script src="extra.js?v=12.0.0-a8F" defer></script>
-<script src="ccs-score.js?v=12.0.0-a8F" defer></script>
-<script src="ccs-online.js?v=12.0.0-a8F" defer></script>
-<script src="ccs-layer.js?v=12.0.0-a8F" defer></script>
-<script src="ccs-presence.js?v=12.0.0-a8F" defer></script>
-<script src="ccs-audio.js?v=12.0.0-a8F" defer></script>
-<script src="ccs-pos.js?v=12.0.0-a8F" defer></script>
-<script src="ccs-lib.js?v=12.0.0-a8F" defer></script>
+<script src="ccs-settings.js?v=12.0.0-a8G"></script>
+<script src="ccs-core.js?v=12.0.0-a8G"></script>
+<script src="ccs-music.js?v=12.0.0-a8G"></script>
+<script src="ccs-io.js?v=12.0.0-a8G"></script>
+<script src="ccs-pdf.js?v=12.0.0-a8G"></script>
+<script src="ccs-imp.js?v=12.0.0-a8G"></script>
+<script type="module" src="ccs-fb.js?v=12.0.0-a8G"></script>
+<script src="app.js?v=12.0.0-a8G" defer></script>
+<script src="extra.js?v=12.0.0-a8G" defer></script>
+<script src="ccs-score.js?v=12.0.0-a8G" defer></script>
+<script src="ccs-online.js?v=12.0.0-a8G" defer></script>
+<script src="ccs-layer.js?v=12.0.0-a8G" defer></script>
+<script src="ccs-presence.js?v=12.0.0-a8G" defer></script>
+<script src="ccs-audio.js?v=12.0.0-a8G" defer></script>
+<script src="ccs-pos.js?v=12.0.0-a8G" defer></script>
+<script src="ccs-lib.js?v=12.0.0-a8G" defer></script>
 </body>
 </html>
