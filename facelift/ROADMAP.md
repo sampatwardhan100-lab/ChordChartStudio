@@ -34,3 +34,5 @@ Goal: reference-audio practice with chart sync (not a playback band), OnSong-sty
 - [x] Imports: zip folders, OnSong, Word (.docx), iReal Pro links/files (7K; iReal checked only against a synthetic chart)
 - [x] Small things: swipe up/down in Gig = next/previous song, swipe a sheet down to close, MIDI program change out (per song + Settings), setlists rebuilt on backup/setlist restore, backup no longer forces capo 0 (7L)
 - [x] Scores: bookmarks, pen and highlighter markings saved per file, half-page turn, score details (title, composer, key, tags) and page range (7M). Not done: links between pages, merging scores, reordering pages.
+- [x] Scores: links between pages, arrange pages (merge several scores, reorder, remove) as a non-destructive page list, also used by Gig (7N)
+- [x] Audio: waveform with tap-to-seek and synced-bar lines, tempo and first-beat detection, "fill the rest of the bars from my taps", count-in tempo from tapped bars (7O)

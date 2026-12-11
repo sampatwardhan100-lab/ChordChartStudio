@@ -703,7 +703,7 @@
   function gigPaginate() {
     const stage = $('#gstage'), host = $('#gmeasure'); if (!stage || !host) return;
     if (!G.song) { G.pages = [[]]; G.blocks = []; return; }
-    if (G.song.pdfRef && F.score) { const pgs = F.score.range(G.song.pdfRef), per = F.score.dual() ? 2 : 1; G.blocks = pgs.map(p => '<div class="gscore" data-sp="' + p + '"></div>'); G.pages = []; for (let i = 0; i < pgs.length; i += per) G.pages.push(per === 2 && i + 1 < pgs.length ? [i, i + 1] : [i]); G.curScale = 1; G.page = Math.max(0, Math.min(G.page, G.pages.length - 1)); return; }
+    if (G.song.pdfRef && F.score) { const pgs = F.score.entries(G.song.pdfRef), per = F.score.dual() ? 2 : 1; G.blocks = pgs.map(p => '<div class="gscore" data-sf="' + esc(p.f) + '" data-sp="' + p.p + '"></div>'); G.pages = []; for (let i = 0; i < pgs.length; i += per) G.pages.push(per === 2 && i + 1 < pgs.length ? [i, i + 1] : [i]); G.curScale = 1; G.page = Math.max(0, Math.min(G.page, G.pages.length - 1)); return; }
     const W = stage.clientWidth, H = stage.clientHeight; const blocks = gigBlocks(G.song); G.blocks = blocks;
     const base = Math.max(22, Math.min(54, W / 13));
     const build = sc => { host.style.setProperty('--gfs', (base * sc).toFixed(1) + 'px'); host.style.width = W + 'px'; host.innerHTML = blocks.map(h => '<div class="gb">' + h + '</div>').join(''); const hs = [...host.children].map(n => n.offsetHeight + 4); const pages = []; let cur = [], used = 0; hs.forEach((h, i) => { if (cur.length && used + h > H) { pages.push(cur); cur = []; used = 0; } cur.push(i); used += h; }); if (cur.length) pages.push(cur); return pages; };
@@ -752,8 +752,8 @@
   async function paintGigScore(stage, song) {
     const cells = [...stage.querySelectorAll('.gscore')]; const per = Math.max(1, cells.length); const tok = (G.sTok = (G.sTok || 0) + 1);
     stage.classList.add('scoreon'); const W = stage.clientWidth, H = stage.clientHeight, dpr = Math.min(3, window.devicePixelRatio || 1);
-    try { const d = await F.score.getDoc(song.pdfRef.id); if (!d) throw new Error('missing');
-      await Promise.all(cells.map(async el => { const p = +el.dataset.sp; const c = document.createElement('canvas'); el.appendChild(c); await F.score.renderPage(d, p, c, Math.floor(W / per) - 6, H - 4, await F.score.cropOf(d, p), dpr, () => tok === G.sTok); }));
+    try {
+      await Promise.all(cells.map(async el => { const p = +el.dataset.sp; const d = await F.score.getDoc(el.dataset.sf || song.pdfRef.id); if (!d) throw new Error('missing'); const c = document.createElement('canvas'); el.appendChild(c); await F.score.renderPage(d, p, c, Math.floor(W / per) - 6, H - 4, await F.score.cropOf(d, p), dpr, () => tok === G.sTok); }));
     } catch (e) { if (tok === G.sTok) stage.innerHTML = '<div class="gerr">This score file isn’t on this device. Add it again from Export &amp; import.</div>'; }
   }
   // auto-turn: pages turn by themselves after a time worked out from the song's tempo and the bars on the page, or after a fixed number of seconds

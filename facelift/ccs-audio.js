@@ -26,6 +26,34 @@
     const pr = Math.pow(2, semis / 12), OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext, off = new OAC(ab.numberOfChannels, Math.max(1, Math.ceil(ab.length / pr)), ab.sampleRate), src = off.createBufferSource();
     src.buffer = ab; src.playbackRate.value = pr; src.connect(off.destination); src.start(0); return encWav(await off.startRendering());
   }
+  /* ---- analysis: waveform, tempo and first beat, worked out on this device from the file ---- */
+  const AN = {};
+  async function analyseBlob(blob) {
+    const AC = window.AudioContext || window.webkitAudioContext, ctx = new AC(); let ab;
+    try { ab = await ctx.decodeAudioData(await blob.arrayBuffer()); } finally { try { ctx.close(); } catch (e) {} }
+    if (ab.duration > 25 * 60) throw new Error('too-long');
+    const sr = ab.sampleRate, n = ab.length, ch = Math.min(2, ab.numberOfChannels), d0 = ab.getChannelData(0), d1 = ch > 1 ? ab.getChannelData(1) : null;
+    const NP = 900, peaks = new Float32Array(NP), per = Math.max(1, Math.floor(n / NP)); const hop = Math.max(1, Math.round(sr * 0.005)), nf = Math.floor(n / hop), env = new Float32Array(nf);
+    for (let i = 0; i < nf; i++) { let s = 0, m = 0; const a = i * hop; for (let k = 0; k < hop; k++) { const v = d1 ? (d0[a + k] + d1[a + k]) * 0.5 : d0[a + k]; s += v * v; const av = Math.abs(v); if (av > m) m = av; } env[i] = Math.sqrt(s / hop); const pi = Math.min(NP - 1, Math.floor(a / per)); if (m > peaks[pi]) peaks[pi] = m; }
+    for (let i = 0; i < NP; i++) { const a = i * per; if (!peaks[i]) { let m = 0; for (let k = 0; k < per && a + k < n; k += 8) { const v = Math.abs(d0[a + k]); if (v > m) m = v; } peaks[i] = m; } }
+    let pk = 0; for (let i = 0; i < NP; i++) if (peaks[i] > pk) pk = peaks[i]; if (pk > 0) for (let i = 0; i < NP; i++) peaks[i] /= pk;
+    /* onset strength: rise of the log energy */
+    const lg = new Float32Array(nf); for (let i = 0; i < nf; i++) lg[i] = Math.log1p(200 * env[i]); const fx = new Float32Array(nf); let mx = 0; for (let i = 1; i < nf; i++) { const v = lg[i] - lg[i - 1]; fx[i] = v > 0 ? v : 0; if (fx[i] > mx) mx = fx[i]; } if (mx > 0) for (let i = 0; i < nf; i++) fx[i] /= mx;
+    const res = { peaks, dur: ab.duration, bpm: 0, first: 0 }; const fps = sr / hop;
+    if (nf > fps * 8) {
+      const lo = Math.round(fps * 60 / 200), hi = Math.round(fps * 60 / 60), ac = new Float64Array(hi * 2 + 2), top = Math.min(nf, Math.round(fps * 240));
+      for (let lag = lo; lag <= Math.min(hi * 2, top - 1); lag++) { let s = 0; for (let i = 0; i + lag < top; i++) s += fx[i] * fx[i + lag]; ac[lag] = s / (top - lag); }
+      let bl = lo, bs = -1; for (let lag = lo; lag <= hi; lag++) { const sc2 = ac[lag] + 0.5 * (ac[lag * 2] || 0) + 0.25 * (ac[Math.round(lag / 2)] || 0); if (sc2 > bs) { bs = sc2; bl = lag; } }
+      /* refine with a comb over fractional periods */
+      let bestP = bl, bestS = -1, bestPh = 0; const K = 64;
+      for (let P = bl - 2; P <= bl + 2; P += 0.04) { for (let ph = 0; ph < P; ph += 1) { let s = 0; for (let k = 0; k < K; k++) { const x = Math.round(ph + k * P); if (x >= top) break; s += fx[x]; } if (s > bestS) { bestS = s; bestP = P; bestPh = ph; } } }
+      let bpm = fps * 60 / bestP; while (bpm < 70) bpm *= 2; while (bpm > 190) bpm /= 2; res.bpm = Math.round(bpm * 10) / 10;
+      /* first beat: first real onset, snapped to the beat grid */
+      let first = 0; for (let i = 1; i < Math.min(nf, fps * 30); i++) if (fx[i] > 0.45) { first = i; break; }
+      const Pf = fps * 60 / res.bpm; let g = bestPh; while (g - Pf > first - Pf / 2) g -= Pf; while (g < first - Pf / 2) g += Pf; res.first = Math.max(0, +(((Math.abs(g - first) < Pf * 0.2 ? g : first)) / fps).toFixed(2));
+    }
+    return res;
+  }
   /* ---- state ---- */
   const A = { follow: (function () { try { return localStorage.getItem('ccs_aufollow') === '1'; } catch (e) { return false; } })(), ci: (function () { try { return localStorage.getItem('ccs_auci') === '1'; } catch (e) { return false; } })(), form: true, taps: null, tapMode: false, sel: null, el: null, url: null, speed: 1, busy: '', msg: '', missing: false, loopOn: true, tick: 0 };
   const song = () => { const g = F.gigOn && F.gigSong && F.gigSong(); return g || (F.S && F.S.cur && F.S.cur.song); };
@@ -53,7 +81,14 @@
   function onTime() {
     const t = track(), e = A.el; if (!t || !e) return;
     const k = sc(); if (A.loopOn && t.end > 0 && e.currentTime >= t.end * k) e.currentTime = (t.start || 0) * k;
-    const sl = $('#auSeek'); if (sl && !A.drag) { sl.max = (e.duration || 0) / k; sl.value = e.currentTime / k; } const c = $('#auCur'); if (c) c.textContent = fmt(e.currentTime / k);
+    const sl = $('#auSeek'); if (sl && !A.drag) { sl.max = (e.duration || 0) / k; sl.value = e.currentTime / k; } const c = $('#auCur'); if (c) c.textContent = fmt(e.currentTime / k); drawWave();
+  }
+  function drawWave() {
+    const cv = $('#auWave'), t = track(), a = t && AN[t.id]; if (!cv || !a) return; const W = cv.clientWidth || 300, H = 64, dpr = Math.min(2, window.devicePixelRatio || 1); if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = H * dpr; } const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); const css = getComputedStyle(document.documentElement), ink = (css.getPropertyValue('--accent') || '#2563eb').trim() || '#2563eb';
+    const x = s => s / a.dur * W; if (t.end > 0) { g.fillStyle = 'rgba(37,99,235,.14)'; g.fillRect(x(t.start || 0), 0, x(t.end) - x(t.start || 0), H); }
+    g.fillStyle = '#8b97ab'; const n = a.peaks.length; for (let i = 0; i < n; i++) { const h = Math.max(1, a.peaks[i] * (H - 6)); g.fillRect(i / n * W, (H - h) / 2, Math.max(1, W / n - 0.5), h); }
+    const tl = tlGet(); if (tl) { g.fillStyle = 'rgba(217,45,32,.55)'; tl.st.forEach(s => g.fillRect(x(s), 0, 1, H)); }
+    const e = A.el; if (e) { const cur = e.currentTime / sc(); g.fillStyle = ink; g.fillRect(x(cur) - 1, 0, 2, H); }
   }
   /* ---- sheet ---- */
   function paint() {
@@ -69,18 +104,28 @@
       const K = sc(), dur = e && isFinite(e.duration) ? e.duration / K : 0, playing = e && !e.paused;
       h += '<div class="auplayer"><div class="autime"><b id="auCur">' + fmt(e ? e.currentTime / K : 0) + '</b><input id="auSeek" type="range" min="0" max="' + dur + '" step="0.1" value="' + (e ? e.currentTime / K : 0) + '"><span>' + fmt(dur) + '</span></div>' +
         '<div class="aubtns"><button data-au="back" aria-label="Back 5 seconds"><i class="fas fa-backward"></i><small>5s</small></button><button data-au="play" class="big' + (playing ? ' on' : '') + '"><i class="fas fa-' + (playing ? 'pause' : 'play') + '"></i></button><button data-au="fwd" aria-label="Forward 5 seconds"><i class="fas fa-forward"></i><small>5s</small></button><button data-au="stop" aria-label="Stop"><i class="fas fa-stop"></i></button></div>' +
-        '<div class="panel-h">Speed</div><div class="chiprow">' + [50, 60, 70, 80, 90, 100, 110].map(v => '<button data-au="sp:' + v + '"' + (Math.round(A.speed * 100) === v ? ' class="on"' : '') + '>' + v + '%</button>').join('') + '</div>' +
+        (t.kind === 'file' ? waveHTML(t) : '') + '<div class="panel-h">Speed</div><div class="chiprow">' + [50, 60, 70, 80, 90, 100, 110].map(v => '<button data-au="sp:' + v + '"' + (Math.round(A.speed * 100) === v ? ' class="on"' : '') + '>' + v + '%</button>').join('') + '</div>' +
         '<div class="panel-h">Sync with the chart</div>' + syncHTML(t) + '<div class="panel-h">Loop a section</div><div class="auloop"><button data-au="ls">Start here</button><button data-au="le">End here</button><button data-au="lc">Clear</button></div><div class="legend" style="margin-top:4px">' + (t.end > 0 ? 'Looping ' + fmt(t.start || 0) + ' – ' + fmt(t.end) + (A.loopOn ? '' : ' (paused)') : 'Start point ' + fmt(t.start || 0) + ' · no end set') + (t.end > 0 ? ' · <a href="#" data-au="lt">' + (A.loopOn ? 'turn off' : 'turn on') + '</a>' : '') + '</div>' +
         (t.kind === 'file' ? '<div class="panel-h">Pitch</div><div class="aupitch"><button data-au="p:-1">−</button><b>' + ((t.pitch || 0) > 0 ? '+' : '') + (t.pitch || 0) + ' semitones</b><button data-au="p:1">+</button></div>' : '') + '</div>';
     }
     h += '<input type="file" id="auFile" accept="audio/*,.mp3,.m4a,.wav,.aif,.aiff,.aac,.flac,.ogg,.opus,.caf" multiple hidden><button class="btn alt" data-au="close" style="margin-top:10px">Done</button>';
-    el.innerHTML = h; const sl = $('#auSeek'); mini();
+    el.innerHTML = h; const sl = $('#auSeek'); mini(); setTimeout(drawWave, 0); { const wv = $('#auWave'); if (wv) wv.onclick = ev => { const a = AN[track().id]; if (!a || !A.el) return; const r = wv.getBoundingClientRect(); A.el.currentTime = (ev.clientX - r.left) / r.width * a.dur * sc(); drawWave(); if (A.follow) followKick(); }; }
     if (sl) { sl.oninput = () => { A.drag = true; const c = $('#auCur'); if (c) c.textContent = fmt(+sl.value); }; sl.onchange = () => { A.drag = false; if (A.el) { A.el.currentTime = +sl.value * sc(); if (A.follow) followKick(); } }; }
+  }
+  function waveHTML(t) {
+    const a = AN[t.id]; let h = '<div class="panel-h">Waveform and tempo</div>';
+    if (A.analysing) return h + '<div class="legend">Listening to the track…</div>';
+    if (!a) return h + '<button class="btn alt" data-au="analyse" style="margin:0"><i class="fas fa-wave-square"></i> Show waveform and detect tempo</button>';
+    h += '<canvas id="auWave" class="auwave" aria-label="Waveform. Tap to jump"></canvas>';
+    h += '<div class="legend" style="padding:4px 2px">' + (a.bpm ? 'Detected about <b>' + a.bpm + ' BPM</b>, first beat near ' + fmt(a.first) + ' (' + a.first + 's).' : 'Could not find a steady tempo in this track.') + ' Tap the waveform to jump. Red lines are your synced bars.</div>';
+    if (a.bpm && canEd()) h += '<div class="auloop"><button data-au="usebpm">Use ' + a.bpm + ' BPM</button><button data-au="usefirst">Use first beat ' + a.first + 's</button><button data-au="usebpm2">Use both</button></div>';
+    return h;
   }
   function syncHTML(t) {
     const tl = tlGet(), rm = ccsRoadmap(song()); let h = '<div class="auloop"><button data-au="fol" class="' + (A.follow ? 'on' : '') + '">' + (A.follow ? 'Following ✓' : 'Follow chart') + '</button><button data-au="ci" class="' + (A.ci ? 'on' : '') + '">' + (A.ci ? 'Count-in ✓' : 'Count-in') + '</button><button data-au="form" class="' + (A.form !== false ? 'on' : '') + '">' + (A.form !== false ? 'Repeats ✓' : 'Repeats off') + '</button></div>';
     if (A.tapMode) return h + '<div class="autap"><button data-au="tapbar" class="tapbig">TAP<small id="auTapInfo">Bar 1 of ' + rm.seq.length + '</small></button><div class="auloop"><button data-au="tundo">Undo</button><button data-au="treset">Restart</button><button data-au="tdone">Done</button></div><div class="legend">Play the track and tap at the start of every bar. Use this when the tempo drifts or has a rubato intro.</div></div>';
     h += '<div class="aubpm"><label>BPM <input id="auBpm" type="number" inputmode="decimal" min="30" max="300" step="0.1" value="' + (t.bpm || '') + '" placeholder="—"></label><button data-au="tapbpm">Tap tempo</button><button data-au="first">First bar here</button></div>';
+    if (tl && tl.mode === 'marks' && t.marks.length < tl.seq.length && t.marks.length >= 3 && canEd()) h += '<div class="auloop" style="margin-top:6px"><button data-au="fillrest">Fill the other ' + (tl.seq.length - t.marks.length) + ' bars from my taps</button></div>';
     h += '<div class="auloop" style="margin-top:6px"><button data-au="tapmode">Tap the bars</button><button data-au="jump">Jump to selected bar</button><button data-au="loopsel">Loop selected bars</button></div>';
     h += '<div class="legend" style="margin-top:4px">' + (tl ? (tl.mode === 'marks' ? 'Synced by tapping: ' + tl.st.length + ' bars.' + ' <a href="#" data-au="clrmarks">use tempo instead</a>' : 'Synced by tempo: ' + tl.seq.length + ' bars from ' + fmt(t.start || 0) + '.') : 'Enter the BPM and press “First bar here” at the first downbeat, or tap the bars.') + (rm.changed && A.form !== false ? ' Repeats and endings are followed (' + rm.seq.length + ' bars from ' + rm.written + ' written).' : '') + '</div>';
     return h;
@@ -123,6 +168,10 @@
     else if (k === 'fol') { toggleFollow(); }
     else if (k === 'ci') { A.ci = !A.ci; try { localStorage.setItem('ccs_auci', A.ci ? '1' : '0'); } catch (x) {} paint(); }
     else if (k === 'form') { A.form = A.form === false; A.tlKey = ''; paint(); }
+    else if (k === 'analyse') { const b = await get(t.id); if (!b) return; A.analysing = true; paint(); try { AN[t.id] = await analyseBlob(b); } catch (x) { A.msg = x.message === 'too-long' ? 'That track is too long to analyse here.' : 'Could not read this track to analyse it.'; } A.analysing = false; paint(); setTimeout(drawWave, 30); }
+    else if (k === 'usebpm' || k === 'usebpm2') { const a = AN[t.id]; if (a && a.bpm) { patch(t.id, k === 'usebpm2' ? { bpm: a.bpm, start: a.first } : { bpm: a.bpm }); A.tlKey = ''; paint(); } }
+    else if (k === 'usefirst') { const a = AN[t.id]; if (a) { patch(t.id, { start: a.first }); A.tlKey = ''; paint(); } }
+    else if (k === 'fillrest') { const tl = tlGet(), m = (t.marks || []).slice(); if (tl && m.length >= 3) { const iv = []; for (let i = Math.max(1, m.length - 6); i < m.length; i++) iv.push(m[i] - m[i - 1]); iv.sort((x, y) => x - y); const L = iv[Math.floor(iv.length / 2)]; while (m.length < tl.seq.length && m.length < 2000) m.push(+(m[m.length - 1] + L).toFixed(2)); patch(t.id, { marks: m }); A.tlKey = ''; A.msg = ''; paint(); } }
     else if (k === 'tapbpm') tapBpm();
     else if (k === 'first') { patch(t.id, { start: +(e.currentTime / sc()).toFixed(2) }); A.tlKey = ''; paint(); }
     else if (k === 'tapmode') { A.tapMode = true; A.taps = []; paint(); }
@@ -209,7 +258,7 @@
   let ac = null;
   function countIn() {
     return new Promise(res => {
-      const t = track(), sg = song(); const bpm = (t && t.bpm) || parseFloat(sg && sg.tempo) || 100, beats = ccsBeatsOf(sg && sg.timeSignature), dt = 60 / (bpm * A.speed);
+      const t = track(), sg = song(); const beats = ccsBeatsOf(sg && sg.timeSignature); let mk = 0; if (t && Array.isArray(t.marks) && t.marks.length > 3) { const iv = []; for (let i = 1; i < Math.min(t.marks.length, 12); i++) iv.push(t.marks[i] - t.marks[i - 1]); iv.sort((x, y) => x - y); const L = iv[Math.floor(iv.length / 2)]; if (L > 0.3) mk = 60 * beats / L; } const bpm = (t && t.bpm) || mk || parseFloat(sg && sg.tempo) || 100, dt = 60 / (bpm * A.speed);
       try { const AC = window.AudioContext || window.webkitAudioContext; if (!ac) ac = new AC(); if (ac.resume) ac.resume(); const t0 = ac.currentTime + 0.08;
         for (let i = 0; i < beats; i++) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = i === 0 ? 1600 : 1100; o.connect(g); g.connect(ac.destination); const tt = t0 + i * dt; g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(0.6, tt + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.07); o.start(tt); o.stop(tt + 0.09); }
         setTimeout(res, (0.08 + beats * dt) * 1000 - 30); } catch (e) { res(); }

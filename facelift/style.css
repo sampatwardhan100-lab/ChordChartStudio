@@ -680,3 +680,10 @@ body.hasmini .fab{bottom:68px}
 .sc-row{display:flex;gap:6px;align-items:center;border-top:1px solid var(--line)}.sc-row .grow{flex:1;text-align:left;padding:12px 4px;font-weight:700;color:var(--ink)}
 .sc-form label{display:block;font-size:12px;font-weight:700;color:var(--ink2);margin:8px 0 2px}.sc-form input{display:block;width:100%;box-sizing:border-box;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg,#fff);color:var(--ink)}
 .sc-form label input[style]{display:inline-block;width:64px}
+
+.sc-link{position:absolute;transform:translate(-50%,-50%);background:var(--accent);color:#fff;font-weight:800;font-size:12px;border-radius:999px;padding:5px 9px;box-shadow:0 2px 8px rgba(0,0,0,.35);z-index:2}.sc-link.dead{background:#999}
+.sc-th{background:#fff;border:1px solid var(--line);border-radius:4px;flex:none;margin:6px 4px}
+.sc-tip{align-self:center;font-weight:700;font-size:13px;color:var(--ink)}
+.sc-row button:not(.grow){padding:10px 12px;font-weight:800;color:var(--accent)}.sc-row button:disabled{opacity:.3}
+
+.auwave{display:block;width:100%;height:64px;background:var(--surface2,#f3f5f9);border-radius:10px;touch-action:manipulation}
