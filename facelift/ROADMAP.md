@@ -98,3 +98,7 @@ Browsers hide the details of errors raised by scripts from other sites (YouTube/
 
 ## 8K — iPhone feedback
 Login screen: app icon + "Chord Chart Studio" above "Welcome back". Time signature box no longer a white block in dark mode. Skins: Ocean, Violet, Teal, Rose, Amber, Forest, Sunset, Graphite (Settings → Appearance → Skin; works in light and dark; included in backup). Local copies of the icons in /facelift/ (manifest, home-screen icon, login).
+
+## 8L — More and Settings regrouped
+More (song-level actions) is now three labelled groups: Song (New, Save, Save as, Details, History, Notes), Share & perform (Download & import, Share, Gig mode, Practice audio), Chart tools (Chords, Bar options, View, Practice, Chord positions, Layering, Pencil, MIDI) + a Settings shortcut. Install app and Diagnostics moved to Settings → App & help.
+Settings is Account + five collapsible groups (remembered open/closed): Look · Playing & editing · Controls & devices · Print, backup & setlists · App & help.

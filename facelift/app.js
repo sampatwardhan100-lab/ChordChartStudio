@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.8K';
+  const VERSION = '12.0.0-alpha.8L';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -582,8 +582,8 @@
     if (u) h += '<div class="kv"><span>Name</span><b>' + esc(C.userLabel(u)) + '</b></div><div class="kv"><span>Email</span><b>' + esc(u.email || '') + '</b></div><div style="padding:10px"><button class="btn alt" data-signout="1">Sign out</button></div>';
     else h += '<div style="padding:12px"><p style="margin:0 0 10px;color:var(--ink2)">You are using a draft on this device. Sign in to keep songs in the cloud and share them.</p><button class="btn" data-goauth="1">Sign in or create account</button></div>';
     h += '</div>' + (window.__fl.settingsHTML ? window.__fl.settingsHTML() : '') + '<div class="card"><h3>Editing</h3><div class="kv"><span>Open chord keypad when I tap a bar</span><button class="chip" data-act="autokeys">' + (S.autoKeys ? 'On' : 'Off') + '</button></div></div>' + (window.__fl.youExtra ? window.__fl.youExtra() : '');
-    h += '<div class="card"><h3>About</h3><div class="kv"><span>Facelift</span><b>' + VERSION + '</b></div><div class="kv"><span>Stages live</span><b>S1 sign-in · S2 chart editing</b></div><div style="padding:10px"><a class="lnk" href="../">Open the full Classic app</a></div></div>';
-    return h;
+    h += '<div class="card"><h3>App &amp; help</h3><div class="actions" style="grid-template-columns:repeat(2,1fr);padding:8px"><button data-pwa="1"><i class="fas fa-download"></i><span>Install app</span></button><button data-dg="open"><i class="fas fa-bug"></i><span>Diagnostics</span></button></div><div class="kv"><span>Version</span><b>' + VERSION + '</b></div><div style="padding:10px"><a class="lnk" href="../">Open the full Classic app</a></div></div>';
+    return window.__fl.groupSettings ? window.__fl.groupSettings(h) : h;
   }
   function soonHTML(name, stage, what) {
     return '<div class="tabnote"><h2 style="margin:0 0 8px">' + name + '</h2><p>' + what + '</p><p><b>Not in the facelift yet</b> (planned for stage ' + stage + '). It works in the Classic app today:</p><p><a href="../">Open Classic</a></p></div>';
@@ -955,7 +955,16 @@
     const c = S.cur; if (!c || !c.song) return; const clean = C.ccsStrip(c.song); const name = ((clean.title || 'chart').replace(/[^\w\- ]+/g, '').trim() || 'chart') + '.json';
     const blob = new Blob([JSON.stringify(clean, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); toast('Downloaded ' + name);
   }
-  function openMore() { $('#moreActs').innerHTML = '<button data-newsong="1"><i class="fas fa-file-circle-plus"></i><span>New song</span></button><button data-aud="1"><i class="fas fa-file-audio"></i><span>Practice audio</span></button><button data-act="save"><i class="fas fa-floppy-disk"></i><span>Save</span></button><button data-act="saveas"><i class="fas fa-copy"></i><span>Save as…</span></button>' + toolButtons().replace('<button data-act="saveas"><i class="fas fa-copy"></i><span>Save as…</span></button>', '') + '<button data-act="keys"><i class="fas fa-keyboard"></i><span>Chords</span></button><button data-vw="open"><i class="fas fa-eye"></i><span>View</span></button><button data-pr="open"><i class="fas fa-stopwatch"></i><span>Practice</span></button><button data-nt="open"><i class="fas fa-comment-dots"></i><span>Notes</span></button><button data-pwa="1"><i class="fas fa-download"></i><span>Install app</span></button><button data-dg="open"><i class="fas fa-bug"></i><span>Diagnostics</span></button><button data-pos="open"><i class="fas fa-hand-point-up"></i><span>Chord positions</span></button><button data-lay="open"><i class="fas fa-layer-group"></i><span>Layering planner</span></button><button data-nt="history"><i class="fas fa-clock-rotate-left"></i><span>History</span></button><div class="legend" style="grid-column:1/-1;text-align:center;margin:6px 0 0">Facelift ' + VERSION + '</div>'; openSheet('#sheetMore'); }
+  function openMore() {
+    const edit = canEdit() ? '' : ' disabled', B = (attr, ic, label, extra) => '<button ' + attr + (extra || '') + '><i class="fas fa-' + ic + '"></i><span>' + label + '</span></button>', H = t => '<div class="mgh">' + t + '</div>';
+    $('#moreActs').innerHTML =
+      H('Song') + B('data-newsong="1"', 'file-circle-plus', 'New song') + B('data-act="save"', 'floppy-disk', 'Save') + B('data-act="saveas"', 'copy', 'Save as…') + B('data-act="info"', 'music', 'Song details', edit) + B('data-nt="history"', 'clock-rotate-left', 'History') + B('data-nt="open"', 'comment-dots', 'Notes') +
+      H('Share &amp; perform') + B('data-act="download"', 'file-export', 'Download &amp; import') + B('data-act="share"', 'share-nodes', 'Share') + B('data-act="gig"', 'guitar', 'Gig mode') + B('data-aud="1"', 'file-audio', 'Practice audio') +
+      H('Chart tools') + B('data-act="keys"', 'keyboard', 'Chords') + B('data-act="props"', 'sliders', 'Bar options', edit) + B('data-vw="open"', 'eye', 'View') + B('data-pr="open"', 'stopwatch', 'Practice') + B('data-pos="open"', 'hand-point-up', 'Chord positions') + B('data-lay="open"', 'layer-group', 'Layering planner') +
+      B('data-act="ink"', 'pencil', 'Pencil ' + (S.ink.on ? 'on' : 'off'), edit + (S.ink.on ? ' class="on"' : '')) + B('data-act="midi"', 'plug', S.midi.on ? 'MIDI ' + (S.midi.status === 'listening' ? 'on' : S.midi.status) : 'MIDI off', edit + (S.midi.on ? ' class="on"' : '')) +
+      '<button class="mgset" data-goview="you" style="grid-column:1/-1"><i class="fas fa-gear"></i><span>Settings, install, diagnostics</span></button><div class="legend" style="grid-column:1/-1;text-align:center;margin:2px 0 0">Facelift ' + VERSION + '</div>';
+    openSheet('#sheetMore');
+  }
   async function doAct(a) {
     if (a === 'autokeys') { S.autoKeys = !S.autoKeys; try { localStorage.setItem('ccs_autokeys', S.autoKeys ? '1' : '0'); } catch (e) {} $('#v-you').innerHTML = youHTML(); return; }
     if (a === 'share') { if (window.__fl.quickShare) window.__fl.quickShare(); return; }

@@ -171,5 +171,26 @@
     else if (k === 'buzz') { toast('vibrate' in navigator ? (navigator.vibrate(200) ? 'Buzzed' : 'Vibrate refused') : 'No vibrate on this browser'); }
     else if (k === 'clear') { (window.__ccsLog || []).length = 0; const p = document.getElementById('dgPre'); if (p) p.textContent = report(); }
   }, true);
+  /* ------------------------------------------------------------ settings: grouped, collapsible */
+  const SG = [
+    ['look', 'palette', 'Look', 'Chart style, theme, skin', ['Chart style', 'Appearance']],
+    ['play', 'guitar', 'Playing & editing', 'Chord typing, audio in Gig, keypad', ['Editing', 'Chord typing', 'Audio in Gig']],
+    ['ctl', 'sliders', 'Controls & devices', 'Top bar, MIDI, page-turner pedal', ['Top bar', 'MIDI', 'Page-turner pedal (Gig mode)']],
+    ['data', 'box-archive', 'Print, backup & setlists', 'Paper size, backup, smart setlists', ['Print & export', 'Backup', 'Smart setlists']],
+    ['app', 'circle-info', 'App & help', 'Install, diagnostics, version', ['App & help']]
+  ];
+  const sgOpen = () => { try { return JSON.parse(localStorage.getItem('ccs_sgopen')) || {}; } catch (e) { return {}; } };
+  F.groupSettings = function (h) {
+    const box = document.createElement('div'); box.innerHTML = h; const cards = [...box.children], by = {}, used = new Set();
+    cards.forEach(c => { const t = (c.querySelector('h3') || {}).textContent; if (t) by[t.replace(/\s+/g, ' ').trim()] = c; });
+    const op = sgOpen(); let out = by['Account'] ? by['Account'].outerHTML : ''; if (by['Account']) used.add(by['Account']);
+    const grp = (id, ic, name, sub, titles) => { const cs = titles.map(t => by[t]).filter(Boolean); if (!cs.length) return ''; cs.forEach(c => used.add(c)); return '<details class="sg" data-g="' + id + '"' + (op[id] ? ' open' : '') + '><summary><i class="fas fa-' + ic + '"></i><span><b>' + name + '</b><small>' + sub + '</small></span><i class="fas fa-chevron-down chev"></i></summary>' + cs.map(c => c.outerHTML).join('') + '</details>'; };
+    out += SG.map(g => grp(g[0], g[1], g[2], g[3], g[4])).join('');
+    const rest = cards.filter(c => !used.has(c));
+    if (rest.length) out += '<details class="sg" data-g="more"' + (op.more ? ' open' : '') + '><summary><i class="fas fa-ellipsis"></i><span><b>Other</b><small>More settings</small></span><i class="fas fa-chevron-down chev"></i></summary>' + rest.map(c => c.outerHTML).join('') + '</details>';
+    return out;
+  };
+  document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.classList || !d.classList.contains('sg')) return; const o = sgOpen(); if (d.open) o[d.dataset.g] = 1; else delete o[d.dataset.g]; try { localStorage.setItem('ccs_sgopen', JSON.stringify(o)); } catch (x) {} }, true);
+  document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-goview]'); if (!t) return; e.stopPropagation(); F.closeSheets(); if (F.showView) F.showView(t.dataset.goview); }, true);
   F.__lib = { groups, norm, lsGet, lsSet, FK };
 })();
