@@ -108,3 +108,6 @@ Pencil (draw on chart) is now a top-bar option (Settings → Controls & devices 
 
 ## 8N — collapsible right panel
 Right tools panel has "Hide panel" and an edge handle to bring it back (remembered, ccs_right). Starts hidden on portrait tablets and landscape phones, open on landscape tablets/desktop. When hidden the chord keypad uses the floating button, as on phone.
+
+## 8O — gestures + library
+Right panel: swipe it right to hide, swipe in from the right edge to show. Library: chart thumbnails instead of letters (made on the phone from the song, cached, redrawn when the song changes). Swipe actions on songs are editable (Settings → Controls & devices → Swipe actions): left default Delete (asks first, own songs only), right default Add to setlist; options Delete / Options / Setlist / Tag / Duplicate / Select / Nothing; long swipe runs it. The ⋯ button stays.

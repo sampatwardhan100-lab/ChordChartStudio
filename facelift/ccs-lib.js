@@ -13,7 +13,7 @@
 
   /* ------------------------------------------------------------ rows */
   F.rowCls = x => S.bulk && S.bulk.has(x.id) ? ' sel' : '';
-  F.rowArt = x => S.bulk ? '<span class="art chk' + (S.bulk.has(x.id) ? ' on' : '') + '"><i class="fas fa-' + (S.bulk.has(x.id) ? 'check' : 'circle') + '"></i></span>' : '<span class="art">' + esc((x.title || '?')[0]) + '</span>';
+  F.rowArt = x => S.bulk ? '<span class="art chk' + (S.bulk.has(x.id) ? ' on' : '') + '"><i class="fas fa-' + (S.bulk.has(x.id) ? 'check' : 'circle') + '"></i></span>' : thumbArt(x);
   /* recently opened songs (this device) */
   const RK = 'ccs_recent'; const recent = () => { try { const a = JSON.parse(localStorage.getItem(RK)); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
   let lastId = null; setInterval(() => { const c = S.cur; if (c && c.mode !== 'draft' && c.id && c.id !== lastId) { lastId = c.id; const a = recent().filter(x => x !== c.id); a.unshift(c.id); try { localStorage.setItem(RK, JSON.stringify(a.slice(0, 8))); } catch (e) {} } }, 1200);
@@ -51,9 +51,10 @@
       tx.update(ref, { content: JSON.stringify(c), title: c.title != null ? String(c.title).slice(0, 120) : d.title, artist: c.artist != null ? String(c.artist).slice(0, 120) : d.artist, key: c.key != null ? String(c.key) : d.key, rev: (d.rev || 0) + 1, updatedAt: f.serverTimestamp(), updatedBy: S.user.uid, updatedByName: S.user.displayName || S.user.email || 'Me' });
     });
   }
+  let forced = null; const selIds = () => S.bulk ? [...S.bulk] : (forced || []);
   const cleanTag = t => String(t || '').trim().replace(/^#+/, '').replace(/\s+/g, ' ').slice(0, 24);
   function tagSheet() {
-    const sel = [...S.bulk].map(id => S.songs.find(x => x.id === id)).filter(Boolean), el = mk('sheetBTag');
+    const sel = selIds().map(id => S.songs.find(x => x.id === id)).filter(Boolean), el = mk('sheetBTag');
     const have = {}; sel.forEach(x => (x.tags || []).forEach(t => { const k = t.toLowerCase(); have[k] = have[k] || { t, n: 0 }; have[k].n++; }));
     const all = F.allTags();
     el.innerHTML = '<div class="grab"></div><h2>Tags for ' + sel.length + ' song' + (sel.length === 1 ? '' : 's') + '</h2><div class="form"><label>Add a tag to all of them</label><input class="fld" id="btNew" maxlength="24" placeholder="e.g. wedding" autocomplete="off" autocapitalize="none">' +
@@ -64,12 +65,12 @@
   }
   async function bulkTag(tag, remove) {
     tag = cleanTag(tag); if (!tag) { toast('Type a tag first'); return; }
-    const sel = [...S.bulk].map(id => S.songs.find(x => x.id === id)).filter(Boolean); let ok = 0, skip = 0, fail = 0;
+    const sel = selIds().map(id => S.songs.find(x => x.id === id)).filter(Boolean); let ok = 0, skip = 0, fail = 0;
     for (const x of sel) {
       if (!canEditSong(x)) { skip++; continue; }
       try { await editContent(x.id, c => { const t = Array.isArray(c.tags) ? c.tags.map(String) : []; const i = t.findIndex(y => y.toLowerCase() === tag.toLowerCase()); if (remove) { if (i < 0) return false; t.splice(i, 1); } else { if (i >= 0) return false; if (t.length >= 12) return false; t.push(tag); } c.tags = t; }); ok++; } catch (e) { fail++; }
     }
-    F.closeSheets(); toast((remove ? 'Removed from ' : 'Tagged ') + ok + (skip ? ' · ' + skip + ' not yours to edit' : '') + (fail ? ' · ' + fail + ' failed' : ''));
+    forced = null; F.closeSheets(); toast((remove ? 'Removed from ' : 'Tagged ') + ok + (skip ? ' · ' + skip + ' not yours to edit' : '') + (fail ? ' · ' + fail + ' failed' : ''));
   }
   function bulkDelete() {
     const sel = [...S.bulk].map(id => S.songs.find(x => x.id === id)).filter(Boolean); if (!sel.length || !sel.every(mine)) return;
@@ -127,6 +128,8 @@
   document.addEventListener('click', e => {
     const t = e.target.closest && e.target.closest('[data-lib]'); if (!t) return; const k = t.dataset.lib; e.stopPropagation();
     switch (k) {
+      case 'sw': runSwipe(t.dataset.a, t.dataset.id); setTimeout(() => F.paintLists(), 250); break;
+      case 'swreset': window.CCSSET.set('swipeL', 'delete'); window.CCSSET.set('swipeR', 'setlist'); if (S.view === 'you') $('#v-you').innerHTML = F.youHTML(); F.paintLists(); break;
       case 'select': setBulk(true); toast('Tap songs to select them'); break;
       case 'bdone': setBulk(false); break;
       case 'ball': S.bulk = new Set((S.lastList || []).slice()); F.paintLists(); bar(); break;
@@ -175,13 +178,13 @@
   const SG = [
     ['look', 'palette', 'Look', 'Chart style, theme, skin', ['Chart style', 'Appearance']],
     ['play', 'guitar', 'Playing & editing', 'Chord typing, audio in Gig, keypad', ['Editing', 'Chord typing', 'Audio in Gig']],
-    ['ctl', 'sliders', 'Controls & devices', 'Top bar, MIDI, page-turner pedal', ['Top bar', 'MIDI', 'Page-turner pedal (Gig mode)']],
+    ['ctl', 'sliders', 'Controls & devices', 'Top bar, swipe actions, MIDI, pedal', ['Top bar', 'Swipe actions', 'MIDI', 'Page-turner pedal (Gig mode)']],
     ['data', 'box-archive', 'Print, backup & setlists', 'Paper size, backup, smart setlists', ['Print & export', 'Backup', 'Smart setlists']],
     ['app', 'circle-info', 'App & help', 'Install, diagnostics, version', ['App & help']]
   ];
   const sgOpen = () => { try { return JSON.parse(localStorage.getItem('ccs_sgopen')) || {}; } catch (e) { return {}; } };
   F.groupSettings = function (h) {
-    const box = document.createElement('div'); box.innerHTML = h; const cards = [...box.children], by = {}, used = new Set();
+    const box = document.createElement('div'); box.innerHTML = h + swSettingsCard(); const cards = [...box.children], by = {}, used = new Set();
     cards.forEach(c => { const t = (c.querySelector('h3') || {}).textContent; if (t) by[t.replace(/\s+/g, ' ').trim()] = c; });
     const op = sgOpen(); let out = by['Account'] ? by['Account'].outerHTML : ''; if (by['Account']) used.add(by['Account']);
     const grp = (id, ic, name, sub, titles) => { const cs = titles.map(t => by[t]).filter(Boolean); if (!cs.length) return ''; cs.forEach(c => used.add(c)); return '<details class="sg" data-g="' + id + '"' + (op[id] ? ' open' : '') + '><summary><i class="fas fa-' + ic + '"></i><span><b>' + name + '</b><small>' + sub + '</small></span><i class="fas fa-chevron-down chev"></i></summary>' + cs.map(c => c.outerHTML).join('') + '</details>'; };
@@ -192,5 +195,52 @@
   };
   document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.classList || !d.classList.contains('sg')) return; const o = sgOpen(); if (d.open) o[d.dataset.g] = 1; else delete o[d.dataset.g]; try { localStorage.setItem('ccs_sgopen', JSON.stringify(o)); } catch (x) {} }, true);
   document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-goview]'); if (!t) return; e.stopPropagation(); F.closeSheets(); if (F.showView) F.showView(t.dataset.goview); }, true);
+  /* ------------------------------------------------------------ thumbnails in the library */
+  const CCSSET = () => (window.CCSSET && window.CCSSET.get()) || {};
+  const TKEY = 'ccs_thumbs', TC = (() => { try { return JSON.parse(localStorage.getItem(TKEY)) || {}; } catch (e) { return {}; } })(); let tSave = 0;
+  const tkey = x => (x.rev || 0) + '|' + (x.title || '').length + '|' + (CCSSET().style || '') + '|' + (CCSSET().paper || '');
+  function thumbArt(x) { const t = TC[x.id]; return '<span class="art th" data-lth="' + esc(x.id) + '">' + (t && t[0] === tkey(x) ? '<img alt="" src="' + t[1] + '">' : '<span class="ltr">' + esc((x.title || '?')[0]) + '</span>') + '</span>'; }
+  let tq = [], tBusy = false;
+  function thumbScan() {
+    document.querySelectorAll('[data-lth]').forEach(el => { if (el.querySelector('img') || el.dataset.tq) return; const id = el.dataset.lth, x = S.songs.find(s => s.id === id); if (!x || !x.content) return; const r = el.getBoundingClientRect(); if (r.bottom < -400 || r.top > innerHeight + 600 || !el.offsetParent) return; const t = TC[id]; if (t && t[0] === tkey(x)) { el.innerHTML = '<img alt="" src="' + t[1] + '">'; return; } el.dataset.tq = '1'; tq.push(id); });
+    if (!tBusy) thumbRun();
+  }
+  async function thumbRun() {
+    tBusy = true;
+    while (tq.length) {
+      const id = tq.shift(), x = S.songs.find(s => s.id === id); if (!x || !x.content || !window.CCSPDF) continue;
+      try { const song = C.sanitizeSong(JSON.parse(x.content), C.getFreshSong); const url = song.pdfRef ? (F.scoreThumb ? await F.scoreThumb(song) : null) : F.makeThumb(song); if (url) { TC[id] = [tkey(x), url]; document.querySelectorAll('[data-lth="' + id + '"]').forEach(el => { el.innerHTML = '<img alt="" src="' + url + '">'; }); clearTimeout(tSave); tSave = setTimeout(() => { const ids = Object.keys(TC); if (ids.length > 70) ids.slice(0, ids.length - 70).forEach(k => delete TC[k]); try { localStorage.setItem(TKEY, JSON.stringify(TC)); } catch (e) { try { localStorage.removeItem(TKEY); } catch (z) {} } }, 1500); } } catch (e) {}
+      document.querySelectorAll('[data-lth="' + id + '"]').forEach(el => { delete el.dataset.tq; });
+      await new Promise(r => setTimeout(r, 25));
+    }
+    tBusy = false;
+  }
+  let tDeb = 0; const thumbSoon = () => { clearTimeout(tDeb); tDeb = setTimeout(thumbScan, 120); };
+  new MutationObserver(thumbSoon).observe(document.querySelector('main') || document.body, { childList: true, subtree: true });
+  document.addEventListener('scroll', thumbSoon, true);
+
+  /* ------------------------------------------------------------ swipe actions on library songs (editable in Settings) */
+  const ACT = { delete: ['Delete', 'trash', 'd'], options: ['Options', 'ellipsis', ''], setlist: ['Setlist', 'list-ol', 'g'], tag: ['Tag', 'tag', ''], duplicate: ['Duplicate', 'clone', ''], select: ['Select', 'square-check', 'n'], none: ['Nothing', 'ban', 'n'] };
+  const ACT_LONG = { delete: 'Delete the song (asks first)', options: 'Open the options menu', setlist: 'Add to a setlist', tag: 'Add a tag', duplicate: 'Make a copy', select: 'Start selecting several', none: 'Nothing' };
+  const actFor = (side, x) => { let a = CCSSET()[side === 'L' ? 'swipeL' : 'swipeR']; if (!ACT[a]) a = side === 'L' ? 'delete' : 'setlist'; if (a === 'delete' && !mine(x)) a = 'options'; return a; };
+  const swBtn = (a, x) => a === 'none' ? '' : '<button class="' + ACT[a][2] + '" data-lib="sw" data-a="' + a + '" data-id="' + esc(x.id) + '"><i class="fas fa-' + ACT[a][1] + '"></i> ' + ACT[a][0] + '</button>';
+  F.swBg = x => { const l = actFor('L', x), r = actFor('R', x); return (r !== 'none' ? '<div class="swbgl">' + swBtn(r, x) + '</div>' : '') + (l !== 'none' ? '<div class="swbg">' + swBtn(l, x) + '</div>' : ''); };
+  async function runSwipe(a, id) {
+    const x = S.songs.find(s => s.id === id); if (!x) return;
+    if (a === 'delete') { if (!mine(x)) { F.libSheet(id); return; } F.confirmSheet('Delete “' + (x.title || 'Untitled') + '” for good? This cannot be undone.', 'Delete', async () => { try { await F.deleteSong(id); F.closeSheets(); toast('Deleted'); } catch (e) { toast('Could not delete: ' + (e.code || e.message || 'error')); } }); }
+    else if (a === 'options') F.libSheet(id);
+    else if (a === 'setlist') F.addToSetlistSheet(id);
+    else if (a === 'tag') { if (!canEditSong(x)) { toast('You cannot edit this song'); return; } forced = [id]; tagSheet(); }
+    else if (a === 'duplicate') { try { const song = C.sanitizeSong(JSON.parse(x.content), C.getFreshSong); song.title = String(song.title || x.title || 'Untitled').slice(0, 110) + ' (copy)'; await F.createSong(song); toast('Copy made'); } catch (e) { toast('Could not copy: ' + (e.code || e.message || 'error')); } }
+    else if (a === 'select') { setBulk(true); S.bulk.add(id); F.paintLists(); bar(); }
+  }
+  function swSettingsCard() {
+    const st = CCSSET(), opt = side => Object.keys(ACT).map(k => '<option value="' + k + '"' + ((side === 'L' ? st.swipeL : st.swipeR) === k ? ' selected' : '') + '>' + esc(ACT_LONG[k]) + '</option>').join('');
+    return '<div class="card"><h3>Swipe actions</h3><div class="legend" style="padding:0 12px 6px">Swipe a song in the Library. A long swipe runs the action straight away. Delete always asks first, and only works on your own songs (on others it opens the options).</div>' +
+      '<div class="kv" style="align-items:flex-start;flex-direction:column;gap:6px"><span>Swipe left</span><select class="mi" data-swsel="swipeL" style="width:100%" aria-label="Swipe left action">' + opt('L') + '</select></div>' +
+      '<div class="kv" style="align-items:flex-start;flex-direction:column;gap:6px"><span>Swipe right</span><select class="mi" data-swsel="swipeR" style="width:100%" aria-label="Swipe right action">' + opt('R') + '</select></div>' +
+      '<div class="kv"><span>Back to the defaults</span><button class="chip" data-lib="swreset">Reset</button></div></div>';
+  }
+  document.addEventListener('change', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.swsel) return; window.CCSSET.set(t.dataset.swsel, t.value); if (S.view === 'you') $('#v-you').innerHTML = F.youHTML(); F.paintLists(); });
   F.__lib = { groups, norm, lsGet, lsSet, FK };
 })();

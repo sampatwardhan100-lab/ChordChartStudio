@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.8N';
+  const VERSION = '12.0.0-alpha.8O';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -529,7 +529,7 @@
     h += '<div class="card"><h3>Songs' + (S.libLoading ? ' · loading' : '') + '</h3>';
     if (S.libErr) h += '<div class="err" style="margin:8px">' + esc(S.libErr) + '</div>';
     const SORTS = [['recent', 'Recent'], ['title', 'Title A–Z'], ['artist', 'Artist A–Z'], ['key', 'Key'], ['mine', 'Mine first']];
-    h += list.length ? list.map(x => '<div class="itemrow swp"><div class="swbg"><button data-lm="' + esc(x.id) + '"><i class="fas fa-ellipsis"></i> Options</button></div><div class="swfg"><button class="item' + (S.cur && S.cur.id === x.id ? ' cur' : '') + (window.__fl.rowCls ? window.__fl.rowCls(x) : '') + '" data-song="' + esc(x.id) + '">' + (window.__fl.rowArt ? window.__fl.rowArt(x) : '<span class="art">' + esc((x.title || '?')[0]) + '</span>') + '<span class="t"><b>' + esc(x.title || 'Untitled') + (x.ownerUid !== S.user.uid ? '<span class="badge">' + esc(myRole(x)) + '</span>' : '') + '</b><small>' + esc(x.artist || '') + (x.updatedAt ? ' · ' + ago(x.updatedAt) : '') + '</small>' + ((x.tags || []).length ? '<small class="tgs">' + x.tags.map(t => '#' + esc(t)).join(' ') + '</small>' : '') + '</span><span class="k">' + esc(x.key || '') + '</span></button><button class="more" data-lm="' + esc(x.id) + '" aria-label="Song options">⋯</button></div></div>').join('') : '<div class="list-empty">' + (S.libLoading ? 'Loading your songs…' : 'No songs yet. Tap New song to start.') + '</div>';
+    h += list.length ? list.map(x => '<div class="itemrow swp" data-swfull="1">' + (window.__fl.swBg ? window.__fl.swBg(x) : '<div class="swbg"><button data-lm="' + esc(x.id) + '"><i class="fas fa-ellipsis"></i> Options</button></div>') + '<div class="swfg"><button class="item' + (S.cur && S.cur.id === x.id ? ' cur' : '') + (window.__fl.rowCls ? window.__fl.rowCls(x) : '') + '" data-song="' + esc(x.id) + '">' + (window.__fl.rowArt ? window.__fl.rowArt(x) : '<span class="art">' + esc((x.title || '?')[0]) + '</span>') + '<span class="t"><b>' + esc(x.title || 'Untitled') + (x.ownerUid !== S.user.uid ? '<span class="badge">' + esc(myRole(x)) + '</span>' : '') + '</b><small>' + esc(x.artist || '') + (x.updatedAt ? ' · ' + ago(x.updatedAt) : '') + '</small>' + ((x.tags || []).length ? '<small class="tgs">' + x.tags.map(t => '#' + esc(t)).join(' ') + '</small>' : '') + '</span><span class="k">' + esc(x.key || '') + '</span></button><button class="more" data-lm="' + esc(x.id) + '" aria-label="Song options">⋯</button></div></div>').join('') : '<div class="list-empty">' + (S.libLoading ? 'Loading your songs…' : 'No songs yet. Tap New song to start.') + '</div>';
     h += '</div>';
     if (S.user) h += '<div class="card"><h3>This device</h3><div class="itemrow"><button class="item' + (S.cur && S.cur.mode === 'draft' ? ' cur' : '') + '" data-draft="1"><span class="art"><i class="fas fa-mobile-screen"></i></span><span class="t"><b>' + esc(loadDraftTitle() || 'Draft') + '</b><small>Draft saved on this device</small></span></button><button class="more" data-dm="1" aria-label="Draft options">⋯</button></div></div><div class="legend">Long-press or right-click a song for more options.</div>';
     return h;
@@ -544,7 +544,7 @@
     S.libLoading = true;
     const q = f.query(f.collection(f.db, C.SONGS), f.where('memberUids', 'array-contains', u.uid));
     libUnsubs.push(f.onSnapshot(q, snap => {
-      const list = []; snap.forEach(d => { const x = d.data(); list.push({ id: d.id, tags: tagsOf(x.content), title: x.title, artist: x.artist, key: x.key, ownerUid: x.ownerUid, ownerName: x.ownerName, members: x.members || {}, linkRole: x.linkRole || 'off', rev: x.rev || 0, updatedAt: x.updatedAt }); });
+      const list = []; snap.forEach(d => { const x = d.data(); list.push({ id: d.id, content: x.content, tags: tagsOf(x.content), title: x.title, artist: x.artist, key: x.key, ownerUid: x.ownerUid, ownerName: x.ownerName, members: x.members || {}, linkRole: x.linkRole || 'off', rev: x.rev || 0, updatedAt: x.updatedAt }); });
       list.sort((a, b) => tsMs(b.updatedAt) - tsMs(a.updatedAt)); S.songs = list; S.libLoading = false; S.libErr = ''; paintLists(); if (window.__fl.smartSchedule) window.__fl.smartSchedule();
     }, e => { S.libLoading = false; S.libErr = C.friendlyError(e); paintLists(); }));
     const em = C.cleanEmail(u.email);
@@ -649,6 +649,14 @@
   const isWide = () => rawWide() && !rightHidden();
   function rightApply() { const hid = rightHidden(); document.body.classList.toggle('noright', hid && innerWidth >= 700); const t = document.getElementById('rtOpen'); if (t) t.style.display = hid && innerWidth >= 700 ? '' : 'none'; }
   function rightSet(show) { try { localStorage.setItem('ccs_right', show ? '1' : '0'); } catch (e) {} rightApply(); applyWide(); }
+  /* swipe gestures for the right panel: swipe it to the right to hide; swipe in from the right edge to bring it back */
+  (function () {
+    let g = null;
+    document.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || innerWidth < 700) return; const inR = e.target.closest && e.target.closest('#right'), hid = document.body.classList.contains('noright'); if (e.target.closest && e.target.closest('input,select,textarea,.swp,[type=range]')) return;
+      if (inR && !hid) g = { id: e.pointerId, x: e.clientX, y: e.clientY, k: 'hide' }; else if (hid && e.clientX > innerWidth - 36) g = { id: e.pointerId, x: e.clientX, y: e.clientY, k: 'show' }; else g = null; }, true);
+    document.addEventListener('pointerup', e => { if (!g || e.pointerId !== g.id) return; const dx = e.clientX - g.x, dy = e.clientY - g.y, k = g.k; g = null; if (Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.6) return; if (k === 'hide' && dx > 0) rightSet(false); else if (k === 'show' && dx < 0) rightSet(true); }, true);
+    document.addEventListener('pointercancel', () => { g = null; }, true);
+  })();
   function applyWide() { rightApply(); const w = isWide(); document.body.classList.toggle('wide', w); if (w && S.dock) closeDock(); render(); }
   const chordStr = k => k.root ? k.root + k.q + (k.bass ? '/' + k.bass : '') + (k.mods || '') : '';
   const slotsOf = b => (b.slots && b.slots.length ? b.slots : ['']);

@@ -206,7 +206,7 @@
   /* ---------------------------------------------------------- gestures: swipe left on a row to reveal its action; in a setlist, press and hold a song, then drag to reorder */
   let gd = null, sw = null, swOpen = null, swGhost = 0; const SWW = 92;
   const swSet = (row, px, anim) => { const fg = row.querySelector(':scope > .swfg'); if (!fg) return; fg.style.transition = anim ? 'transform .2s ease' : 'none'; fg.style.transform = px ? 'translateX(' + px + 'px)' : ''; };
-  const swClose = () => { if (swOpen) { swSet(swOpen, 0, true); swOpen.classList.remove('open'); swOpen = null; } };
+  const swClose = () => { if (swOpen) { swSet(swOpen, 0, true); swOpen.classList.remove('open', 'openr'); swOpen = null; } };
   function slOver() { if (!gd) return; const el = document.elementFromPoint(gd.x, gd.y); const row = el && el.closest && el.closest('[data-slidx]'); if (!row) return; const o = +row.dataset.slidx; if (o === gd.over) return; gd.over = o; $$('[data-slidx]').forEach(r => { r.classList.toggle('dropat', +r.dataset.slidx === o && o !== gd.from); }); }
   function gdStart(st) {
     const row = st.row; gd = { item: row.dataset.item, from: +row.dataset.slidx, over: +row.dataset.slidx, id: st.id, y: st.y, x: st.x, raf: 0, scroller: row.closest('.view') || row.closest('[id^=v-]') };
@@ -217,7 +217,7 @@
     const fg = e.target.closest && e.target.closest('.swfg'); const row = fg && fg.closest('.swp');
     if (swOpen && (!row || row !== swOpen) && !(e.target.closest && e.target.closest('.swbg'))) swClose();
     if (!row || (e.pointerType === 'mouse' && e.button !== 0)) return; if (e.target.closest('select,input,textarea,.swbg')) return;
-    sw = { row, id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, mode: null, base: row.classList.contains('open') ? -SWW : 0, timer: 0 };
+    sw = { row, id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, mode: null, base: row.classList.contains('open') ? -SWW : row.classList.contains('openr') ? SWW : 0, timer: 0 };
     if (row.dataset.slidx != null && S.user) sw.timer = setTimeout(() => { if (sw && !sw.mode) { sw.mode = 'drag'; try { row.setPointerCapture(sw.id); } catch (x) {} gdStart(sw); } }, 380);
   });
   document.addEventListener('pointermove', e => {
@@ -227,7 +227,7 @@
       if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.4) { sw.mode = 'swipe'; clearTimeout(sw.timer); try { sw.row.setPointerCapture(sw.id); } catch (x) {} if (swOpen && swOpen !== sw.row) swClose(); }
       else if (Math.abs(dy) > 8 || Math.abs(dx) > 8) { clearTimeout(sw.timer); sw = null; return; }
     }
-    if (sw.mode === 'swipe') { e.preventDefault(); const w = sw.row.getBoundingClientRect().width; const tx = Math.max(-w, Math.min(0, sw.base + dx)); sw.tx = tx; swSet(sw.row, tx, false); }
+    if (sw.mode === 'swipe') { e.preventDefault(); const w = sw.row.getBoundingClientRect().width; const tx = Math.max(sw.row.querySelector(':scope > .swbg') ? -w : 0, Math.min(sw.row.querySelector(':scope > .swbgl') ? w : 0, sw.base + dx)); sw.tx = tx; swSet(sw.row, tx, false); }
   }, { passive: false });
   document.addEventListener('touchmove', e => { if (gd || (sw && sw.mode === 'swipe')) e.preventDefault(); }, { passive: false });
   const swEnd = async e => {
@@ -239,11 +239,13 @@
     if (s.mode === 'swipe') {
       swGhost = Date.now() + 450; const w = s.row.getBoundingClientRect().width, tx = s.tx == null ? s.base : s.tx; const bg = s.row.querySelector(':scope > .swbg > button');
       if (e.type !== 'pointercancel' && s.row.dataset.swfull && tx < -w * 0.62 && bg) { swSet(s.row, -w, true); setTimeout(() => bg.click(), 120); return; }
-      if (tx < -SWW * 0.5 && e.type !== 'pointercancel') { swSet(s.row, -SWW, true); s.row.classList.add('open'); swOpen = s.row; } else { swSet(s.row, 0, true); s.row.classList.remove('open'); if (swOpen === s.row) swOpen = null; }
+      const bgl = s.row.querySelector(':scope > .swbgl > button');
+      if (e.type !== 'pointercancel' && s.row.dataset.swfull && tx > w * 0.62 && bgl) { swSet(s.row, w, true); setTimeout(() => bgl.click(), 120); return; }
+      if (tx < -SWW * 0.5 && e.type !== 'pointercancel') { swSet(s.row, -SWW, true); s.row.classList.remove('openr'); s.row.classList.add('open'); swOpen = s.row; } else if (tx > SWW * 0.5 && e.type !== 'pointercancel' && bgl) { swSet(s.row, SWW, true); s.row.classList.remove('open'); s.row.classList.add('openr'); swOpen = s.row; } else { swSet(s.row, 0, true); s.row.classList.remove('open', 'openr'); if (swOpen === s.row) swOpen = null; }
     }
   };
   document.addEventListener('pointerup', swEnd); document.addEventListener('pointercancel', swEnd);
-  document.addEventListener('click', e => { if (Date.now() < swGhost && e.target.closest && e.target.closest('.swp') && !e.target.closest('.swbg')) { e.stopPropagation(); e.preventDefault(); return; } const r = e.target.closest && e.target.closest('.swp.open'); if (r && e.target.closest('.swfg')) { e.stopPropagation(); e.preventDefault(); swClose(); } }, true);
+  document.addEventListener('click', e => { if (Date.now() < swGhost && e.target.closest && e.target.closest('.swp') && !e.target.closest('.swbg')) { e.stopPropagation(); e.preventDefault(); return; } const r = e.target.closest && e.target.closest('.swp.open,.swp.openr'); if (r && e.target.closest('.swfg')) { e.stopPropagation(); e.preventDefault(); swClose(); } }, true);
   document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.swp[data-slidx]')) e.preventDefault(); });
 
   /* ---------------------------------------------------------- practice tools: metronome with count-in, tap tempo, auto-scroll (from Classic) */
@@ -1274,6 +1276,6 @@
   }
   window.addEventListener('ccsuser', () => { slSubscribe(); handleLink(); handleSetlistLink(); });
 
-  Object.assign(F, { slEdit, slLists: () => L.lists, deleteSong, confirmSheet, mkSheet, addManySheet, gigClose, draftSheet, gigStart, libSheet, newSong: newSongSheet, lineSheet, barProps, onSetlistView: () => { paintSet(); }, gigOpen, youExtra, gigOn: false });
+  Object.assign(F, { makeThumb, addToSetlistSheet, libSheet, slEdit, slLists: () => L.lists, deleteSong, confirmSheet, mkSheet, addManySheet, gigClose, draftSheet, gigStart, libSheet, newSong: newSongSheet, lineSheet, barProps, onSetlistView: () => { paintSet(); }, gigOpen, youExtra, gigOn: false });
   if (S.user) { slSubscribe(); handleLink(); handleSetlistLink(); }
 })();

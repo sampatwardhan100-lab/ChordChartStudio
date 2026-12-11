@@ -842,3 +842,12 @@ header .tap.inkon{color:var(--accent);background:var(--accent-soft);border-radiu
 body.noright main{grid-template-columns:minmax(0,1fr)!important}
 body.noright #right{display:none!important}
 @media (min-width:1100px){body.noright main{grid-template-columns:300px minmax(0,1fr)!important}}
+
+.swp .swbgl{position:absolute;top:0;left:0;bottom:0;width:92px;display:flex}
+.swp .swbgl button,.swp .swbg button{flex:1;background:var(--accent);color:#fff;font-weight:800;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:0}
+.swp .swbgl button.d,.swp .swbg button.d{background:#dc2626}
+.swp .swbgl button.g,.swp .swbg button.g{background:#16a34a}
+.swp .swbgl button.n,.swp .swbg button.n{background:#475569}
+.item .art.th{width:62px;height:45px;border-radius:8px;background:#fff;border:1px solid var(--line);overflow:hidden;flex:none}
+.item .art.th img{width:100%;height:100%;object-fit:cover;display:block}
+.item .art.th .ltr{color:#1e3a8a;font-weight:800;font-size:18px}
