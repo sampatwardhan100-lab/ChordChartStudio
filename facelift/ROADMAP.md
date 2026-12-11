@@ -86,3 +86,6 @@ Scoped out of D (not done): bass shapes, jazz voicings, linking a layer to an au
 
 ## 8G — Android check + Diagnostics
 More menu → Diagnostics: device/browser report (UA, screen, features, storage), errors captured from page start (`window.__ccsLog`, inline script in index.html), Copy report, test sound / vibrate. Emulated Android Chrome (Pixel 7, Galaxy S9+/S5/Tab S4, landscape): no JS errors, no overflow.
+
+## 8H — Offline + install (F, first part)
+`sw.js` (scope /facelift/, cache `ccsfl-v1`: app files precached from index.html, pages network-first, others cached copy + background refresh, plus icon font and Firebase code), `manifest.webmanifest` (own id, so it installs next to Classic), `ccs-pwa.js` + More → Install app (native prompt on Android/desktop Chrome, step-by-step help on iPhone/iPad). Classic's own sw.js/manifest untouched. Songs still come from Firebase (no offline cloud cache yet). Not done: Android APK, replacing Classic.
