@@ -48,7 +48,7 @@
     return '<div class="grab"></div><h2>Positions of ' + esc(rn + ql[2]) + '</h2><div class="legend" style="padding:0 2px 6px">The same chord played in different places on the neck (the CAGED shapes). Tap a picture to hear it. Guitar, standard tuning.</div>' +
       (P.note ? '<div class="legend" style="padding:0 2px 6px;color:var(--accent)">' + esc(P.note) + '</div>' : '') +
       chips(NAMES.map((n, i) => [i, n]), P.root, 'root') + chips(QL.map(x => [x[0], x[1]]), P.q, 'q') +
-      '<div class="posgrid">' + shapes.map(s => '<button class="poscard" data-pos="play" data-f="' + s.fr.join(',') + '">' + svg(s) + '<b>' + esc(s.shape) + ' shape</b><small>' + (s.open ? 'Open position' : 'Fret ' + s.pos + (s.pos <= 9 ? ' · capo ' + s.pos + ' + ' + esc(s.name) + ' open' : '')) + '</small></button>').join('') + '</div>' +
+      '<div class="posgrid">' + shapes.map(s => '<button class="poscard" data-pos="play" data-f="' + s.fr.join(',') + '">' + svg(s) + '<b>' + esc(s.shape) + ' shape</b><small>' + (s.open ? 'Open position' : 'Fret ' + s.pos + (s.pos <= 9 ? ' · capo ' + s.pos + ' + ' + esc(s.name) + ' open' : '') + '</small>' + (s.pos > 0 && s.pos <= 11 && F.canEdit && F.canEdit() ? '<span class="mini-btn" role="button" data-pos="capo" data-n="' + s.pos + '">Use capo ' + s.pos + ' in this song</span>' : '') + '<small style="display:none">') + '</small></button>').join('') + '</div>' +
       '<button class="btn" data-pos="done" style="margin-top:8px">Done</button>';
   }
   function show() { let el = document.getElementById('sheetPos'); if (!el) { el = document.createElement('div'); el.id = 'sheetPos'; el.className = 'sheet tall'; el.setAttribute('role', 'dialog'); document.body.appendChild(el); } el.innerHTML = html(); openSheet('#sheetPos'); }
@@ -66,6 +66,7 @@
     if (k === 'done') { F.closeSheets(); return; }
     if (k === 'root') { P.root = +t.dataset.v; P.note = ''; show(); return; }
     if (k === 'q') { P.q = t.dataset.v; P.note = ''; show(); return; }
+    if (k === 'capo') { e.preventDefault(); const n = +t.dataset.n; F.mutate(s => { s.capo = n; s.capoMode = 'shapes'; }); F.toast('Capo ' + n + ' set. The chart now shows the shapes for it.'); return; }
     if (k === 'play') play(t.dataset.f.split(',').map(Number));
   }, true);
   F.__pos = { parse, shapesFor };

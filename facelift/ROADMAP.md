@@ -58,3 +58,6 @@ Goal: reference-audio practice with chart sync (not a playback band), OnSong-sty
 - Layering planner: every capo position with shapes + easy score, saved layers on the song (song.layers), session sheet (copy / print). ccs-layer.js
 - Who is here: coloured name flags on bars others have selected and avatars, same `presence` docs as Classic. ccs-presence.js
 - 7V is frozen at /facelift-7v/.
+
+## 8B
+- Positions: "Use capo N in this song". Layering planner: Nashville numbers line.

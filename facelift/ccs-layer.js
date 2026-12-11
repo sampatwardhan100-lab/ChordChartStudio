@@ -11,6 +11,8 @@
   function keyOf(s) { const k = String(s.key || '').trim(); if (/^[A-G][#b]?m?/.test(k)) return k; const c = chordsOf(s)[0]; return c ? (/^[A-G][#b]?m(?!aj)/.test(c) ? c.match(/^[A-G][#b]?m/)[0] : c.match(/^[A-G][#b]?/)[0]) : 'C'; }
   const tr = (c, n) => M.transposeChordString(c, n);
   function easy(chs, capo) { if (!chs.length) return { n: 0, of: 0, pct: 0 }; let n = 0; chs.forEach(c => { const p = F.__pos && F.__pos.parse(tr(c, -capo)); if (p && p.exact !== false) { const nm = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'][p.root]; if ((EASY[p.q] || []).includes(nm)) n++; } }); return { n, of: chs.length, pct: n / chs.length }; }
+  const DEG = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'];
+  function nash(ch, key) { const a = /^([A-G])([#b]?)(.*)$/.exec(ch), k = /^([A-G])([#b]?)/.exec(key); if (!a || !k) return ch; const pc = (m) => ({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12; return DEG[(pc(a) - pc(k) + 12) % 12] + a[3]; }
   const L = () => (song() && Array.isArray(song().layers)) ? song().layers : [];
   const canEd = () => F.canEdit && F.canEdit();
   const ed = fn => { if (!canEd()) { toast('Only editors can change layers.'); return; } F.mutate(s => { s.layers = Array.isArray(s.layers) ? s.layers : []; fn(s.layers); if (!s.layers.length) delete s.layers; }); };
@@ -23,6 +25,7 @@
     const s = song(); if (!s) return '<div class="grab"></div><h2>Layering planner</h2><div class="legend">Open a song first.</div>';
     const key = keyOf(s), chs = chordsOf(s), ls = L();
     let h = '<div class="grab"></div><h2>Layering planner</h2><div class="legend" style="padding:0 2px 6px">One song, several guitar passes. Each row is a capo position and the shapes you play there so it still sounds in <b>' + esc(key) + '</b>' + (chs.length ? ' (' + chs.length + ' different chords in this song)' : '') + '. Shapes you know well are marked easy.</div>';
+    if (chs.length) h += '<div class="legend" style="padding:0 2px 6px">In numbers (Nashville): <b>' + chs.slice(0, 16).map(c => esc(nash(c, key))).join(' · ') + '</b></div>';
     h += '<div class="panel-h">My layers</div>';
     if (!ls.length) h += '<div class="legend" style="padding:2px 2px 8px">No layers yet. Add one from the list below, then name it (rhythm, high strums, arpeggio…).</div>';
     h += ls.map((l, i) => '<div class="laycard"><div class="lh"><b>Layer ' + (i + 1) + '</b><span class="lk">' + (l.capo ? 'Capo ' + l.capo : 'No capo') + ' · ' + esc(M.ccsTransposeKey(key, -l.capo)) + ' shapes</span>' + (canEd() ? '<button class="mv" data-lay="up:' + i + '"' + (i ? '' : ' disabled') + ' aria-label="Move up"><i class="fas fa-arrow-up"></i></button><button class="mv" data-lay="rm:' + i + '" aria-label="Remove layer"><i class="fas fa-trash"></i></button>' : '') + '</div>' +
@@ -50,5 +53,5 @@
     if (k === 'print') { let pr = document.getElementById('printRoot'); if (pr) pr.remove(); pr = document.createElement('div'); pr.id = 'printRoot'; pr.innerHTML = '<pre class="layprint">' + esc(sheetText()) + '</pre>'; document.body.appendChild(pr); const clean = () => { const r = document.getElementById('printRoot'); if (r) r.remove(); window.removeEventListener('afterprint', clean); }; window.addEventListener('afterprint', clean); setTimeout(() => window.print(), 100); }
   }, true);
   document.addEventListener('change', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.layf) return; const [k, v] = t.dataset.layf.split(':'), i = +v; ed(a => { if (!a[i]) return; if (k === 'capo') a[i].capo = +t.value; else if (t.value.trim()) a[i][k] = t.value.trim().slice(0, k === 'label' ? 60 : 200); else delete a[i][k]; }); if (k === 'capo') setTimeout(show, 30); });
-  F.__lay = { chordsOf, keyOf, easy };
+  F.__lay = { chordsOf, keyOf, easy, nash };
 })();
