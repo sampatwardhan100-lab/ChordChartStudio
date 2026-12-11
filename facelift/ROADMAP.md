@@ -65,3 +65,11 @@ Goal: reference-audio practice with chart sync (not a playback band), OnSong-sty
 
 ## 8D
 - Settings → Top bar: 9 dropdown slots (pick an icon or Empty for each); picking an icon already used elsewhere moves it.
+
+## Next (proposed after 8D)
+A. Needs you: Firestore rule for band sync; the 15-tap phone check (PHONE_CHECKLIST.md); try a real YouTube / YouTube Music / Spotify / SoundCloud link.
+B. Quick wins: pull to refresh; swipe a comment to resolve; tie at line end joins the next line; top-bar and settings sync across devices and go into the backup file.
+C. Audio: auto-play a song's track when it opens in Gig; A-B loop quick buttons; tap tempo for online tracks; remember the last speed per track.
+D. Layers and positions: alternate tunings (drop D, DADGAD), ukulele / bass shapes, jazz voicings, link a layer to an audio take, layer plan inside the booklet PDF.
+E. Library: duplicate finder and merge, bulk select (tags, add to setlist, delete), smart folders.
+F. Shipping: offline service worker and install prompt for the facelift, Android APK wrapper, then a plan to replace Classic with the facelift.
