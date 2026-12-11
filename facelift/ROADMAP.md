@@ -92,3 +92,6 @@ More menu → Diagnostics: device/browser report (UA, screen, features, storage)
 
 ## 8I — rest of D + extras (no Firestore changes)
 Positions: bass (4/5 string) grips, Jazz voicings toggle (3rd+7th based, extensions) for guitar tunings. Layers: each layer can link to an audio take (`layer.take`, "Hear this take"); session sheet names it. Booklet: optional "Layer plan pages" (one extra page after songs that have layers). Library: "Recent" chips (this device). Shipping: experimental workflow `android-apk-facelift.yml` (separate app id), `REPLACE_CLASSIC_PLAN.md`.
+
+## 8J — hidden "Script error." no longer pops the red bar
+Browsers hide the details of errors raised by scripts from other sites (YouTube/Spotify/SoundCloud players, CDN). Those are now only noted in Diagnostics, not shown as a red bar. Errors from the app's own files still show.

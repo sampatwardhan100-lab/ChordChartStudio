@@ -17,11 +17,11 @@ var ce=console.error;console.error=function(){add('console.error',[].slice.call(
 <meta name="apple-mobile-web-app-title" content="Chord Chart">
 <meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
 <title>Chord Chart Studio · Facelift (new design)</title>
-<link rel="stylesheet" href="style.css?v=12.0.0-a8I">
+<link rel="stylesheet" href="style.css?v=12.0.0-a8J">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 </head>
 <body>
-<script>window.addEventListener("error",function(e){var b=document.getElementById("errbar");if(b){b.textContent="Something went wrong: "+(e.message||"error")+" (tap to dismiss)";b.classList.add("on")}});window.addEventListener("unhandledrejection",function(e){var b=document.getElementById("errbar");if(b){b.textContent="Something went wrong: "+((e.reason&&e.reason.message)||e.reason||"error")+" (tap to dismiss)";b.classList.add("on")}});document.addEventListener("click",function(e){if(e.target.id==="errbar")e.target.classList.remove("on")});</script>
+<script>window.addEventListener("error",function(e){if(e.message==="Script error."&&!e.filename){try{window.__ccsLog&&window.__ccsLog.push("note: a script from another website (YouTube / Spotify / SoundCloud / CDN) raised an error the browser hides; not from this app")}catch(x){}return}var b=document.getElementById("errbar");if(b){b.textContent="Something went wrong: "+(e.message||"error")+" (tap to dismiss)";b.classList.add("on")}});window.addEventListener("unhandledrejection",function(e){var b=document.getElementById("errbar");if(b){b.textContent="Something went wrong: "+((e.reason&&e.reason.message)||e.reason||"error")+" (tap to dismiss)";b.classList.add("on")}});document.addEventListener("click",function(e){if(e.target.id==="errbar")e.target.classList.remove("on")});</script>
 <div id="app">
   <header>
     <div class="ttl"><b id="hTitle">Chord Chart Studio</b><small id="hSub"></small></div>
@@ -74,22 +74,22 @@ var ce=console.error;console.error=function(){add('console.error',[].slice.call(
 <div class="sheet" id="sheetMore" role="dialog" aria-label="More"><div class="grab"></div><h2>More</h2><div class="actions" id="moreActs" style="grid-template-columns:repeat(3,1fr)"></div></div>
 <div class="toast" id="toast"></div>
 
-<script src="ccs-settings.js?v=12.0.0-a8I"></script>
-<script src="ccs-core.js?v=12.0.0-a8I"></script>
-<script src="ccs-music.js?v=12.0.0-a8I"></script>
-<script src="ccs-io.js?v=12.0.0-a8I"></script>
-<script src="ccs-pdf.js?v=12.0.0-a8I"></script>
-<script src="ccs-imp.js?v=12.0.0-a8I"></script>
-<script type="module" src="ccs-fb.js?v=12.0.0-a8I"></script>
-<script src="app.js?v=12.0.0-a8I" defer></script>
-<script src="extra.js?v=12.0.0-a8I" defer></script>
-<script src="ccs-score.js?v=12.0.0-a8I" defer></script>
-<script src="ccs-online.js?v=12.0.0-a8I" defer></script>
-<script src="ccs-layer.js?v=12.0.0-a8I" defer></script>
-<script src="ccs-presence.js?v=12.0.0-a8I" defer></script>
-<script src="ccs-audio.js?v=12.0.0-a8I" defer></script>
-<script src="ccs-pos.js?v=12.0.0-a8I" defer></script>
-<script src="ccs-lib.js?v=12.0.0-a8I" defer></script>
-<script src="ccs-pwa.js?v=12.0.0-a8I" defer></script>
+<script src="ccs-settings.js?v=12.0.0-a8J"></script>
+<script src="ccs-core.js?v=12.0.0-a8J"></script>
+<script src="ccs-music.js?v=12.0.0-a8J"></script>
+<script src="ccs-io.js?v=12.0.0-a8J"></script>
+<script src="ccs-pdf.js?v=12.0.0-a8J"></script>
+<script src="ccs-imp.js?v=12.0.0-a8J"></script>
+<script type="module" src="ccs-fb.js?v=12.0.0-a8J"></script>
+<script src="app.js?v=12.0.0-a8J" defer></script>
+<script src="extra.js?v=12.0.0-a8J" defer></script>
+<script src="ccs-score.js?v=12.0.0-a8J" defer></script>
+<script src="ccs-online.js?v=12.0.0-a8J" defer></script>
+<script src="ccs-layer.js?v=12.0.0-a8J" defer></script>
+<script src="ccs-presence.js?v=12.0.0-a8J" defer></script>
+<script src="ccs-audio.js?v=12.0.0-a8J" defer></script>
+<script src="ccs-pos.js?v=12.0.0-a8J" defer></script>
+<script src="ccs-lib.js?v=12.0.0-a8J" defer></script>
+<script src="ccs-pwa.js?v=12.0.0-a8J" defer></script>
 </body>
 </html>
