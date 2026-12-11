@@ -720,3 +720,7 @@ header .tap[data-slot=save][data-st=view]{color:var(--ink3)}
 header .tap[data-slot=save] svg{width:28px;height:28px}
 
 .capoline{margin:2px 0 8px}.capoline .chiprow button{font-size:12px;padding:5px 10px}
+
+.posgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.poscard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:8px 6px 10px;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--ink)}
+.poscard b{font-size:13px}.poscard small{font-size:11px;color:var(--ink2);text-align:center}

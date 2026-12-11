@@ -49,3 +49,6 @@ Goal: reference-audio practice with chart sync (not a playback band), OnSong-sty
 - Auto jump now works after the % (repeat previous chord) key.
 - Top bar: up to 9 icons; new options Chords, View, Practice, Notes, Practice audio, History, Save as, New song.
 - Capo: clear "Change chords" / "Same chords" switch under the key row with sounding-key hint.
+
+## 7V
+- Chord positions (CAGED): More menu / top-bar option; shapes up the neck with diagrams, tap to hear. ccs-pos.js
