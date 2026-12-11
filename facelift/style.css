@@ -715,3 +715,8 @@ header .tap[data-slot=save]{color:#16a34a}
 header .tap[data-slot=save][data-st=saving],header .tap[data-slot=save][data-st=offline]{color:#f59e0b}
 header .tap[data-slot=save][data-st=error]{color:#dc2626}
 header .tap[data-slot=save][data-st=view]{color:var(--ink3)}
+
+@media (max-width:430px){header .tap[data-slot]{min-width:34px;padding-left:4px;padding-right:4px}header{gap:2px}}
+header .tap[data-slot=save] svg{width:28px;height:28px}
+
+.capoline{margin:2px 0 8px}.capoline .chiprow button{font-size:12px;padding:5px 10px}

@@ -44,3 +44,8 @@ Goal: reference-audio practice with chart sync (not a playback band), OnSong-sty
 
 ## 7T
 - Top bar icon-only and customisable (Settings → Top bar): default Share, Download, Undo, Save; options add Redo, Perform, Song details; reorder/remove, up to 5; stored in ccs_bar.
+
+## 7U
+- Auto jump now works after the % (repeat previous chord) key.
+- Top bar: up to 9 icons; new options Chords, View, Practice, Notes, Practice audio, History, Save as, New song.
+- Capo: clear "Change chords" / "Same chords" switch under the key row with sounding-key hint.

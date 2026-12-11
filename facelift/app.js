@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.7T';
+  const VERSION = '12.0.0-alpha.7U';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -394,6 +394,14 @@
     return { html: (lt ? '<i class="bd bl t-' + lt + '"></i>' : '') + (rt ? '<i class="bd br t-' + rt + '"></i>' : ''), cls: ' bov' + pl + pr + (!first && prevRT(b) ? ' pl' : '') };
   }
   const _pv = new WeakMap(); const prevRT = b => _pv.get(b);
+  /* capo line under the key/tempo row: choose how the capo shows and what it means for the key */
+  function capoLine(s) {
+    const n = Number(s.capo) || 0; if (!n) return ''; const lab = capoMode(s) === 'label', M = window.CCSM, key = s.key || '';
+    const tk = (k, d) => { try { return k && M && M.ccsTransposeKey ? M.ccsTransposeKey(k, d) : ''; } catch (e) { return ''; } };
+    const info = lab ? 'Chords stay as written' + (key ? ' (' + key + ') and sound in ' + tk(key, n) : '') + '. Capo ' + n + ' is only a reminder.' : 'Chords change to capo shapes' + (key ? ': the written key ' + key + ' is played as ' + tk(key, -n) + ' shapes' : '') + '.';
+    const b = (v, l) => '<button data-cm="' + v + '"' + ((lab ? 'label' : 'shapes') === v ? ' class="on"' : '') + '>' + l + '</button>';
+    return '<div class="capoline"><div class="chiprow" style="margin:0">' + b('shapes', 'Change chords') + b('label', 'Same chords') + '</div><div class="legend" style="padding:2px 2px 4px">' + esc(info) + '</div></div>';
+  }
   function barHTML(b, next, first, prevB) {
     const sel = b.bid === S.sel; const EDG = barEdges(b, next, first); if (prevB) { const t = edgeType(prevB.rightBar || '', b.leftBar == null ? '|' : b.leftBar); if (t === 'sr' || t === 'rr') EDG.cls += ' pl'; }
     const l = b.leftBar == null ? '|' : b.leftBar, r = b.rightBar || '';
@@ -423,7 +431,7 @@
         '<label class="mf">Key<input class="mi" data-fld="key" list="keyList" value="' + esc(s.key || '') + '" placeholder="C" autocomplete="off" autocapitalize="characters" aria-label="Key"></label>' +
         '<label class="mf">Tempo<input class="mi" data-fld="tempo" value="' + esc(s.tempo || '') + '" placeholder="120" inputmode="numeric" autocomplete="off" aria-label="Tempo"></label>' +
         '<label class="mf">Time<select class="mi" data-fld="timeSignature" aria-label="Time signature">' + ['4/4', '3/4', '6/8', '2/4', '12/8', '5/4', '7/8', '2/2'].concat(['4/4', '3/4', '6/8', '2/4', '12/8', '5/4', '7/8', '2/2'].includes(s.timeSignature) || !s.timeSignature ? [] : [s.timeSignature]).map(t => '<option' + ((s.timeSignature || '4/4') === t ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select></label>' +
-        '<label class="mf">Capo<select class="mi" data-fld="capo" aria-label="Capo">' + Array.from({ length: 12 }, (_, i) => '<option value="' + i + '"' + ((Number(s.capo) || 0) === i ? ' selected' : '') + '>' + (i || '–') + '</option>').join('') + '</select></label></div>';
+        '<label class="mf">Capo<select class="mi" data-fld="capo" aria-label="Capo">' + Array.from({ length: 12 }, (_, i) => '<option value="' + i + '"' + ((Number(s.capo) || 0) === i ? ' selected' : '') + '>' + (i || '–') + '</option>').join('') + '</select></label></div>' + capoLine(s);
     } else h += '<div class="meta">' + (s.key ? 'KEY ' + esc(s.key) + (viewTr() && window.CCSM ? ' → ' + esc(window.CCSM.ccsTransposeKey(s.key, viewTr())) : '') : 'KEY –') + ' · ♩ ' + esc(s.tempo || '–') + ' · ' + esc(s.timeSignature || '4/4') + (Number(s.capo) ? ' · CAPO ' + esc(s.capo) : '') + '</div>';
     s.sections.forEach((sec, si) => {
       h += '<div class="sec">' + (ed ? '<input class="secin" data-secname="' + si + '" value="' + esc(sec.name) + '" aria-label="Section name" autocomplete="off"><button class="secmenu" data-sec="' + si + '" aria-label="Section options">⋯</button>' : '<b>' + esc(sec.name) + '</b>') + '</div>';
@@ -1066,7 +1074,7 @@
       else if (d.k === 'ajump') { const on = !window.CCSSET.get().autoJump; window.CCSSET.set('autoJump', on); jumpClear(); paintKp(); toast(on ? 'Auto jump on' : 'Auto jump off'); }
       else if (d.k === 'flat') { S.flat = !S.flat; paintKp(); toast(S.flat ? 'Showing flats' : 'Showing sharps'); }
       else if (d.k === 'bassmode') { S.bassMode = !S.bassMode; paintKp(); }
-      else if (d.k === 'same') { const ids = allBids(), i = ids.indexOf(S.sel); let prev = ''; const song = S.cur.song; if (S.slot > 0) { const sb = selBar(); prev = slotsOf(sb.bar)[S.slot - 1] || ''; } else if (i > 0) { const p = locate(song, ids[i - 1]); const slots = slotsOf(song.sections[p.si].lines[p.li][p.bi]); prev = slots[slots.length - 1] || ''; } if (prev) { S.typing = false; setSlotText(S.sel, S.slot, prev); } else toast('No previous chord to repeat.'); }
+      else if (d.k === 'same') { const ids = allBids(), i = ids.indexOf(S.sel); let prev = ''; const song = S.cur.song; if (S.slot > 0) { const sb = selBar(); prev = slotsOf(sb.bar)[S.slot - 1] || ''; } else if (i > 0) { const p = locate(song, ids[i - 1]); const slots = slotsOf(song.sections[p.si].lines[p.li][p.bi]); prev = slots[slots.length - 1] || ''; } if (prev) { S.typing = false; setSlotText(S.sel, S.slot, prev); jumpArm(); } else toast('No previous chord to repeat.'); }
       else if (d.k === 'type') { S.typeMode = !S.typeMode; paintKp(); if (S.typeMode) setTimeout(() => { const t = $('#kpText'); if (t) { t.focus(); t.select(); } }, 60); }
       else if (d.k === 'next') moveBar(1, true); else if (d.k === 'prev') moveBar(-1);
       return;
