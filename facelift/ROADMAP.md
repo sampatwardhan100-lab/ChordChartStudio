@@ -102,3 +102,6 @@ Login screen: app icon + "Chord Chart Studio" above "Welcome back". Time signatu
 ## 8L — More and Settings regrouped
 More (song-level actions) is now three labelled groups: Song (New, Save, Save as, Details, History, Notes), Share & perform (Download & import, Share, Gig mode, Practice audio), Chart tools (Chords, Bar options, View, Practice, Chord positions, Layering, Pencil, MIDI) + a Settings shortcut. Install app and Diagnostics moved to Settings → App & help.
 Settings is Account + five collapsible groups (remembered open/closed): Look · Playing & editing · Controls & devices · Print, backup & setlists · App & help.
+
+## 8M — Pencil on the top bar
+Pencil (draw on chart) is now a top-bar option (Settings → Controls & devices → Top bar). Highlights while on; viewers get a notice instead.

@@ -17,7 +17,7 @@ var ce=console.error;console.error=function(){add('console.error',[].slice.call(
 <meta name="apple-mobile-web-app-title" content="Chord Chart">
 <meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
 <title>Chord Chart Studio · Facelift (new design)</title>
-<link rel="stylesheet" href="style.css?v=12.0.0-a8L">
+<link rel="stylesheet" href="style.css?v=12.0.0-a8M">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 </head>
 <body>
@@ -25,7 +25,7 @@ var ce=console.error;console.error=function(){add('console.error',[].slice.call(
 <div id="app">
   <header>
     <div class="ttl"><b id="hTitle">Chord Chart Studio</b><small id="hSub"></small></div>
-    <button class="tap" data-act="share" data-slot="share" aria-label="Share" data-tip="Share"><i class="fas fa-share-nodes"></i></button><button class="tap" data-act="dl" data-slot="dl" aria-label="Download" data-tip="Download"><i class="fas fa-download"></i></button><button class="tap" data-act="gig" data-slot="gig" aria-label="Perform" data-tip="Perform (Gig mode)"><i class="fas fa-guitar"></i></button><button class="tap" data-act="info" data-slot="info" aria-label="Song details" data-tip="Song details"><i class="fas fa-circle-info"></i></button><button class="tap" data-act="keys" data-slot="keys" aria-label="Chords keypad" data-tip="Chords keypad"><i class="fas fa-keyboard"></i></button><button class="tap" data-vw="open" data-slot="view" aria-label="View (transpose, notation)" data-tip="View (transpose, notation)"><i class="fas fa-eye"></i></button><button class="tap" data-pr="open" data-slot="practice" aria-label="Practice" data-tip="Practice"><i class="fas fa-stopwatch"></i></button><button class="tap" data-nt="open" data-slot="notes" aria-label="Notes" data-tip="Notes"><i class="fas fa-comment-dots"></i></button><button class="tap" data-aud="1" data-slot="audio" aria-label="Practice audio" data-tip="Practice audio"><i class="fas fa-file-audio"></i></button><button class="tap" data-nt="history" data-slot="history" aria-label="History" data-tip="History"><i class="fas fa-clock-rotate-left"></i></button><button class="tap" data-act="saveas" data-slot="saveas" aria-label="Save as…" data-tip="Save as…"><i class="fas fa-copy"></i></button><button class="tap" data-newsong="1" data-slot="newsong" aria-label="New song" data-tip="New song"><i class="fas fa-file-circle-plus"></i></button><button class="tap" data-pos="open" data-slot="positions" aria-label="Chord positions" data-tip="Chord positions"><i class="fas fa-hand-point-up"></i></button><button class="tap" data-lay="open" data-slot="layers" aria-label="Layering planner" data-tip="Layering planner"><i class="fas fa-layer-group"></i></button><button class="tap" id="undoBtn" data-slot="undo" aria-label="Undo" data-tip="Undo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+    <button class="tap" data-act="share" data-slot="share" aria-label="Share" data-tip="Share"><i class="fas fa-share-nodes"></i></button><button class="tap" data-act="dl" data-slot="dl" aria-label="Download" data-tip="Download"><i class="fas fa-download"></i></button><button class="tap" data-act="gig" data-slot="gig" aria-label="Perform" data-tip="Perform (Gig mode)"><i class="fas fa-guitar"></i></button><button class="tap" data-act="info" data-slot="info" aria-label="Song details" data-tip="Song details"><i class="fas fa-circle-info"></i></button><button class="tap" data-act="keys" data-slot="keys" aria-label="Chords keypad" data-tip="Chords keypad"><i class="fas fa-keyboard"></i></button><button class="tap" data-vw="open" data-slot="view" aria-label="View (transpose, notation)" data-tip="View (transpose, notation)"><i class="fas fa-eye"></i></button><button class="tap" data-pr="open" data-slot="practice" aria-label="Practice" data-tip="Practice"><i class="fas fa-stopwatch"></i></button><button class="tap" data-nt="open" data-slot="notes" aria-label="Notes" data-tip="Notes"><i class="fas fa-comment-dots"></i></button><button class="tap" data-aud="1" data-slot="audio" aria-label="Practice audio" data-tip="Practice audio"><i class="fas fa-file-audio"></i></button><button class="tap" data-nt="history" data-slot="history" aria-label="History" data-tip="History"><i class="fas fa-clock-rotate-left"></i></button><button class="tap" data-act="saveas" data-slot="saveas" aria-label="Save as…" data-tip="Save as…"><i class="fas fa-copy"></i></button><button class="tap" data-newsong="1" data-slot="newsong" aria-label="New song" data-tip="New song"><i class="fas fa-file-circle-plus"></i></button><button class="tap" data-pos="open" data-slot="positions" aria-label="Chord positions" data-tip="Chord positions"><i class="fas fa-hand-point-up"></i></button><button class="tap" data-act="ink" data-slot="ink" aria-label="Pencil (draw on the chart)" data-tip="Pencil"><i class="fas fa-pencil"></i></button><button class="tap" data-lay="open" data-slot="layers" aria-label="Layering planner" data-tip="Layering planner"><i class="fas fa-layer-group"></i></button><button class="tap" id="undoBtn" data-slot="undo" aria-label="Undo" data-tip="Undo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
     <button class="tap" id="redoBtn" data-slot="redo" aria-label="Redo" data-tip="Redo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
     <button class="tap" data-act="save" data-slot="save" aria-label="Save"><svg viewBox="0 0 24 24" width="31" height="31" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5H6a4 4 0 0 1-.6-7.96A6 6 0 0 1 17 8.6a4.9 4.9 0 0 1 1 9.9h-1"/><g class="sy"><path d="M15.2 13.2a3.4 3.4 0 0 0-6.3-.9"/><path d="M8.8 10.6v1.8h1.8"/><path d="M8.8 15.8a3.4 3.4 0 0 0 6.3.9"/><path d="M15.2 18.4v-1.8h-1.8"/></g><path class="sl" d="M4 4l16 16"/></svg></button><button class="tap" data-act="more" data-slot="more" aria-label="More" data-tip="More"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
   </header>
@@ -74,22 +74,22 @@ var ce=console.error;console.error=function(){add('console.error',[].slice.call(
 <div class="sheet" id="sheetMore" role="dialog" aria-label="More"><div class="grab"></div><h2>More</h2><div class="actions" id="moreActs" style="grid-template-columns:repeat(3,1fr)"></div></div>
 <div class="toast" id="toast"></div>
 
-<script src="ccs-settings.js?v=12.0.0-a8L"></script>
-<script src="ccs-core.js?v=12.0.0-a8L"></script>
-<script src="ccs-music.js?v=12.0.0-a8L"></script>
-<script src="ccs-io.js?v=12.0.0-a8L"></script>
-<script src="ccs-pdf.js?v=12.0.0-a8L"></script>
-<script src="ccs-imp.js?v=12.0.0-a8L"></script>
-<script type="module" src="ccs-fb.js?v=12.0.0-a8L"></script>
-<script src="app.js?v=12.0.0-a8L" defer></script>
-<script src="extra.js?v=12.0.0-a8L" defer></script>
-<script src="ccs-score.js?v=12.0.0-a8L" defer></script>
-<script src="ccs-online.js?v=12.0.0-a8L" defer></script>
-<script src="ccs-layer.js?v=12.0.0-a8L" defer></script>
-<script src="ccs-presence.js?v=12.0.0-a8L" defer></script>
-<script src="ccs-audio.js?v=12.0.0-a8L" defer></script>
-<script src="ccs-pos.js?v=12.0.0-a8L" defer></script>
-<script src="ccs-lib.js?v=12.0.0-a8L" defer></script>
-<script src="ccs-pwa.js?v=12.0.0-a8L" defer></script>
+<script src="ccs-settings.js?v=12.0.0-a8M"></script>
+<script src="ccs-core.js?v=12.0.0-a8M"></script>
+<script src="ccs-music.js?v=12.0.0-a8M"></script>
+<script src="ccs-io.js?v=12.0.0-a8M"></script>
+<script src="ccs-pdf.js?v=12.0.0-a8M"></script>
+<script src="ccs-imp.js?v=12.0.0-a8M"></script>
+<script type="module" src="ccs-fb.js?v=12.0.0-a8M"></script>
+<script src="app.js?v=12.0.0-a8M" defer></script>
+<script src="extra.js?v=12.0.0-a8M" defer></script>
+<script src="ccs-score.js?v=12.0.0-a8M" defer></script>
+<script src="ccs-online.js?v=12.0.0-a8M" defer></script>
+<script src="ccs-layer.js?v=12.0.0-a8M" defer></script>
+<script src="ccs-presence.js?v=12.0.0-a8M" defer></script>
+<script src="ccs-audio.js?v=12.0.0-a8M" defer></script>
+<script src="ccs-pos.js?v=12.0.0-a8M" defer></script>
+<script src="ccs-lib.js?v=12.0.0-a8M" defer></script>
+<script src="ccs-pwa.js?v=12.0.0-a8M" defer></script>
 </body>
 </html>

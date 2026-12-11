@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.8L';
+  const VERSION = '12.0.0-alpha.8M';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -884,6 +884,7 @@
     const strokes = (S.cur && S.cur.song && S.cur.song.strokes) || []; svg.innerHTML = strokes.map(strokeSVG).join('');
   }
   function paintInkbar() {
+    const ib = document.querySelector('header [data-slot=ink]'); if (ib) { ib.classList.toggle('inkon', !!S.ink.on); ib.setAttribute('aria-pressed', S.ink.on ? 'true' : 'false'); }
     const b = $('#inkbar'); const show = (S.ink.on || S.ink.seen) && S.view === 'chart' && canEdit(); b.classList.toggle('on', !!show); if (!show) return;
     const C2 = ['#111827', '#dc2626', '#2563eb', '#16a34a'];
     b.innerHTML = '<button data-ink="size" data-v="2" class="' + (S.ink.size === 2 ? 'on' : '') + '" aria-label="Thin"><i style="width:4px;height:4px"></i></button><button data-ink="size" data-v="4" class="' + (S.ink.size === 4 ? 'on' : '') + '" aria-label="Medium"><i style="width:8px;height:8px"></i></button><button data-ink="size" data-v="8" class="' + (S.ink.size === 8 ? 'on' : '') + '" aria-label="Thick"><i style="width:13px;height:13px"></i></button><span class="sep"></span>' +
@@ -978,7 +979,7 @@
     else if (a === 'info') { closeSheets(); setTimeout(openInfo, 60); }
     else if (a === 'gig') { closeSheets(); if (window.__fl.gigStart) window.__fl.gigStart(); else if (window.__fl.gigOpen) window.__fl.gigOpen(); else toast('Gig mode is loading…'); }
     else if (a === 'props') { closeSheets(); if (!S.sel) { toast('Tap a bar first.'); return; } if (window.__fl.barProps) window.__fl.barProps(); }
-    else if (a === 'ink') { S.ink.on = !S.ink.on; if (S.ink.on) S.ink.seen = true; closeSheets(); render(); toast(S.ink.on ? 'Pencil: draw with finger or mouse too. Pencil always draws.' : 'Finger drawing off. Pencil still draws.'); }
+    else if (a === 'ink') { if (!canEdit()) { toast('You can only view this song.'); return; } S.ink.on = !S.ink.on; if (S.ink.on) S.ink.seen = true; closeSheets(); render(); toast(S.ink.on ? 'Pencil: draw with finger or mouse too. Pencil always draws.' : 'Finger drawing off. Pencil still draws.'); }
     else if (a === 'midi') { closeSheets(); await midiSet(!S.midi.on); }
   }
 
