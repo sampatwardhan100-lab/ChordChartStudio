@@ -62,3 +62,6 @@ Goal: reference-audio practice with chart sync (not a playback band), OnSong-sty
 ## 8C
 - Hold on a bar: small finger drift no longer starts range selection or auto-scroll (needs a deliberate drag). New "Delete line" button in the line toolbar (undoable).
 - Proofing pass: search box and sort menu 16px (no iOS zoom), small tap targets enlarged, layer planner selects 16px. Audit scripts in the session: no JS errors across all views and sheets, phone / small phone / iPad / landscape / desktop, light and dark.
+
+## 8D
+- Settings → Top bar: 9 dropdown slots (pick an icon or Empty for each); picking an icon already used elsewhere moves it.

@@ -761,3 +761,9 @@ pre.layprint{font:14px/1.6 system-ui,sans-serif;white-space:pre-wrap;padding:18m
 .laycard .mi,.laycard select{font-size:16px}
 .vwnote button{min-height:32px;padding:0 12px;border-radius:999px;background:rgba(55,48,163,.1)}
 .poscard .mini-btn{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:800;font-size:12px;margin-top:4px}
+
+.barslots{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;padding:4px 12px 8px}
+.bslot{display:flex;align-items:center;gap:6px;font-weight:800;font-size:12px;color:var(--ink2)}
+.bslot span{width:18px;text-align:center}
+.bslot select{flex:1;min-width:0;height:38px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:16px;font-weight:700;padding:0 6px}
+.barslots{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.bslot{min-width:0}.bslot select{width:100%;text-overflow:ellipsis}
