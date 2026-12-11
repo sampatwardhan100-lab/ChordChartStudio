@@ -36,7 +36,7 @@
         if (!line.length) return;
         const brk = li > 0 && line[0] && line[0].pageBreak;
         if ((brk && y > MT + 20) || y + ROW > PH - MB) { newPage(); if (li > 0 || brk) { T(MX, y + 9, String(sec.name || '').toUpperCase() + ' (cont.)', 8, { gray: 1 }); y += 14; } }
-        const n = Math.max(line.length, bpl), bw = W / n, top = y + 6, bot = y + ROW - 6;
+        const n = Math.max(line.length, bpl), bw = W / n, top = y + 6, bot = y + ROW - 6; let tie = null; const arc = (x1, x2, yy) => { const d = Math.max(3, Math.min(7, (x2 - x1) / 5)); let px = x1, py = yy; for (let s = 1; s <= 12; s++) { const t = s / 12, nx2 = x1 + (x2 - x1) * t, ny = yy + d * Math.sin(Math.PI * t); L(px, py, nx2, ny, 0.9); px = nx2; py = ny; } };
         if (style === 'table') { L(MX, top, MX + bw * line.length, top, 1.4); L(MX, bot, MX + bw * line.length, bot, 1.4); }
         if (style === 'cards') line.forEach((bar, i) => RR(MX + i * bw + 1.5, top, bw - 3, bot - top, 7, 0.945));
         line.forEach((bar, i) => {
@@ -63,11 +63,13 @@
             if (m) { parts.push([m[1], 15, 0]); if (m[2]) parts.push([m[2] === '#' ? '♯' : m[2] === 'b' ? '♭' : m[2], 10, -5]); if (m[3]) parts.push([m[3], 10, -5]); } else parts.push([disp, 15, 0]);
             let tot = parts.reduce((a, p) => a + mw(p[0], p[1], 1), 0); const nxt = slots.reduce((m, r2, k2) => { if (!r2 || k2 === k) return m; const pv2 = bar.pos && bar.pos[k2], f2 = pv2 != null ? Math.max(0, Math.min(0.97, pv2 / nb)) : k2 / slots.length; return f2 > fr ? Math.min(m, f2) : m; }, 1.0); const room = (bw - PADX * 2) * (nxt - fr); const fit = slots.length > 1 && tot > room - 3 ? Math.max(0.6, (room - 3) / tot) : 1; if (fit < 1) { parts.forEach(p => { p[1] = Math.round(p[1] * fit * 10) / 10; }); tot = parts.reduce((a, p) => a + mw(p[0], p[1], 1), 0); } let x = sx; const base0 = (top + bot) / 2 + 5;
             if (mods.indexOf('_H') >= 0 || mods.indexOf('_S') >= 0) { T(x - 1, base0 - 11, mods.indexOf('_H') >= 0 ? 'H' : 'S', 7, { bold: 1, align: 'r' }); }
+            if (tie) { arc(tie.x, Math.max(tie.x + 8, sx - 1), tie.y); tie = null; }
             parts.forEach(p => { T(x, base0 + p[2], p[0], p[1], { bold: 1, acc: /^[♯♭]$/.test(p[0]) ? 1 : 0 }); x += mw(p[0], p[1], 1); });
             if (mods.indexOf('.') >= 0) D(x + 3, base0 - 2, 1.4);
-            if (mods.indexOf('_T') >= 0) T(x + 2, base0 - 8, '⌒', 9, { gray: 1 });
+            if (mods.indexOf('_T') >= 0) tie = { x: x + 2, y: base0 + 3 };
           });
         });
+        if (tie) arc(tie.x, tie.x + 22, tie.y);
         y += ROW;
       });
       y += 10;

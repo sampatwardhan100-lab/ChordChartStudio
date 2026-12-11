@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.7O';
+  const VERSION = '12.0.0-alpha.7P';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -455,7 +455,7 @@
     $('#undoBtn').disabled = !S.hist.length || !canEdit(); $('#redoBtn').disabled = !S.fut.length || !canEdit();
     $('#undoBtn').style.opacity = S.hist.length ? 1 : .35; $('#redoBtn').style.opacity = S.fut.length ? 1 : .35;
     $('#infoChip').textContent = s ? ('Key ' + (s.key || '–') + ' · ♩ ' + (s.tempo || '–')) : '';
-    paintStatus(); paintTools(); paintKp(); paintLists(); if (window.__fl.onRender) { try { window.__fl.onRender(); } catch (e) {} }
+    paintStatus(); paintTools(); paintKp(); paintLists(); requestAnimationFrame(() => drawTies(document)); if (window.__fl.onRender) { try { window.__fl.onRender(); } catch (e) {} }
     $('#kbBtn').style.display = (S.view === 'chart' && s && canEdit()) ? '' : 'none';
     const sbh = $('#selbarHost'); if (sbh) { const html = (S.view === 'chart' && s && canEdit()) ? selbarHTML() : ''; sbh.innerHTML = html; document.body.classList.toggle('selon', !!html); }
     paintInk(); paintInkbar();
@@ -685,7 +685,16 @@
     if (!ok && S.dock) closeDock();
     const wide = document.body.classList.contains('wide');
     const typing = document.activeElement && document.activeElement.id === 'kpText';
-    const fill = (el, html) => { if (!el) return; if (typing) { const keep = $('#kpText', el); if (keep) { const tmp = document.createElement('div'); tmp.innerHTML = html; const nt = $('#kpText', tmp); if (nt) nt.replaceWith(keep); el.innerHTML = ''; while (tmp.firstChild) el.appendChild(tmp.firstChild); return; } } el.innerHTML = html; };
+    /* while the chord field has focus, update the keypad in place: moving or replacing a focused input closes the phone keyboard */
+    const morph = (from, to) => {
+      if (from.nodeType !== to.nodeType || from.nodeName !== to.nodeName) { from.replaceWith(to.cloneNode(true)); return; }
+      if (from.nodeType === 3) { if (from.nodeValue !== to.nodeValue) from.nodeValue = to.nodeValue; return; }
+      if (from.nodeType !== 1) return; if (from.id === 'kpText') return;
+      [...from.attributes].forEach(at => { if (!to.hasAttribute(at.name)) from.removeAttribute(at.name); }); [...to.attributes].forEach(at => { if (from.getAttribute(at.name) !== at.value) from.setAttribute(at.name, at.value); });
+      const fc = [...from.childNodes], tc = [...to.childNodes]; const n = Math.max(fc.length, tc.length);
+      for (let i = 0; i < n; i++) { if (!fc[i]) from.appendChild(tc[i].cloneNode(true)); else if (!tc[i]) fc[i].remove(); else morph(fc[i], tc[i]); }
+    };
+    const fill = (el, html) => { if (!el) return; if (typing && $('#kpText', el)) { const tmp = document.createElement('div'); tmp.innerHTML = html; if ($('#kpText', tmp)) { morph(el, tmp); return; } } el.innerHTML = html; };
     if (S.dock && !wide) { $('#dock').classList.toggle('full', !!S.dockFull); fill($('#dockBody'), kpHTML(S.dockFull ? 'full' : 'half')); sizeDock(); }
     const w = $('#kpWide'); if (w) fill(w, ok ? kpHTML('side') : '');
     if (typing) { const t = $('#kpText'); const sb2 = selBar(); if (t && sb2) { const v = slotsOf(sb2.bar)[S.slot] || ''; if (t.value !== v && !S.typingInput) t.value = v; } }
@@ -722,6 +731,28 @@
   }
   function applyKp() { if (!S.sel) return; S.typing = false; setSlotText(S.sel, S.slot, chordStr(S.kp)); buzz(6); jumpArm(); }
   function setSel(bid, slot, quiet) { jumpClear(); S.sel = bid; S.slot = slot || 0; S.typing = false; if (!S.keepAnchor) { S.anchor = null; S.selKind = 'bars'; S.rangeMode = false; } render(); ensureVisible(); if (!quiet) buzz(5); }
+  /* backspace across bars, like text: erase here; when there is nothing here, step back one slot or bar and erase there */
+  function backErase(whole) {
+    if (!S.sel || !canEdit()) return; const sb = selBar(); if (!sb) return; const slots = slotsOf(sb.bar), cur = slots[S.slot] || '';
+    if (cur) { S.typing = whole ? false : true; setSlotText(S.sel, S.slot, whole ? '' : cur.slice(0, -1), !whole && S.typing); if (whole) S.typing = false; return; }
+    const ids = allBids(); let bi = ids.indexOf(S.sel), slot = S.slot - 1;
+    if (slots.length > 1 && S.slot === slots.length - 1) mutate(s => { const q = locate(s, S.sel); const bb = s.sections[q.si].lines[q.li][q.bi]; bb.slots.pop(); if (bb.pos) { bb.pos.pop(); if (!bb.pos.some(x => x != null)) delete bb.pos; } });
+    if (slot < 0) { if (bi <= 0) return; bi--; const q = locate(S.cur.song, ids[bi]); const pb = S.cur.song.sections[q.si].lines[q.li][q.bi]; slot = slotsOf(pb).length - 1; }
+    setSel(ids[bi], Math.max(0, slot), true);
+    const nb = selBar(); if (!nb) return; const t = slotsOf(nb.bar)[S.slot] || ''; if (t) { setSlotText(S.sel, S.slot, whole ? '' : t.slice(0, -1)); S.typing = !whole; }
+  }
+  /* a tie is an arc from the tied chord to the next chord, across the bar line (or a short tail at the end of a line) */
+  function drawTies(root) {
+    (root || document).querySelectorAll('.row').forEach(row => {
+      row.querySelectorAll('.tiearc').forEach(n => n.remove());
+      const tied = [...row.querySelectorAll('.cm.tie')]; if (!tied.length) return; const slots = [...row.querySelectorAll('.slot:not(.empty)')], rr = row.getBoundingClientRect();
+      tied.forEach(cm => {
+        const slot = cm.closest('.slot'), ix = slots.indexOf(slot); if (ix < 0) return; const a = cm.getBoundingClientRect(), nx = slots[ix + 1], b = nx ? (nx.querySelector('.cm') || nx).getBoundingClientRect() : null;
+        const x1 = a.right - rr.left + 1, x2 = b ? Math.max(x1 + 10, b.left - rr.left - 1) : x1 + 20; const el = document.createElement('i'); el.className = 'tiearc'; el.style.left = x1 + 'px'; el.style.width = (x2 - x1) + 'px'; el.style.top = (a.bottom - rr.top - 3) + 'px'; row.appendChild(el);
+      });
+    });
+  }
+  window.addEventListener('resize', () => { try { drawTies(document); } catch (e) {} });
   function moveBar(dir, create) {
     const ids = allBids(); if (!ids.length) return; let i = ids.indexOf(S.sel); if (i < 0) i = dir > 0 ? -1 : 0; let n = i + dir;
     if (n >= ids.length) {
@@ -785,7 +816,7 @@
     if (k === 'Tab') { eat(); moveSlot(e.shiftKey ? -1 : 1); return; }
     if (!S.sel) { if (!/^[A-Ga-g]$/.test(k)) return; }
     if ((k === 'Backspace' || k === 'Delete') && S.sel && (S.anchor || S.selKind === 'lines') && rangeIds().length > 1) { eat(); selOp('clear'); return; }
-    if (k === 'Backspace') { eat(); const sb = selBar(); if (!sb) return; const cur = slotsOf(sb.bar)[S.slot] || ''; if (cur) { setSlotText(S.sel, S.slot, cur.slice(0, -1), S.typing); S.typing = true; } else moveBar(-1); return; }
+    if (k === 'Backspace') { eat(); const sb = selBar(); if (!sb) return; const cur = slotsOf(sb.bar)[S.slot] || ''; backErase(false); return; }
     if (k === 'Delete') { eat(); setSlotText(S.sel, S.slot, ''); S.typing = false; return; }
     if (k.length === 1 && typeChar(k)) eat();
   }
@@ -1030,7 +1061,7 @@
     if (d.mod && t.closest('.kp')) { toggleMod(d.mod); return; }
     if (d.k) {
       if (d.k === 'close') { closeSheets(); closeDock(); }
-      else if (d.k === 'clear') { if (S.sel) { S.typing = false; setSlotText(S.sel, S.slot, ''); } }
+      else if (d.k === 'clear') { backErase(true); }
       else if (d.k === 'beat') { S.beatRow = !S.beatRow; jumpClear(); paintKp(); }
       else if (d.k === 'ajump') { const on = !window.CCSSET.get().autoJump; window.CCSSET.set('autoJump', on); jumpClear(); paintKp(); toast(on ? 'Auto jump on' : 'Auto jump off'); }
       else if (d.k === 'flat') { S.flat = !S.flat; paintKp(); toast(S.flat ? 'Showing flats' : 'Showing sharps'); }
@@ -1152,6 +1183,6 @@
     if (window.ccsFb || window.ccsFbFailed) start(); else { window.addEventListener('ccsfb', start, { once: true }); setTimeout(start, 6500); }
   }
   window.__ccsFacelift = { S, VERSION };
-  window.__fl = Object.assign(window.__fl || {}, { viewTr, setViewTr, capoMode, capoNum, paintLists, allTags, hasPos, beatsOf, slotFrac, vwNote, barEdges, edgeType, S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, vwChord, fmtView, vwActive, vwSave, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
+  window.__fl = Object.assign(window.__fl || {}, { drawTies, backErase, viewTr, setViewTr, capoMode, capoNum, paintLists, allTags, hasPos, beatsOf, slotFrac, vwNote, barEdges, edgeType, S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, vwChord, fmtView, vwActive, vwSave, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
   boot();
 })();

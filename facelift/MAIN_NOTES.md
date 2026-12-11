@@ -13,3 +13,4 @@
 - Facelift 7J-7L: setlist booklet PDF (CCSPDF.booklet); imports of zip/OnSong/docx/iReal (ccs-imp.js: ccsZipAll, ccsDocxText, ccsSheetToCho, ccsIrealSongs); song.midiPC {prog, ch}; backup restore rebuilds setlists by title+artist. Backup bug fixed: items without a capo were saved with capo 0, which would override the song's capo on restore.
 - Facelift 7M: score markings are stored in the Classic 'ccs_pdfscores' DB, 'ann' store under key fl_<fileId> (Classic's own ann records are untouched). Bookmarks go in the file record's bookmarks array (same field Classic reserved).
 - Facelift 7N/7O: pdfRef.order = [{f:fileId,p:pageIndex}] (custom page list); links stored in the score file record's links array; audio analysis is device-local (not saved).
+- Facelift 7P: tie (_T) is drawn as an arc to the next chord across the bar line (screen via drawTies, PDF via arc ops). Classic shows a small glyph only.

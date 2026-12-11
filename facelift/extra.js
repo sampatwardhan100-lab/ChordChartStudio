@@ -774,6 +774,7 @@
     G.aT = setTimeout(() => { if (G.on && G.auto !== 'off') gigGo(1); }, ms);
   }
   function gigPaint() {
+    requestAnimationFrame(() => { try { setTimeout(() => F.drawTies && F.drawTies($('#gstage')), 60); } catch (e) {} });
     const el = $('#gig'); if (!el) return; el.className = 'gig ' + G.theme + (G.ui ? ' ui' : '');
     const stage = $('#gstage'); const pg = G.pages[G.page] || []; G.startBlock = pg[0] || 0;
     stage.innerHTML = G.err ? '<div class="gerr">' + esc(G.err) + '</div>' : pg.map(i => '<div class="gb">' + G.blocks[i] + '</div>').join('');

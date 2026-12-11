@@ -36,3 +36,4 @@ Goal: reference-audio practice with chart sync (not a playback band), OnSong-sty
 - [x] Scores: bookmarks, pen and highlighter markings saved per file, half-page turn, score details (title, composer, key, tags) and page range (7M). Not done: links between pages, merging scores, reordering pages.
 - [x] Scores: links between pages, arrange pages (merge several scores, reorder, remove) as a non-destructive page list, also used by Gig (7N)
 - [x] Audio: waveform with tap-to-seek and synced-bar lines, tempo and first-beat detection, "fill the rest of the bars from my taps", count-in tempo from tapped bars (7O)
+- [x] Fixes (7P): "Type a chord" keeps the phone keyboard open; backspace (keypad and keyboard) steps back through bars and keeps erasing; ties are arcs from the tied chord across the bar line to the next chord, also in PDF/JPG/print
