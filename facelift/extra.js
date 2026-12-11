@@ -439,18 +439,19 @@
   function slSubscribe() {
     L.unsubs.forEach(u => { try { u(); } catch (e) {} }); L.unsubs = []; L.lists = []; L.err = '';
     const f = fb(); if (!f || !S.user) { paintSet(); return; } L.loading = true;
-    L.unsubs.push(f.onSnapshot(f.query(f.collection(f.db, SETLISTS), f.where('memberUids', 'array-contains', S.user.uid)), snap => { const l = []; snap.forEach(d => l.push({ id: d.id, ...d.data() })); l.sort((a, b) => tsMs(b.updatedAt) - tsMs(a.updatedAt)); L.lists = l; syncRecv(); L.loading = false; L.err = ''; if (L.open) L.doc = l.find(x => x.id === L.open) || null; paintSet(); }, e => { L.loading = false; L.err = C.friendlyError(e); paintSet(); }));
+    L.unsubs.push(f.onSnapshot(f.query(f.collection(f.db, SETLISTS), f.where('memberUids', 'array-contains', S.user.uid)), snap => { const l = []; snap.forEach(d => l.push({ id: d.id, ...d.data() })); l.sort((a, b) => tsMs(b.updatedAt) - tsMs(a.updatedAt)); L.lists = l; syncRecv(); L.loading = false; if (F.smartSchedule) F.smartSchedule(); L.err = ''; if (L.open) L.doc = l.find(x => x.id === L.open) || null; paintSet(); }, e => { L.loading = false; L.err = C.friendlyError(e); paintSet(); }));
   }
   async function slEdit(id, fn, extra) {
     const f = fb(); const ref = f.doc(f.db, SETLISTS, id);
     await f.runTransaction(f.db, async tx => { const sn = await tx.get(ref); if (!sn.exists()) throw Object.assign(new Error('nf'), { code: 'not-found' }); const d = sn.data(); const items = fn((d.items || []).slice(), d); tx.update(ref, Object.assign({}, extra || {}, { items, rev: (d.rev || 0) + 1, updatedAt: f.serverTimestamp(), updatedByName: uname() })); });
   }
-  async function slCreate(title) {
-    const f = fb(); const ref = f.doc(f.collection(f.db, SETLISTS)); const u = S.user;
-    await f.setDoc(ref, { title: (title || 'New setlist').slice(0, 120), ownerUid: u.uid, ownerName: uname(), members: { [u.uid]: { role: 'owner', name: uname(), email: C.cleanEmail(u.email) } }, memberUids: [u.uid], linkRole: 'off', items: [], rev: 0, updatedAt: f.serverTimestamp() });
+  async function slCreate(title, extra, fixedId) {
+    const f = fb(); const ref = fixedId ? f.doc(f.db, SETLISTS, fixedId) : f.doc(f.collection(f.db, SETLISTS)); const u = S.user;
+    await f.setDoc(ref, Object.assign({}, extra || {}, { title: (title || 'New setlist').slice(0, 120), ownerUid: u.uid, ownerName: uname(), members: { [u.uid]: { role: 'owner', name: uname(), email: C.cleanEmail(u.email) } }, memberUids: [u.uid], linkRole: 'off', items: [], rev: 0, updatedAt: f.serverTimestamp() }));
     return ref.id;
   }
-  const slAdd = (id, sg) => slEdit(id, items => items.some(i => i.songId === sg.id) ? items : items.concat([{ id: C.ccsRid(), songId: sg.id, title: String(sg.title || 'Untitled').slice(0, 120), artist: String(sg.artist || '').slice(0, 120), key: String(sg.key || '').slice(0, 10), tempo: '' }]).slice(0, 200));
+  const slAdd = (id, sg) => { try { markOut(id, sg.id, false); } catch (e) {} return slAdd0(id, sg); };
+  const slAdd0 = (id, sg) => slEdit(id, items => items.some(i => i.songId === sg.id) ? items : items.concat([{ id: C.ccsRid(), songId: sg.id, title: String(sg.title || 'Untitled').slice(0, 120), artist: String(sg.artist || '').slice(0, 120), key: String(sg.key || '').slice(0, 10), tempo: '' }]).slice(0, 200));
   const slAddMany = (id, songs) => slEdit(id, items => { const have = new Set(items.map(i => i.songId)); const add = songs.filter(sg => !have.has(sg.id)).map(sg => ({ id: C.ccsRid(), songId: sg.id, title: String(sg.title || 'Untitled').slice(0, 120), artist: String(sg.artist || '').slice(0, 120), key: String(sg.key || '').slice(0, 10), tempo: '' })); F.__added = add.length; return items.concat(add).slice(0, 200); });
   const shownSongs = () => (S.lastList || []).map(id => S.songs.find(x => x.id === id)).filter(Boolean);
   const tagTitle = () => { const t = (S.tagSel || []); return t.length ? t.map(s => '#' + s).join(' ') : 'New setlist'; };
@@ -464,13 +465,59 @@
     const songs = shownSongs(); if (!songs.length) return; if (songs.length > 200) songs.length = 200;
     gigOpen({ setlist: { id: null, title: tagTitle(), items: songs.map(sg => ({ id: C.ccsRid(), songId: sg.id, title: sg.title || 'Untitled', artist: sg.artist || '', key: sg.key || '' })) }, idx: 0 });
   }
+  /* ---- smart setlists: a setlist that follows a tag (doc field smartTag). ON = created and kept up to date automatically; OFF = nothing automatic, only suggestions. */
+  const smartOn = () => !!window.CCSSET.get().smartSets;
+  const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const smartId = tag => 'sm_' + S.user.uid + '_' + tag.toLowerCase().replace(/[^a-z0-9]/g, c => '-' + c.charCodeAt(0).toString(16));
+  const roleOf = l => (l.members && l.members[S.user.uid] || {}).role;
+  const canEditL = l => roleOf(l) === 'owner' || roleOf(l) === 'editor';
+  const songsWith = tag => S.songs.filter(x => (x.tags || []).some(y => y.toLowerCase() === tag.toLowerCase()));
+  const smartList = tag => L.lists.find(l => l.smartTag && l.smartTag.toLowerCase() === tag.toLowerCase() && canEditL(l));
+  const mkItem = sg => ({ id: C.ccsRid(), songId: sg.id, title: String(sg.title || 'Untitled').slice(0, 120), artist: String(sg.artist || '').slice(0, 120), key: String(sg.key || '').slice(0, 10), tempo: '', auto: true });
+  /* songs the user removed by hand from a smart list stay out (this device) */
+  const outOf = id => (lsGet('ccs_smart_out', {})[id] || []);
+  function markOut(id, songId, on) { const m = lsGet('ccs_smart_out', {}); const a = new Set(m[id] || []); on ? a.add(songId) : a.delete(songId); m[id] = [...a]; lsSet('ccs_smart_out', m); }
+  async function smartSyncOne(l, tag) {
+    const have = new Set((l.items || []).map(i => i.songId)), want = songsWith(tag), wantIds = new Set(want.map(s => s.id)), out = new Set(outOf(l.id)), known = new Set(S.songs.map(s => s.id));
+    const add = want.filter(s => !have.has(s.id) && !out.has(s.id)).map(mkItem);
+    const drop = new Set((l.items || []).filter(i => i.auto && known.has(i.songId) && !wantIds.has(i.songId)).map(i => i.id));
+    if (!add.length && !drop.size) return 0;
+    await slEdit(l.id, items => items.filter(i => !drop.has(i.id)).concat(add).slice(0, 200)); return add.length + drop.size;
+  }
+  async function smartRun() {
+    if (!smartOn() || SM.busy || !S.user || S.libLoading || L.loading || !S.songs.length || !fb()) return;
+    SM.busy = true;
+    try {
+      const skip = lsGet('ccs_smart_skip', []);
+      for (const o of F.allTags()) {
+        const k = o.t.toLowerCase(); const l = smartList(o.t);
+        if (l) { await smartSyncOne(l, o.t); continue; }
+        if (skip.includes(k) || L.lists.some(x => x.smartTag && x.smartTag.toLowerCase() === k)) continue;
+        const songs = songsWith(o.t); if (!songs.length) continue;
+        const id = await slCreate('#' + o.t, { smartTag: o.t }, smartId(o.t)); await slEdit(id, items => songs.map(mkItem).slice(0, 200));
+      }
+    } catch (e) { /* quiet: it will try again on the next change */ }
+    SM.busy = false;
+  }
+  const SM = { busy: false, t: null };
+  F.smartSchedule = () => { clearTimeout(SM.t); if (smartOn()) SM.t = setTimeout(smartRun, 1500); };
+  function smartSuggest() {
+    if (!S.user || smartOn() || L.loading || S.libLoading) return [];
+    const hide = lsGet('ccs_sug_hide', []);
+    return F.allTags().filter(o => o.n >= 2 && !hide.includes(o.t.toLowerCase()) && !L.lists.some(l => (l.smartTag && l.smartTag.toLowerCase() === o.t.toLowerCase()) || (l.title || '').toLowerCase() === '#' + o.t.toLowerCase())).slice(0, 4);
+  }
+  function smartSuggestHTML() {
+    const s = smartSuggest(); if (!s.length) return '';
+    return '<div class="card"><h3>Suggested from your tags</h3>' + s.map(o => '<div class="rowline"><span class="grow"><b>#' + esc(o.t) + '</b><small>' + o.n + ' songs</small></span><button class="mini-btn" data-sl="sugmake" data-tag="' + esc(o.t) + '">Create setlist</button><button class="mini-btn" data-sl="sughide" data-tag="' + esc(o.t) + '" aria-label="Hide suggestion">✕</button></div>').join('') + '<div class="legend" style="padding:4px 2px 0">Smart setlists can do this automatically: turn them on in Settings.</div></div>';
+  }
   function setHTML() {
     if (!S.user) return '<div class="empty-note">Sign in to make setlists and share them with your band.<br><button class="btn" data-goauth="1" style="margin-top:12px">Sign in or create account</button></div>';
     if (L.open) {
       const d = L.doc; if (!d) return '<button class="chip" data-sl="back">‹ Setlists</button><div class="empty-note">' + (L.loading ? 'Loading…' : 'This setlist is not available.') + '</div>';
       const items = d.items || []; const own = d.ownerUid === S.user.uid; const role = (d.members && d.members[S.user.uid] && d.members[S.user.uid].role) || 'viewer'; const ed = role === 'owner' || role === 'editor';
-      return '<div class="setbar"><button class="chip" data-sl="back">‹ Setlists</button><span class="grow"></span>' + (ed ? '<button class="chip" data-sl="rename" data-id="' + esc(d.id) + '">Rename</button>' : '') + '</div>' +
-        '<h2 class="settitle">' + esc(d.title) + '</h2><div class="legend" style="padding:0 2px 8px">' + items.length + ' song' + (items.length === 1 ? '' : 's') + ' · by ' + esc(d.ownerName || '') + '</div>' +
+      return '<div class="setbar"><button class="chip" data-sl="back">‹ Setlists</button><span class="grow"></span>' + (ed && d.smartTag && !smartOn() ? '<button class="chip" data-sl="smartsync" data-id="' + esc(d.id) + '">Sync #' + esc(d.smartTag) + '</button>' : '') + (ed ? '<button class="chip" data-sl="rename" data-id="' + esc(d.id) + '">Rename</button>' : '') + '</div>' +
+        '<h2 class="settitle">' + esc(d.title) + '</h2><div class="legend" style="padding:0 2px 8px">' + items.length + ' song' + (items.length === 1 ? '' : 's') + ' · by ' + esc(d.ownerName || '') + (d.smartTag ? ' · follows #' + esc(d.smartTag) + (smartOn() ? ' automatically' : ' (automatic updates are off)') : '') + '</div>' +
         '<div class="saverow"><button class="btn" data-sl="perform" data-id="' + esc(d.id) + '"' + (items.length ? '' : ' disabled') + '><i class="fas fa-guitar"></i> Perform</button>' + (ed ? '<button class="btn alt" data-sl="add" data-id="' + esc(d.id) + '"><i class="fas fa-plus"></i> Add songs</button>' : '<span></span>') + '</div>' +
         '<div class="saverow"><button class="btn alt" data-sl="share" data-id="' + esc(d.id) + '"><i class="fas fa-user-group"></i> Share</button><button class="btn alt" data-sl="offline" data-id="' + esc(d.id) + '"' + (items.length ? '' : ' disabled') + '><i class="fas fa-cloud-arrow-down"></i> <span id="slOffTxt">Save offline</span></button></div>' +
         '<div class="saverow">' + (ed ? '<button class="btn alt" data-sl="titles" data-id="' + esc(d.id) + '"><i class="fas fa-paste"></i> Add from titles</button>' : '<span></span>') + '<button class="btn alt" data-sl="expccs" data-id="' + esc(d.id) + '"' + (items.length ? '' : ' disabled') + '><i class="fas fa-file-export"></i> Export .ccs</button></div>' +
@@ -478,7 +525,7 @@
           (ed ? '<button class="slopt" data-sl="opt" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '" aria-label="Set marker, note and time">⋯ Set &amp; notes</button><label class="capochip">Capo <select data-sl="capo" data-id="' + esc(d.id) + '" data-item="' + esc(it.id) + '" aria-label="Capo">' + Array.from({ length: 12 }, (_, c) => '<option value="' + c + '"' + ((+it.capo || 0) === c ? ' selected' : '') + '>' + (c || '–') + '</option>').join('') + '</select></label>' : (+it.capo ? '<span class="capochip">Capo ' + (+it.capo) + '</span>' : '')) + '</div></div>').join('') : '<div class="list-empty">No songs yet. Tap Add songs.</div>') + '</div>' +
         '<div class="card" style="padding:8px"><button class="btn alt" style="margin:0" data-sl="' + (own ? 'delete' : 'leave') + '" data-id="' + esc(d.id) + '">' + (own ? 'Delete this setlist' : 'Leave this setlist') + '</button></div>';
     }
-    return '<button class="btn" data-sl="new"><i class="fas fa-plus"></i> New setlist</button>' + (L.err ? '<div class="err">' + esc(L.err) + '</div>' : '') +
+    return '<button class="btn" data-sl="new"><i class="fas fa-plus"></i> New setlist</button>' + (L.err ? '<div class="err">' + esc(L.err) + '</div>' : '') + smartSuggestHTML() +
       '<div class="card"><h3>Setlists' + (L.loading ? ' · loading' : '') + '</h3>' + (L.lists.length ? L.lists.map(l => '<div class="swp"><div class="swbg"><button class="d" data-sl="' + (l.ownerUid === S.user.uid ? 'delete' : 'leave') + '" data-id="' + esc(l.id) + '"><i class="fas fa-trash"></i> ' + (l.ownerUid === S.user.uid ? 'Delete' : 'Leave') + '</button></div><div class="swfg"><button class="item" data-sl="open" data-id="' + esc(l.id) + '"><span class="art"><i class="fas fa-list-ol"></i></span><span class="t"><b>' + esc(l.title) + '</b><small>' + (l.items || []).length + ' songs' + (l.updatedAt ? ' · ' + ago(l.updatedAt) : '') + '</small></span></button></div></div>').join('') : '<div class="list-empty">' + (L.loading ? 'Loading…' : 'No setlists yet. Make one for your next gig.') + '</div>') + '</div>';
   }
 
@@ -569,12 +616,15 @@
         case 'rename': nameSheet('Rename setlist', L.doc && L.doc.title, 'sl-rename', { id: d.id }); break;
         case 'add': F.__pkTags = []; pickSheet(d.id); break;
         case 'pick': { const sg = S.songs.find(x => x.id === d.sid); if (sg) { await slAdd(d.id, sg); toast('Added'); setTimeout(() => pickSheet(d.id, ($('#pkQ') || {}).value), 150); } break; }
+        case 'sugmake': { const songs = songsWith(d.tag); const sk = lsGet('ccs_smart_skip', []).filter(z => z !== d.tag.toLowerCase()); lsSet('ccs_smart_skip', sk); const id = await slCreate('#' + d.tag, { smartTag: d.tag }, smartId(d.tag)); await slEdit(id, items => songs.map(mkItem).slice(0, 200)); toast('Setlist created with ' + songs.length + ' songs'); break; }
+        case 'sughide': { const h = lsGet('ccs_sug_hide', []); h.push(d.tag.toLowerCase()); lsSet('ccs_sug_hide', h); paintSet(); break; }
+        case 'smartsync': { const l = L.lists.find(x => x.id === d.id); if (l) { const n = await smartSyncOne(l, l.smartTag); toast(n ? 'Updated from #' + l.smartTag : 'Already up to date'); } break; }
         case 'addmany': { await slAddMany(d.id, shownSongs()); closeSheets(); toast((F.__added || 0) + ' added'); break; }
         case 'pickall': { const ids = new Set(F.__pkList || []); await slAddMany(d.id, S.songs.filter(x => ids.has(x.id))); toast((F.__added || 0) + ' added'); F.__pkTags = []; setTimeout(() => pickSheet(d.id, ''), 150); break; }
         case 'newmany': nameSheet('New setlist', tagTitle(), 'sl-newmany'); break;
         case 'addto': { const sg = S.songs.find(x => x.id === d.sid); if (sg) { await slAdd(d.id, sg); closeSheets(); toast('Added to setlist'); } break; }
         case 'up': case 'down': await slEdit(d.id, items => { const i = items.findIndex(x => x.id === d.item), j = i + (d.sl === 'up' ? -1 : 1); if (i < 0 || j < 0 || j >= items.length) return items; const t = items[i]; items[i] = items[j]; items[j] = t; return items; }); break;
-        case 'rm': await slEdit(d.id, items => items.filter(x => x.id !== d.item)); break;
+        case 'rm': { const rl = L.lists.find(z => z.id === d.id), ri = rl && (rl.items || []).find(z => z.id === d.item); if (rl && rl.smartTag && ri) markOut(rl.id, ri.songId, true); } await slEdit(d.id, items => items.filter(x => x.id !== d.item)); break;
         case 'song': closeSheets(); F.openCloud(d.sid); break;
         case 'share': slShareSheet(d.id); break;
         case 'offline': await slOffline(d.id); break;
@@ -583,7 +633,7 @@
         case 'opt': slOptSheet(d.id, d.item); break;
         case 'titlesgo': await titlesGo(d.id); break;
         case 'perform': { const sl = L.lists.find(x => x.id === d.id); if (sl) gigOpen({ setlist: sl, idx: 0 }); break; }
-        case 'delete': confirmSheet('Delete this setlist for everyone?', 'Delete', async () => { try { await f.deleteDoc(f.doc(f.db, SETLISTS, d.id)); L.open = null; L.doc = null; toast('Setlist deleted'); paintSet(); } catch (e) { err(e); } }); break;
+        case 'delete': confirmSheet('Delete this setlist for everyone?', 'Delete', async () => { try { const dl = L.lists.find(z => z.id === d.id); if (dl && dl.smartTag) { const sk = lsGet('ccs_smart_skip', []); sk.push(dl.smartTag.toLowerCase()); lsSet('ccs_smart_skip', sk); } await f.deleteDoc(f.doc(f.db, SETLISTS, d.id)); L.open = null; L.doc = null; toast('Setlist deleted'); paintSet(); } catch (e) { err(e); } }); break;
         case 'leave': confirmSheet('Leave this setlist?', 'Leave', async () => { try { await f.updateDoc(f.doc(f.db, SETLISTS, d.id), { ['members.' + S.user.uid]: f.deleteField(), memberUids: f.arrayRemove(S.user.uid) }); L.open = null; L.doc = null; paintSet(); } catch (e) { err(e); } }); break;
       }
     } catch (e) { err(e); }
@@ -955,6 +1005,7 @@
       '<div class="kv"><span>Bar numbers on printouts</span><button class="chip" data-st="barNums:' + (st.barNums ? 'off' : 'on') + '">' + (st.barNums ? 'On' : 'Off') + '</button></div>' +
       '<div class="legend" style="padding:4px 12px 12px">Applies to Print, PDF, picture and setlist thumbnails. Chords land on the same beat as in the chart.</div></div>' +
       '<div class="card"><h3>Backup</h3><div class="kv"><span>All songs in one file</span><button class="chip" data-bk="make">Back up</button></div><div class="kv"><span>Restore from a backup</span><button class="chip" data-bk="restore">Choose file</button></div><div class="legend" style="padding:4px 12px 12px">Keep a copy somewhere safe (Files, iCloud, email). Restoring adds the songs back as copies; nothing is overwritten.</div></div>' +
+      '<div class="card"><h3>Smart setlists</h3><div class="kv"><span>Automatic setlists from tags</span><button class="chip" data-st="smartSets:' + (st.smartSets ? 'off' : 'on') + '">' + (st.smartSets ? 'On' : 'Off') + '</button></div><div class="legend" style="padding:0 12px 8px">' + (st.smartSets ? 'Every tag gets a setlist (#Fest2026) that fills itself. A song with two tags appears in both lists. Songs you remove by hand stay out. Turning this off keeps the lists but stops them updating.' : 'Off: nothing is created automatically. The Setlist tab suggests lists from your tags and you decide.') + '</div></div>' +
       '<div class="card"><h3>Chord typing</h3><div class="kv"><span>Auto jump to next bar</span><button class="chip" data-st="autoJump:' + (st.autoJump ? 'off' : 'on') + '">' + (st.autoJump ? 'On' : 'Off') + '</button></div>' +
       '<div class="kv"><span>Wait before jumping</span><span class="chiprow" style="margin:0">' + chip('jumpDelay', 1, '1 s') + chip('jumpDelay', 2, '2 s') + chip('jumpDelay', 3, '3 s') + '</span></div>' +
       '<div class="legend" style="padding:4px 12px 12px">After you tap a chord on the keypad, the next bar opens by itself. The wait lets you add a quality, bass note or mark first. Tapping anything else cancels the jump.</div></div>';
@@ -985,8 +1036,9 @@
   document.addEventListener('change', e => { if (e.target && e.target.id === 'tagIn') tagAddFromInput(); });
   function stAct(spec) {
     const [k, v] = spec.split(':'); const set = window.CCSSET.set;
-    if (k === 'barNums' || k === 'autoJump') set(k, v === 'on'); else if (k === 'jumpDelay') set(k, Number(v)); else set(k, v);
+    if (k === 'barNums' || k === 'autoJump' || k === 'smartSets') set(k, v === 'on'); else if (k === 'jumpDelay') set(k, Number(v)); else set(k, v);
     for (const id in TH) delete TH[id];
+    if (k === 'smartSets' && v === 'on') { F.smartSchedule(); toast('Smart setlists on'); }
     F.render(); if (S.view === 'you') $('#v-you').innerHTML = F.youHTML(); if (S.view === 'set') paintSet();
   }
   F.quickShare = quickShare;

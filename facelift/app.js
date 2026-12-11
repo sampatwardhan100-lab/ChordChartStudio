@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.7H';
+  const VERSION = '12.0.0-alpha.7I';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -537,7 +537,7 @@
     const q = f.query(f.collection(f.db, C.SONGS), f.where('memberUids', 'array-contains', u.uid));
     libUnsubs.push(f.onSnapshot(q, snap => {
       const list = []; snap.forEach(d => { const x = d.data(); list.push({ id: d.id, tags: tagsOf(x.content), title: x.title, artist: x.artist, key: x.key, ownerUid: x.ownerUid, ownerName: x.ownerName, members: x.members || {}, linkRole: x.linkRole || 'off', rev: x.rev || 0, updatedAt: x.updatedAt }); });
-      list.sort((a, b) => tsMs(b.updatedAt) - tsMs(a.updatedAt)); S.songs = list; S.libLoading = false; S.libErr = ''; paintLists();
+      list.sort((a, b) => tsMs(b.updatedAt) - tsMs(a.updatedAt)); S.songs = list; S.libLoading = false; S.libErr = ''; paintLists(); if (window.__fl.smartSchedule) window.__fl.smartSchedule();
     }, e => { S.libLoading = false; S.libErr = C.friendlyError(e); paintLists(); }));
     const em = C.cleanEmail(u.email);
     if (em) libUnsubs.push(f.onSnapshot(f.query(f.collection(f.db, 'ccs_invites'), f.where('email', '==', em)), snap => { const l = []; snap.forEach(d => l.push({ id: d.id, ...d.data() })); S.invites = l; paintLists(); }, () => {}));
