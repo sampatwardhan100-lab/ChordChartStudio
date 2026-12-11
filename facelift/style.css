@@ -579,10 +579,14 @@ header .ttl b,header .ttl small{display:none}
 @media (max-width:360px){.hbtn span{display:none}.hbtn{padding:0 11px}}
 body.wide header .ttl b,body.wide header .ttl small{display:block}
 header [data-act=save]{position:relative}
-header [data-act=save]::after{content:"";position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%;background:#16a34a;border:2px solid var(--surface)}
-header [data-act=save][data-st=saving]::after,header [data-act=save][data-st=offline]::after{background:#f59e0b}
-header [data-act=save][data-st=error]::after{background:#dc2626}
-header [data-act=save][data-st=view]::after{display:none}
+header [data-act=save] .sl{display:none}
+header [data-act=save]{color:#16a34a}
+header [data-act=save][data-st=saving],header [data-act=save][data-st=offline]{color:#f59e0b}
+header [data-act=save][data-st=offline] .sl{display:block}
+header [data-act=save][data-st=error]{color:#dc2626}
+header [data-act=save][data-st=view]{color:var(--ink3)}
+header [data-act=save][data-st=saving] .sy{transform-origin:12px 14.5px;animation:sysp 1s linear infinite}
+@keyframes sysp{to{transform:rotate(360deg)}}
 @media (max-width:385px){.hbtn[data-act=dl] span{display:none}.hbtn[data-act=dl]{padding:0 12px}}
 
 /* ---------- chart styles (Settings > Chart style) ---------- */
