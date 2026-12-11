@@ -78,3 +78,8 @@ F. Shipping: offline service worker and install prompt for the facelift, Android
 - Pull to refresh in Library and Setlist; swipe a comment left to resolve; a tie at the end of a line now carries to the first chord of the next line (screen and PDF).
 - Backup file now carries settings and top bar (asked before applying on restore). Syncing them live between devices still needs a Firestore rule.
 - Audio: optional Settings → Audio in Gig (track starts when a song opens in Gig, off by default); A / B / clear loop buttons on the mini player; each track remembers its last speed. Tap tempo already works for online tracks (Sync with the chart).
+
+## 8F — D and E from the Next list
+**D · Positions** (`ccs-pos.js`): tuning/instrument picker (remembered in `ccs_tuning`): standard (CAGED, unchanged), drop D, DADGAD, open G, open D, half step down, ukulele GCEA, baritone uke DGBE. Non-standard tunings use generated voicings (all chord tones present, ≤4-fret span, ≤4 fingers, root in the bass preferred), diagrams draw 4 or 6 strings, tapping plays with that tuning's pitches.
+Scoped out of D (not done): bass shapes, jazz voicings, linking a layer to an audio take, layer plan inside the booklet PDF.
+**E · Library** (`ccs-lib.js`, new): Select mode (tap rows, bottom bar: Tag / Setlist / Delete (owner only) / All / Done); bulk add/remove tag (uses the normal rev+1 song update, skips songs you cannot edit); Duplicates finder (same title+artist ignoring case/"copy"), merge = union tags into the kept song, repoint your setlists, delete your extra copies (never anyone else's); Smart folders = saved views (search, tags, filter, sort) in `ccs_folders`, included in backup/restore. No Firestore rule changes needed.

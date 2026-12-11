@@ -1,0 +1,147 @@
+/* Chord Chart Studio · Facelift: library tools — select many, find duplicates and merge, smart folders */
+(function () {
+  'use strict';
+  const F = window.__fl; if (!F) return; const { S, $, esc, openSheet, toast } = F; const C = F.C;
+  const FK = 'ccs_folders';
+  const lsGet = () => { try { const a = JSON.parse(localStorage.getItem(FK)); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+  const lsSet = a => { try { localStorage.setItem(FK, JSON.stringify(a.slice(0, 30))); } catch (e) {} };
+  const SONGS = () => C.SONGS || 'ccs_songs';
+  const mk = (id, cls) => F.mkSheet(id, cls);
+  const mine = x => x.ownerUid === S.user.uid;
+  const canEditSong = x => mine(x) || ['owner', 'editor'].includes(((x.members || {})[S.user.uid] || {}).role);
+  const norm = s => String(s || '').toLowerCase().replace(/\(copy\)|\bcopy\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+  /* ------------------------------------------------------------ rows */
+  F.rowCls = x => S.bulk && S.bulk.has(x.id) ? ' sel' : '';
+  F.rowArt = x => S.bulk ? '<span class="art chk' + (S.bulk.has(x.id) ? ' on' : '') + '"><i class="fas fa-' + (S.bulk.has(x.id) ? 'check' : 'circle') + '"></i></span>' : '<span class="art">' + esc((x.title || '?')[0]) + '</span>';
+  F.libPills = () => '';
+  F.libFolders = () => { if (!S.user || !S.songs.length) return ''; const fs = lsGet(); return '<div class="pill-row libtools"><button class="pill" data-lib="select"' + (S.bulk ? ' style="display:none"' : '') + '><i class="fas fa-square-check"></i> Select</button><button class="pill" data-lib="dups"><i class="fas fa-clone"></i> Duplicates</button><button class="pill" data-lib="folders"><i class="fas fa-folder"></i> Folders</button></div>' + (fs.length ? '<div class="tagrow foldrow">' + fs.map(f => '<button class="tagchip fold' + (sameView(f) ? ' on' : '') + '" data-lib="fapply" data-id="' + esc(f.id) + '"><i class="fas fa-folder"></i> ' + esc(f.name) + '</button>').join('') + '</div>' : ''); };
+  const viewOf = () => ({ q: S.query || '', tags: (S.tagSel || []).slice(), any: !!S.tagAny, filter: S.filter || 'all', sort: S.sort || 'recent' });
+  const sameView = f => { const v = viewOf(); return f.q === v.q && f.any === v.any && f.filter === v.filter && f.sort === v.sort && (f.tags || []).join('|') === v.tags.join('|'); };
+  const isDefault = v => !v.q && !v.tags.length && v.filter === 'all';
+
+  /* ------------------------------------------------------------ select mode */
+  function bar() {
+    let b = document.getElementById('bulkBar');
+    if (!S.bulk) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('div'); b.id = 'bulkBar'; b.setAttribute('role', 'toolbar'); document.body.appendChild(b); }
+    const n = S.bulk.size, sel = [...S.bulk].map(id => S.songs.find(x => x.id === id)).filter(Boolean);
+    const ownAll = n > 0 && sel.every(mine);
+    b.innerHTML = '<b>' + n + ' selected</b><span class="bb"><button data-lib="bsel"' + (n ? '' : ' disabled') + '><i class="fas fa-tag"></i><small>Tag</small></button><button data-lib="bset"' + (n ? '' : ' disabled') + '><i class="fas fa-list-ol"></i><small>Setlist</small></button><button data-lib="bdel"' + (ownAll ? '' : ' disabled') + ' class="dd"><i class="fas fa-trash"></i><small>Delete</small></button><button data-lib="ball"><i class="fas fa-check-double"></i><small>All</small></button><button data-lib="bdone" class="ok"><i class="fas fa-xmark"></i><small>Done</small></button></span>';
+  }
+  function setBulk(on) { S.bulk = on ? new Set() : null; F.paintLists(); bar(); }
+  function toggle(id) { if (!S.bulk) return; S.bulk.has(id) ? S.bulk.delete(id) : S.bulk.add(id); F.paintLists(); bar(); }
+  /* tapping a song while selecting must not open it */
+  document.addEventListener('click', e => {
+    if (!S.bulk) return; const t = e.target.closest && e.target.closest('[data-song]'); if (!t || t.closest('#sheetDup')) return;
+    e.stopPropagation(); e.stopImmediatePropagation(); e.preventDefault(); toggle(t.dataset.song);
+  }, true);
+  setInterval(() => { const b = document.getElementById('bulkBar'); if (b) { const v = document.getElementById('v-lib'), l = document.getElementById('left'); b.style.display = ((v && v.offsetParent) || (l && l.offsetParent)) ? '' : 'none'; } if (S.bulk) { let ch = false; S.bulk.forEach(id => { if (!S.songs.find(x => x.id === id)) { S.bulk.delete(id); ch = true; } }); if (ch) { F.paintLists(); bar(); } } }, 1500);
+
+  /* ------------------------------------------------------------ editing many songs */
+  async function editContent(id, fn) {
+    const f = C.fbx(); const ref = f.doc(f.db, SONGS(), id);
+    await f.runTransaction(f.db, async tx => {
+      const snap = await tx.get(ref); if (!snap.exists()) throw Object.assign(new Error('nf'), { code: 'not-found' });
+      const d = snap.data(); let c = {}; try { c = JSON.parse(d.content); } catch (e) {}
+      if (fn(c) === false) return;
+      tx.update(ref, { content: JSON.stringify(c), title: c.title != null ? String(c.title).slice(0, 120) : d.title, artist: c.artist != null ? String(c.artist).slice(0, 120) : d.artist, key: c.key != null ? String(c.key) : d.key, rev: (d.rev || 0) + 1, updatedAt: f.serverTimestamp(), updatedBy: S.user.uid, updatedByName: S.user.displayName || S.user.email || 'Me' });
+    });
+  }
+  const cleanTag = t => String(t || '').trim().replace(/^#+/, '').replace(/\s+/g, ' ').slice(0, 24);
+  function tagSheet() {
+    const sel = [...S.bulk].map(id => S.songs.find(x => x.id === id)).filter(Boolean), el = mk('sheetBTag');
+    const have = {}; sel.forEach(x => (x.tags || []).forEach(t => { const k = t.toLowerCase(); have[k] = have[k] || { t, n: 0 }; have[k].n++; }));
+    const all = F.allTags();
+    el.innerHTML = '<div class="grab"></div><h2>Tags for ' + sel.length + ' song' + (sel.length === 1 ? '' : 's') + '</h2><div class="form"><label>Add a tag to all of them</label><input class="fld" id="btNew" maxlength="24" placeholder="e.g. wedding" autocomplete="off" autocapitalize="none">' +
+      (all.length ? '<div class="tagrow" style="padding:8px 0 0">' + all.slice(0, 20).map(o => '<button class="tagchip" data-lib="btpick" data-t="' + esc(o.t) + '">#' + esc(o.t) + '</button>').join('') + '</div>' : '') +
+      (Object.keys(have).length ? '<label style="margin-top:12px">Remove a tag from all of them</label><div class="tagrow" style="padding:4px 0">' + Object.keys(have).map(k => '<button class="tagchip" data-lib="btrm" data-t="' + esc(have[k].t) + '">#' + esc(have[k].t) + '<small>' + have[k].n + '</small> ✕</button>').join('') + '</div>' : '') +
+      '</div><div class="actions" style="grid-template-columns:1fr 1fr"><button data-lib="sclose"><span>Cancel</span></button><button class="p" data-lib="btadd"><span>Add tag</span></button></div>';
+    openSheet('#sheetBTag');
+  }
+  async function bulkTag(tag, remove) {
+    tag = cleanTag(tag); if (!tag) { toast('Type a tag first'); return; }
+    const sel = [...S.bulk].map(id => S.songs.find(x => x.id === id)).filter(Boolean); let ok = 0, skip = 0, fail = 0;
+    for (const x of sel) {
+      if (!canEditSong(x)) { skip++; continue; }
+      try { await editContent(x.id, c => { const t = Array.isArray(c.tags) ? c.tags.map(String) : []; const i = t.findIndex(y => y.toLowerCase() === tag.toLowerCase()); if (remove) { if (i < 0) return false; t.splice(i, 1); } else { if (i >= 0) return false; if (t.length >= 12) return false; t.push(tag); } c.tags = t; }); ok++; } catch (e) { fail++; }
+    }
+    F.closeSheets(); toast((remove ? 'Removed from ' : 'Tagged ') + ok + (skip ? ' · ' + skip + ' not yours to edit' : '') + (fail ? ' · ' + fail + ' failed' : ''));
+  }
+  function bulkDelete() {
+    const sel = [...S.bulk].map(id => S.songs.find(x => x.id === id)).filter(Boolean); if (!sel.length || !sel.every(mine)) return;
+    F.confirmSheet('Delete ' + sel.length + ' song' + (sel.length === 1 ? '' : 's') + ' for good? This cannot be undone.', 'Delete', async () => {
+      let ok = 0, fail = 0; for (const x of sel) { try { await F.deleteSong(x.id); ok++; } catch (e) { fail++; } }
+      S.bulk = new Set(); F.closeSheets(); toast('Deleted ' + ok + (fail ? ' · ' + fail + ' failed' : '')); F.paintLists(); bar();
+    });
+  }
+
+  /* ------------------------------------------------------------ duplicates */
+  function groups() {
+    const m = {}; S.songs.forEach(x => { const k = norm(x.title) + '|' + norm(x.artist); if (!norm(x.title)) return; (m[k] = m[k] || []).push(x); });
+    return Object.keys(m).map(k => m[k]).filter(g => g.length > 1);
+  }
+  const keepPick = {}; /* group index -> chosen id */
+  function dupSheet() {
+    const gs = groups(), el = mk('sheetDup', 'tall');
+    el.innerHTML = '<div class="grab"></div><h2>Duplicates</h2>' + (gs.length ? '<div class="legend" style="padding:0 2px 8px">Songs with the same title and artist. Pick the one to keep. Merging adds the tags of the others to it, points your setlists at it, and deletes your extra copies. Songs someone else owns are never deleted.</div>' +
+      gs.map((g, gi) => { g.sort((a, b) => (mine(b) - mine(a)) || (F.tsMs(b.updatedAt) - F.tsMs(a.updatedAt))); const pick = keepPick[gi] && g.find(x => x.id === keepPick[gi]) ? keepPick[gi] : g[0].id;
+        return '<div class="card dupg"><h3>' + esc(g[0].title || 'Untitled') + (g[0].artist ? ' · ' + esc(g[0].artist) : '') + '</h3>' + g.map(x => '<label class="duprow"><input type="radio" name="dk' + gi + '" data-lib="dkeep" data-g="' + gi + '" data-id="' + esc(x.id) + '"' + (x.id === pick ? ' checked' : '') + '><span class="t"><b>' + (x.id === pick ? 'Keep' : 'Remove') + '</b><small>' + (mine(x) ? 'Yours' : 'Shared by ' + esc(x.ownerName || 'someone')) + ' · ' + esc(x.key || 'no key') + ' · ' + F.ago(x.updatedAt) + ((x.tags || []).length ? ' · #' + esc(x.tags.join(' #')) : '') + '</small></span></label>').join('') + '<button class="btn alt" data-lib="dmerge" data-g="' + gi + '">Merge into the one marked Keep</button></div>'; }).join('') : '<div class="empty-note">No duplicates found. 🎉</div>') + '<button class="btn" data-lib="sclose" style="margin-top:8px">Done</button>';
+    el._gs = gs; openSheet('#sheetDup');
+  }
+  async function merge(gi) {
+    const el = document.getElementById('sheetDup'), g = el && el._gs && el._gs[gi]; if (!g) return;
+    const keepId = (el.querySelector('input[name="dk' + gi + '"]:checked') || {}).dataset && el.querySelector('input[name="dk' + gi + '"]:checked').dataset.id; const keep = g.find(x => x.id === keepId); if (!keep) return;
+    const others = g.filter(x => x.id !== keepId);
+    F.confirmSheet('Merge ' + g.length + ' copies into one? Your extra copies will be deleted.', 'Merge', async () => {
+      let removed = 0, left = 0;
+      try {
+        const tags = []; g.forEach(x => (x.tags || []).forEach(t => { if (!tags.some(y => y.toLowerCase() === t.toLowerCase())) tags.push(t); }));
+        if (canEditSong(keep) && tags.length > (keep.tags || []).length) await editContent(keepId, c => { const t = Array.isArray(c.tags) ? c.tags.map(String) : []; tags.forEach(x => { if (t.length < 12 && !t.some(y => y.toLowerCase() === x.toLowerCase())) t.push(x); }); c.tags = t; });
+        for (const o of others) {
+          for (const l of (F.slLists() || [])) { if (!(l.items || []).some(i => i.songId === o.id)) continue; if (!['owner', 'editor'].includes(((l.members || {})[S.user.uid] || {}).role)) continue; try { await F.slEdit(l.id, items => { const seen = new Set(); return items.map(i => i.songId === o.id ? Object.assign({}, i, { songId: keepId, title: keep.title || i.title, artist: keep.artist || i.artist, key: keep.key || i.key }) : i).filter(i => { if (i.songId !== keepId) return true; if (seen.has(i.songId)) return false; seen.add(i.songId); return true; }); }); } catch (e) {} }
+          if (mine(o)) { try { await F.deleteSong(o.id); removed++; } catch (e) { left++; } } else left++;
+        }
+      } catch (e) { toast('Merge stopped: ' + (e.code || e.message || 'error')); return; }
+      F.closeSheets(); toast('Merged · ' + removed + ' removed' + (left ? ' · ' + left + ' left (not yours)' : '')); setTimeout(() => { if (groups().length) dupSheet(); }, 600);
+    });
+  }
+
+  /* ------------------------------------------------------------ smart folders */
+  function foldSheet() {
+    const fs = lsGet(), v = viewOf(), el = mk('sheetFold');
+    el.innerHTML = '<div class="grab"></div><h2>Smart folders</h2><div class="legend" style="padding:0 2px 8px">A folder remembers a search, tags, filter and sort. Set up the library the way you want, then save it here.</div>' +
+      (isDefault(v) ? '<div class="empty-note" style="padding:8px 0">Pick a tag, type a search or choose a filter first, then come back to save it.</div>' : '<div class="form"><label>Save the current view as</label><input class="fld" id="fdName" maxlength="30" placeholder="e.g. Wedding set" autocomplete="off" value="' + esc(v.tags.length ? v.tags.join(' + ') : v.q) + '"></div><button class="btn" data-lib="fsave">Save folder</button>') +
+      (fs.length ? '<div class="card" style="margin-top:12px"><h3>Your folders</h3>' + fs.map(f => '<div class="rowline"><span class="grow"><b>' + esc(f.name) + '</b><small>' + esc([(f.tags || []).map(t => '#' + t).join(' '), f.q, f.filter !== 'all' ? f.filter : ''].filter(Boolean).join(' · ') || 'everything') + '</small></span><button class="mini-btn" data-lib="fapply" data-id="' + esc(f.id) + '">Open</button><button class="mini-btn" data-lib="fdel" data-id="' + esc(f.id) + '" aria-label="Delete folder ' + esc(f.name) + '">Delete</button></div>').join('') + '</div>' : '') + '<button class="btn alt" data-lib="sclose" style="margin-top:8px">Close</button>';
+    openSheet('#sheetFold');
+  }
+  function applyFolder(id) {
+    const f = lsGet().find(x => x.id === id); if (!f) return; if (sameView(f)) { Object.assign(S, { query: '', tagSel: [], tagAny: false, filter: 'all' }); } else Object.assign(S, { query: f.q || '', tagSel: (f.tags || []).slice(), tagAny: !!f.any, filter: f.filter || 'all', sort: f.sort || 'recent' });
+    F.closeSheets(); F.paintLists(); if (F.showView) F.showView('lib');
+  }
+
+  /* ------------------------------------------------------------ clicks */
+  document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('[data-lib]'); if (!t) return; const k = t.dataset.lib; e.stopPropagation();
+    switch (k) {
+      case 'select': setBulk(true); toast('Tap songs to select them'); break;
+      case 'bdone': setBulk(false); break;
+      case 'ball': S.bulk = new Set((S.lastList || []).slice()); F.paintLists(); bar(); break;
+      case 'bsel': if (S.bulk && S.bulk.size) tagSheet(); break;
+      case 'bset': if (S.bulk && S.bulk.size) F.addManySheet(); break;
+      case 'bdel': bulkDelete(); break;
+      case 'btpick': { const i = document.getElementById('btNew'); if (i) i.value = t.dataset.t; break; }
+      case 'btadd': bulkTag((document.getElementById('btNew') || {}).value, false); break;
+      case 'btrm': bulkTag(t.dataset.t, true); break;
+      case 'sclose': F.closeSheets(); break;
+      case 'dups': dupSheet(); break;
+      case 'dkeep': { const el = document.getElementById('sheetDup'); if (el) el.querySelectorAll('input[name="dk' + t.dataset.g + '"]').forEach(r => { const b = r.parentNode.querySelector('b'); if (b) b.textContent = r.checked ? 'Keep' : 'Remove'; keepPick[t.dataset.g] = (el.querySelector('input[name="dk' + t.dataset.g + '"]:checked') || {}).dataset ? el.querySelector('input[name="dk' + t.dataset.g + '"]:checked').dataset.id : null; }); break; }
+      case 'dmerge': merge(+t.dataset.g); break;
+      case 'folders': foldSheet(); break;
+      case 'fsave': { const n = (document.getElementById('fdName') || {}).value || ''; const fs = lsGet(); fs.push(Object.assign({ id: 'f' + Date.now().toString(36), name: n.trim().slice(0, 30) || 'Folder' }, viewOf())); lsSet(fs); F.closeSheets(); F.paintLists(); toast('Folder saved'); break; }
+      case 'fapply': applyFolder(t.dataset.id); break;
+      case 'fdel': lsSet(lsGet().filter(x => x.id !== t.dataset.id)); F.paintLists(); foldSheet(); break;
+    }
+  }, true);
+  F.__lib = { groups, norm, lsGet, lsSet, FK };
+})();

@@ -453,7 +453,7 @@
   const slAdd = (id, sg) => { try { markOut(id, sg.id, false); } catch (e) {} return slAdd0(id, sg); };
   const slAdd0 = (id, sg) => slEdit(id, items => items.some(i => i.songId === sg.id) ? items : items.concat([{ id: C.ccsRid(), songId: sg.id, title: String(sg.title || 'Untitled').slice(0, 120), artist: String(sg.artist || '').slice(0, 120), key: String(sg.key || '').slice(0, 10), tempo: '' }]).slice(0, 200));
   const slAddMany = (id, songs) => slEdit(id, items => { const have = new Set(items.map(i => i.songId)); const add = songs.filter(sg => !have.has(sg.id)).map(sg => ({ id: C.ccsRid(), songId: sg.id, title: String(sg.title || 'Untitled').slice(0, 120), artist: String(sg.artist || '').slice(0, 120), key: String(sg.key || '').slice(0, 10), tempo: '' })); F.__added = add.length; return items.concat(add).slice(0, 200); });
-  const shownSongs = () => (S.lastList || []).map(id => S.songs.find(x => x.id === id)).filter(Boolean);
+  const shownSongs = () => ((S.bulk && S.bulk.size) ? [...S.bulk] : (S.lastList || [])).map(id => S.songs.find(x => x.id === id)).filter(Boolean);
   const tagTitle = () => { const t = (S.tagSel || []); return t.length ? t.map(s => '#' + s).join(' ') : 'New setlist'; };
   function addManySheet() {
     const songs = shownSongs(); if (!songs.length) return; const el = mkSheet('sheetAddMany');
@@ -923,7 +923,7 @@
     if (!songs.length) { toast('No chart found in that.'); return; }
     if (S.user) {
       try { let id; const ids = []; for (const s of songs) { id = await F.createSong(C.ensureIds(s)); ids.push(id); }
-        const pf = F.__pendingPrefs; F.__pendingPrefs = null; if (pf && confirm('This backup also has your settings and top bar. Use them on this device?')) { try { if (pf.settings) Object.keys(pf.settings).forEach(k => window.CCSSET.set(k, pf.settings[k])); if (Array.isArray(pf.bar)) localStorage.setItem('ccs_bar', JSON.stringify(pf.bar)); F.barApply(); } catch (e) {} }
+        const pf = F.__pendingPrefs; F.__pendingPrefs = null; if (pf && confirm('This backup also has your settings and top bar. Use them on this device?')) { try { if (pf.settings) Object.keys(pf.settings).forEach(k => window.CCSSET.set(k, pf.settings[k])); if (Array.isArray(pf.folders)) localStorage.setItem('ccs_folders', JSON.stringify(pf.folders.slice(0, 30))); if (Array.isArray(pf.bar)) localStorage.setItem('ccs_bar', JSON.stringify(pf.bar)); F.barApply(); } catch (e) {} }
         const sets = F.__pendingSets; F.__pendingSets = null; let rebuilt = 0;
         if (sets && sets.length) { const nk = z => String(z || '').toLowerCase().replace(/\s+/g, ' ').trim(); const byTA = {}, byT = {}; songs.forEach((s, i) => { byTA[nk(s.title) + '|' + nk(s.artist)] = ids[i]; if (!byT[nk(s.title)]) byT[nk(s.title)] = ids[i]; });
           for (const sl of sets) { const items = []; for (const it of sl.items) { const sid = byTA[nk(it.title) + '|' + nk(it.artist)] || byT[nk(it.title)]; if (!sid) continue; const sg = songs[ids.indexOf(sid)] || {}; items.push(Object.assign({ id: C.ccsRid(), songId: sid, title: String(it.title || sg.title || 'Untitled').slice(0, 120), artist: String(it.artist || '').slice(0, 120), key: String(it.key || sg.key || '').slice(0, 10), tempo: '' }, it.capo != null ? { capo: it.capo } : {}, it.set ? { set: String(it.set).slice(0, 60) } : {}, it.note ? { note: String(it.note).slice(0, 200) } : {}, it.mins ? { mins: +it.mins || 0 } : {})); }
@@ -1089,7 +1089,7 @@
     for (let i = 0; i < list.length; i++) { try { const sn = await songForThumb(list[i].id); if (sn) songs.push(C.ccsStrip(sn)); else miss.push(list[i].title); } catch (e) { miss.push(list[i].title); } if (i % 10 === 9) toast('Collecting… ' + (i + 1) + ' of ' + list.length); }
     if (!songs.length) { toast('Could not read your songs (offline?).'); return; }
     const sls = (L.lists || []).map(l => ({ title: l.title, items: (l.items || []).map(it => ({ title: it.title, artist: it.artist || '', key: it.key || '', ...(it.capo != null ? { capo: it.capo } : {}), set: it.set || '', note: it.note || '', mins: it.mins || 0 })) }));
-    const body = JSON.stringify({ ccs: 1, app: 'Chord Chart Studio', version: '12.0', kind: 'backup', exportedAt: new Date().toISOString(), songs, setlists: sls, prefs: { settings: window.CCSSET.get(), bar: (function () { try { return JSON.parse(localStorage.getItem('ccs_bar')); } catch (e) { return null; } })() } });
+    const body = JSON.stringify({ ccs: 1, app: 'Chord Chart Studio', version: '12.0', kind: 'backup', exportedAt: new Date().toISOString(), songs, setlists: sls, prefs: { settings: window.CCSSET.get(), bar: (function () { try { return JSON.parse(localStorage.getItem('ccs_bar')); } catch (e) { return null; } })(), folders: (function () { try { return JSON.parse(localStorage.getItem('ccs_folders')); } catch (e) { return null; } })() } });
     const d = new Date(); saveBlob('CCS_backup_' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.ccs', body, 'application/json');
     toast('Backed up ' + songs.length + ' song' + (songs.length === 1 ? '' : 's') + (miss.length ? ' · ' + miss.length + ' could not be read' : ''));
   }
@@ -1274,6 +1274,6 @@
   }
   window.addEventListener('ccsuser', () => { slSubscribe(); handleLink(); handleSetlistLink(); });
 
-  Object.assign(F, { gigClose, draftSheet, gigStart, libSheet, newSong: newSongSheet, lineSheet, barProps, onSetlistView: () => { paintSet(); }, gigOpen, youExtra, gigOn: false });
+  Object.assign(F, { slEdit, slLists: () => L.lists, deleteSong, confirmSheet, mkSheet, addManySheet, gigClose, draftSheet, gigStart, libSheet, newSong: newSongSheet, lineSheet, barProps, onSetlistView: () => { paintSet(); }, gigOpen, youExtra, gigOn: false });
   if (S.user) { slSubscribe(); handleLink(); handleSetlistLink(); }
 })();

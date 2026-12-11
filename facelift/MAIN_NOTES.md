@@ -18,3 +18,5 @@
 7Q: startup view no longer flashes chart; setlist actions icon-only with hover / long-press labels (data-tip).
 
 8A: iteration 8 starts here. Backup of 7V: /facelift-7v/ (do not modify).
+
+8F: new file ccs-lib.js (library select/duplicates/folders); ccs-pos.js gained tunings + ukulele. Classic untouched.
