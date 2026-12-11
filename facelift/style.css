@@ -767,3 +767,7 @@ pre.layprint{font:14px/1.6 system-ui,sans-serif;white-space:pre-wrap;padding:18m
 .bslot span{width:18px;text-align:center}
 .bslot select{flex:1;min-width:0;height:38px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:16px;font-weight:700;padding:0 6px}
 .barslots{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.bslot{min-width:0}.bslot select{width:100%;text-overflow:ellipsis}
+
+#ptr{position:fixed;left:50%;top:calc(var(--sat,0px) + 64px);margin-left:-70px;width:140px;height:34px;border-radius:999px;background:var(--surface);color:var(--ink2);box-shadow:0 4px 16px rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;font-weight:800;z-index:70;transform:translateY(-60px);transition:transform .2s;pointer-events:none}
+#ptr.go{color:var(--accent)}#ptr.go i{transform:rotate(180deg)}#ptr i{transition:transform .2s}#ptr.spin i{animation:sysp .8s linear infinite}
+.swp .swbg button.ok{background:#16a34a}

@@ -72,12 +72,15 @@
       if (t.pitch) { A.busy = 'Shifting pitch…'; paint(); try { blob = await pitchRender(blob, t.pitch); } catch (e) { A.msg = 'Could not shift the pitch of this file.'; } A.busy = ''; }
       A.url = URL.createObjectURL(blob); el.src = A.url;
     }
+    { const sv = spGet(t.id); A.speed = sv >= .4 && sv <= 1.5 ? sv : 1; }
     A.el = el; applyRate(); el.addEventListener('timeupdate', onTime); el.addEventListener('ended', () => { A.playing = false; paint(); }); el.addEventListener('loadedmetadata', paint); el.addEventListener('pause', () => { paint(); mini(); }); el.addEventListener('play', () => { paint(); mini(); followKick(); });
     el.addEventListener('error', () => { A.msg = el.errMsg ? el.errMsg : t.kind === 'link' ? 'This link cannot be played here. Use a direct audio link, or attach the file.' : 'This file cannot be played on this device.'; paint(); });
     paint();
   }
   /* a pitch-shifted file is shorter/longer than the original; sc() converts original seconds to the rendered file's seconds */
   const sc = () => { const t = track(); return t && t.kind === 'file' && t.pitch ? Math.pow(2, -t.pitch / 12) : 1; };
+  const SPK = 'ccs_auspeed'; const spGet = id => { try { return (JSON.parse(localStorage.getItem(SPK) || '{}') || {})[id]; } catch (e) { return null; } };
+  const spSave = () => { const t = track(); if (!t) return; try { const o = JSON.parse(localStorage.getItem(SPK) || '{}') || {}; if (Math.abs(A.speed - 1) < .001) delete o[t.id]; else o[t.id] = A.speed; const ks = Object.keys(o); if (ks.length > 60) delete o[ks[0]]; localStorage.setItem(SPK, JSON.stringify(o)); } catch (e) {} };
   const applyRate = () => { if (A.el) A.el.playbackRate = A.speed * sc(); };
   function onTime() {
     const t = track(), e = A.el; if (!t || !e) return;
@@ -161,7 +164,7 @@
     else if (k === 'back') e.currentTime = Math.max(0, e.currentTime - 5 * sc());
     else if (k === 'fwd') e.currentTime = Math.min(e.duration || 1e9, e.currentTime + 5 * sc());
     if (A.follow && (k === 'back' || k === 'fwd' || k === 'stop')) followKick();
-    else if (k.startsWith('sp:')) { A.speed = +k.slice(3) / 100; applyRate(); paint(); }
+    else if (k.startsWith('sp:')) { A.speed = +k.slice(3) / 100; applyRate(); spSave(); paint(); }
     else if (k === 'ls') { patch(t.id, { start: +(e.currentTime / sc()).toFixed(2) }); paint(); }
     else if (k === 'le') { const o = +(e.currentTime / sc()).toFixed(2); patch(t.id, { end: o }); if ((t.start || 0) >= o) patch(t.id, { start: 0 }); paint(); }
     else if (k === 'lc') { patch(t.id, { start: 0, end: 0 }); paint(); }
@@ -280,14 +283,15 @@
     if (!el) { el = document.createElement('div'); el.id = 'aumini'; document.body.appendChild(el); }
     el.className = F.gigOn ? 'ingig' : ''; el.hidden = false;
     el.innerHTML = '<button data-aum="play" aria-label="Play or pause"><i class="fas fa-' + (e.paused ? 'play' : 'pause') + '"></i></button><span class="aut">' + fmt(e.currentTime / sc()) + '</span><span class="aun">' + esc(t.name) + '</span>' +
-      '<button data-aum="follow" class="' + (A.follow ? 'on' : '') + '" aria-label="Follow the chart"><i class="fas fa-location-crosshairs"></i></button><button data-aum="sp">' + Math.round(A.speed * 100) + '%</button><button data-aum="open" aria-label="Audio panel"><i class="fas fa-sliders"></i></button><button data-aum="x" aria-label="Close player"><i class="fas fa-xmark"></i></button>';
+      '<button data-aum="follow" class="' + (A.follow ? 'on' : '') + '" aria-label="Follow the chart"><i class="fas fa-location-crosshairs"></i></button><button data-aum="la" aria-label="Loop start here" data-tip="Loop start here">A</button><button data-aum="lb" aria-label="Loop end here" data-tip="Loop end here" class="' + (t.end > 0 ? 'on' : '') + '">B</button>' + (t.end > 0 ? '<button data-aum="lx" aria-label="Clear the loop" data-tip="Clear the loop"><i class="fas fa-xmark"></i></button>' : '') + '<button data-aum="sp">' + Math.round(A.speed * 100) + '%</button><button data-aum="open" aria-label="Audio panel"><i class="fas fa-sliders"></i></button><button data-aum="x" aria-label="Close player"><i class="fas fa-xmark"></i></button>';
   }
   setInterval(() => { const m = document.getElementById('aumini'); if (m && !m.hidden && A.el) { const s = m.querySelector('.aut'); if (s) s.textContent = fmt(A.el.currentTime / sc()); } }, 400);
   document.addEventListener('click', async ev => {
     const b = ev.target.closest('[data-aum]'); if (!b) return; ev.preventDefault(); const e = A.el; if (!e) return; const k = b.dataset.aum;
     if (k === 'play') { if (e.paused) { await startPlay(); } else e.pause(); mini(); }
     else if (k === 'follow') { toggleFollow(); }
-    else if (k === 'sp') { const L = [50, 60, 70, 80, 90, 100, 110], i = L.indexOf(Math.round(A.speed * 100)); A.speed = L[(i + 1) % L.length] / 100; applyRate(); mini(); }
+    else if (k === 'la' || k === 'lb' || k === 'lx') { const t = track(); if (!t) return; if (!canEd()) { F.toast('Only editors can set a loop.'); return; } const now = +(e.currentTime / sc()).toFixed(2); if (k === 'la') { patch(t.id, { start: now }); if (t.end > 0 && t.end <= now) patch(t.id, { end: 0 }); F.toast('Loop starts at ' + fmt(now)); } else if (k === 'lb') { patch(t.id, { end: now }); if ((t.start || 0) >= now) patch(t.id, { start: 0 }); F.toast('Loop ends at ' + fmt(now)); } else { patch(t.id, { end: 0 }); F.toast('Loop cleared'); } A.loopOn = true; mini(); }
+    else if (k === 'sp') { const L = [50, 60, 70, 80, 90, 100, 110], i = L.indexOf(Math.round(A.speed * 100)); A.speed = L[(i + 1) % L.length] / 100; applyRate(); spSave(); mini(); }
     else if (k === 'open') { open(); }
     else if (k === 'x') { stopEl(); clearHead(); mini(); }
   });
@@ -299,7 +303,8 @@
   /* a different song: stop the old track; keep the playhead alive across re-draws */
   (function () { const prev = F.onRender; let key = null; F.onRender = function () { if (prev) prev(); const c = F.S.cur, k = c ? (c.id || c.mode || '') + ':' + ((c.song && c.song.title) || '') : ''; if (key !== null && k !== key && A.el) { stopEl(); clearHead(); A.sel = null; } key = k; if (A.el && A.follow) followKick(); mini(); }; })();
   F.audioFollowing = () => !!(A.el && !A.el.paused && A.follow && tlGet());
-  F.audioSongChanged = () => { const sg = song(), k = sg ? (sg.title || '') + '|' + (sg.artist || '') : ''; if (A.songKey != null && A.songKey !== k && A.el) { stopEl(); clearHead(); A.sel = null; mini(); } A.songKey = k; };
+  F.audioSongChanged = () => { const sg = song(), k = sg ? (sg.title || '') + '|' + (sg.artist || '') : ''; const changed = A.songKey !== k; if (A.songKey != null && changed && A.el) { stopEl(); clearHead(); A.sel = null; mini(); } A.songKey = k;
+    if ((changed || !A.el) && F.gigOn && window.CCSSET.get().gigAudio && sg && Array.isArray(sg.audio) && sg.audio.length) { A.sel = sg.audio[0].id; A.msg = ''; load().then(() => { if (A.el && F.gigOn) startPlay(); }).catch(() => {}); } };
   /* Gig: load the song's first track straight into the mini player (no sheet) */
   async function quick() { const ts = tracks(); if (!ts.length) { F.toast && F.toast('No practice audio on this song yet. Add it from the chart (More → Practice audio).'); return; } if (!A.el) { A.sel = (ts.find(x => x.id === A.sel) || ts[0]).id; await load(); } if (!A.follow && tlGet()) { A.follow = true; try { localStorage.setItem('ccs_aufollow', '1'); } catch (x) {} } mini(); if (A.el && A.el.paused) await startPlay(); mini(); }
   F.audio = { open, quick, _A: A, _tl: () => tlGet() };

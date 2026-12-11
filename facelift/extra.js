@@ -361,8 +361,8 @@
   function nPaintList() {
     const box = $('#nList'); if (!box || !$('#sheetNotes.on')) return; const bars = nBars(); const me = S.user && S.user.uid; const owner = S.cur && S.cur.role === 'owner';
     const l = N.comments.filter(c => N.showRes || !c.resolved);
-    box.innerHTML = l.length ? l.map(c => '<div class="cmt' + (c.resolved ? ' done' : '') + '"><div class="cmh"><span class="art" style="width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:' + C.colorFor(c.uid) + ';color:#fff;font-size:10px;font-weight:800">' + esc(C.initials(c.name)) + '</span><b>' + esc(c.name) + '</b><small>' + esc(F.ago(c.ts)) + '</small></div>' +
-      (c.bid && bars[c.bid] ? '<button class="cmj" data-nt="jump" data-bid="' + esc(c.bid) + '">' + esc(bars[c.bid].sec) + ' · bar ' + bars[c.bid].n + '</button>' : '') + '<div class="cmt-t">' + esc(c.text) + '</div><div class="cma"><button data-nt="resolve" data-cid="' + esc(c.id) + '" data-v="' + (c.resolved ? '0' : '1') + '">' + (c.resolved ? 'Reopen' : 'Resolve') + '</button>' + (c.uid === me || owner ? '<button class="d" data-nt="delc" data-cid="' + esc(c.id) + '">Delete</button>' : '') + '</div></div>').join('') : '<div class="legend" style="text-align:center;padding:14px 0">No comments yet.</div>';
+    box.innerHTML = l.length ? l.map(c => '<div class="swp" data-swfull="1"><div class="swbg"><button class="ok" data-nt="resolve" data-cid="' + esc(c.id) + '" data-v="' + (c.resolved ? '0' : '1') + '"><i class="fas fa-' + (c.resolved ? 'rotate-left' : 'check') + '"></i> ' + (c.resolved ? 'Reopen' : 'Resolve') + '</button></div><div class="swfg"><div class="cmt' + (c.resolved ? ' done' : '') + '"><div class="cmh"><span class="art" style="width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:' + C.colorFor(c.uid) + ';color:#fff;font-size:10px;font-weight:800">' + esc(C.initials(c.name)) + '</span><b>' + esc(c.name) + '</b><small>' + esc(F.ago(c.ts)) + '</small></div>' +
+      (c.bid && bars[c.bid] ? '<button class="cmj" data-nt="jump" data-bid="' + esc(c.bid) + '">' + esc(bars[c.bid].sec) + ' · bar ' + bars[c.bid].n + '</button>' : '') + '<div class="cmt-t">' + esc(c.text) + '</div><div class="cma"><button data-nt="resolve" data-cid="' + esc(c.id) + '" data-v="' + (c.resolved ? '0' : '1') + '">' + (c.resolved ? 'Reopen' : 'Resolve') + '</button>' + (c.uid === me || owner ? '<button class="d" data-nt="delc" data-cid="' + esc(c.id) + '">Delete</button>' : '') + '</div></div></div></div>').join('') : '<div class="legend" style="text-align:center;padding:14px 0">No comments yet.</div>';
   }
   async function ntAct(d, t) {
     const f = fb(); const k = d.nt;
@@ -923,6 +923,7 @@
     if (!songs.length) { toast('No chart found in that.'); return; }
     if (S.user) {
       try { let id; const ids = []; for (const s of songs) { id = await F.createSong(C.ensureIds(s)); ids.push(id); }
+        const pf = F.__pendingPrefs; F.__pendingPrefs = null; if (pf && confirm('This backup also has your settings and top bar. Use them on this device?')) { try { if (pf.settings) Object.keys(pf.settings).forEach(k => window.CCSSET.set(k, pf.settings[k])); if (Array.isArray(pf.bar)) localStorage.setItem('ccs_bar', JSON.stringify(pf.bar)); F.barApply(); } catch (e) {} }
         const sets = F.__pendingSets; F.__pendingSets = null; let rebuilt = 0;
         if (sets && sets.length) { const nk = z => String(z || '').toLowerCase().replace(/\s+/g, ' ').trim(); const byTA = {}, byT = {}; songs.forEach((s, i) => { byTA[nk(s.title) + '|' + nk(s.artist)] = ids[i]; if (!byT[nk(s.title)]) byT[nk(s.title)] = ids[i]; });
           for (const sl of sets) { const items = []; for (const it of sl.items) { const sid = byTA[nk(it.title) + '|' + nk(it.artist)] || byT[nk(it.title)]; if (!sid) continue; const sg = songs[ids.indexOf(sid)] || {}; items.push(Object.assign({ id: C.ccsRid(), songId: sid, title: String(it.title || sg.title || 'Untitled').slice(0, 120), artist: String(it.artist || '').slice(0, 120), key: String(it.key || sg.key || '').slice(0, 10), tempo: '' }, it.capo != null ? { capo: it.capo } : {}, it.set ? { set: String(it.set).slice(0, 60) } : {}, it.note ? { note: String(it.note).slice(0, 200) } : {}, it.mins ? { mins: +it.mins || 0 } : {})); }
@@ -939,6 +940,7 @@
     opt = opt || {}; const io = IO(), I = window.CCSIMP, t = String(txt || ''); const bun = io.ccsParseBundle(t);
     if (bun) {
       const out = bun.songs.map(s => C.sanitizeSong(s, C.getFreshSong)).filter(Boolean);
+      if (bun.kind === 'backup' && bun.prefs && typeof bun.prefs === 'object') F.__pendingPrefs = bun.prefs;
       if (bun.kind === 'backup' && Array.isArray(bun.setlists)) F.__pendingSets = (F.__pendingSets || []).concat(bun.setlists.filter(l => l && Array.isArray(l.items)));
       else if (bun.kind === 'setlist' && bun.setlist) F.__pendingSets = (F.__pendingSets || []).concat([{ title: bun.setlist.title || 'Setlist', items: out.map(s => ({ title: s.title, artist: s.artist || '', key: s.key || '' })) }]);
       return out;
@@ -1073,6 +1075,7 @@
       '<div class="legend" style="padding:4px 12px 12px">Applies to Print, PDF, picture and setlist thumbnails. Chords land on the same beat as in the chart.</div></div>' +
       '<div class="card"><h3>Backup</h3><div class="kv"><span>All songs in one file</span><button class="chip" data-bk="make">Back up</button></div><div class="kv"><span>Restore from a backup</span><button class="chip" data-bk="restore">Choose file</button></div><div class="legend" style="padding:4px 12px 12px">Keep a copy somewhere safe (Files, iCloud, email). Restoring adds the songs back as copies; nothing is overwritten.</div></div>' +
       F.barHTML() + '<div class="card"><h3>Smart setlists</h3><div class="kv"><span>Automatic setlists from tags</span><button class="chip" data-st="smartSets:' + (st.smartSets ? 'off' : 'on') + '">' + (st.smartSets ? 'On' : 'Off') + '</button></div><div class="legend" style="padding:0 12px 8px">' + (st.smartSets ? 'Every tag gets a setlist (#Fest2026) that fills itself. A song with two tags appears in both lists. Songs you remove by hand stay out. Turning this off keeps the lists but stops them updating.' : 'Off: nothing is created automatically. The Setlist tab suggests lists from your tags and you decide.') + '</div></div>' +
+      '<div class="card"><h3>Audio in Gig</h3><div class="kv"><span>Play the song’s track when it opens</span><button class="chip" data-st="gigAudio:' + (st.gigAudio ? 'off' : 'on') + '">' + (st.gigAudio ? 'On' : 'Off') + '</button></div><div class="legend" style="padding:2px 12px 12px">When a song opens in Gig, its first audio track starts by itself (with the count-in if you use one). Off by default so nothing plays by surprise on stage. If the phone blocks it, tap play once.</div></div>' +
       '<div class="card"><h3>MIDI</h3><div class="kv"><span>Send program change in Gig</span><button class="chip" data-st="midiPC:' + (st.midiPC ? 'off' : 'on') + '">' + (st.midiPC ? 'On' : 'Off') + '</button></div>' + (st.midiPC ? (F.midiSupported() ? '<div class="chiprow" style="padding:0 12px 6px">' + (F.midiOuts().length ? F.midiOuts().map(o => '<button data-st="midiOut:' + encodeURIComponent(o.id) + '"' + (st.midiOut === o.id ? ' class="on"' : '') + '>' + esc(o.name) + '</button>').join('') : '') + '<button data-st="midiFind:x">Find MIDI devices</button></div>' : '<div class="legend" style="padding:0 12px 8px">This browser cannot send MIDI (Safari on iPhone and iPad cannot). Chrome on Mac or Android can.</div>') : '') + '<div class="legend" style="padding:0 12px 8px">Set a program number per song in Song details. When the song opens in Gig, it is sent to your keyboard, pedalboard or rig.</div></div>' +
       '<div class="card"><h3>Chord typing</h3><div class="kv"><span>Auto jump to next bar</span><button class="chip" data-st="autoJump:' + (st.autoJump ? 'off' : 'on') + '">' + (st.autoJump ? 'On' : 'Off') + '</button></div>' +
       '<div class="kv"><span>Wait before jumping</span><span class="chiprow" style="margin:0">' + chip('jumpDelay', 1, '1 s') + chip('jumpDelay', 2, '2 s') + chip('jumpDelay', 3, '3 s') + '</span></div>' +
@@ -1086,7 +1089,7 @@
     for (let i = 0; i < list.length; i++) { try { const sn = await songForThumb(list[i].id); if (sn) songs.push(C.ccsStrip(sn)); else miss.push(list[i].title); } catch (e) { miss.push(list[i].title); } if (i % 10 === 9) toast('Collecting… ' + (i + 1) + ' of ' + list.length); }
     if (!songs.length) { toast('Could not read your songs (offline?).'); return; }
     const sls = (L.lists || []).map(l => ({ title: l.title, items: (l.items || []).map(it => ({ title: it.title, artist: it.artist || '', key: it.key || '', ...(it.capo != null ? { capo: it.capo } : {}), set: it.set || '', note: it.note || '', mins: it.mins || 0 })) }));
-    const body = JSON.stringify({ ccs: 1, app: 'Chord Chart Studio', version: '12.0', kind: 'backup', exportedAt: new Date().toISOString(), songs, setlists: sls });
+    const body = JSON.stringify({ ccs: 1, app: 'Chord Chart Studio', version: '12.0', kind: 'backup', exportedAt: new Date().toISOString(), songs, setlists: sls, prefs: { settings: window.CCSSET.get(), bar: (function () { try { return JSON.parse(localStorage.getItem('ccs_bar')); } catch (e) { return null; } })() } });
     const d = new Date(); saveBlob('CCS_backup_' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.ccs', body, 'application/json');
     toast('Backed up ' + songs.length + ' song' + (songs.length === 1 ? '' : 's') + (miss.length ? ' · ' + miss.length + ' could not be read' : ''));
   }
@@ -1104,7 +1107,7 @@
   document.addEventListener('change', e => { if (e.target && e.target.id === 'tagIn') tagAddFromInput(); });
   function stAct(spec) {
     let [k, v] = spec.split(':'); const set = window.CCSSET.set; if (k === 'midiFind') { F.midiFind().then(() => { if (S.view === 'you') $('#v-you').innerHTML = F.youHTML(); }); return; } if (k === 'midiOut') v = decodeURIComponent(v);
-    if (k === 'barNums' || k === 'autoJump' || k === 'smartSets' || k === 'midiPC') set(k, v === 'on'); else if (k === 'jumpDelay') set(k, Number(v)); else set(k, v);
+    if (k === 'barNums' || k === 'autoJump' || k === 'smartSets' || k === 'midiPC' || k === 'gigAudio') set(k, v === 'on'); else if (k === 'jumpDelay') set(k, Number(v)); else set(k, v);
     for (const id in TH) delete TH[id];
     if (k === 'midiPC' && v === 'on' && F.midiSupported()) F.midiFind().then(() => { if (S.view === 'you') $('#v-you').innerHTML = F.youHTML(); });
     if (k === 'smartSets' && v === 'on') { F.smartSchedule(); toast('Smart setlists on'); }
@@ -1126,6 +1129,15 @@
     document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('[data-tip]')) e.preventDefault(); }, true);
     document.addEventListener('mouseover', e => { const el = e.target.closest && e.target.closest('[data-tip]'); clearTimeout(tm); if (!el) { return; } if (e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) return; tm = setTimeout(() => show(el), 350); });
     document.addEventListener('mouseout', e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) { clearTimeout(tm); hide(); } });
+  }
+  /* pull down at the top of the Library or Setlist tab to refresh */
+  { let y0 = 0, dy = 0, view = null, pt = null, busy = false;
+    const bar = () => { let b = document.getElementById('ptr'); if (!b) { b = document.createElement('div'); b.id = 'ptr'; b.innerHTML = '<i class="fas fa-arrow-down"></i><span>Pull to refresh</span>'; document.body.appendChild(b); } return b; };
+    const hideBar = () => { const b = document.getElementById('ptr'); if (b) { b.style.transform = 'translateY(-60px)'; b.classList.remove('go', 'spin'); } };
+    document.addEventListener('touchstart', e => { view = null; if (busy || e.touches.length !== 1) return; const v = e.target.closest && e.target.closest('#v-lib.on, #v-set.on, #v-lib.active, #v-set.active, .view.on'); if (!v || !/^v-(lib|set)$/.test(v.id) || v.scrollTop > 0 || e.target.closest('.sheet,.swp.open,input,select,textarea')) return; view = v; y0 = e.touches[0].clientY; dy = 0; }, { passive: true });
+    document.addEventListener('touchmove', e => { if (!view) return; dy = e.touches[0].clientY - y0; if (dy <= 8 || view.scrollTop > 0) { if (dy < 0) view = null; return; } const b = bar(); const p = Math.min(80, dy * .5); b.style.transform = 'translateY(' + (p - 46) + 'px)'; b.classList.toggle('go', dy > 130); b.querySelector('span').textContent = dy > 130 ? 'Release to refresh' : 'Pull to refresh'; }, { passive: true });
+    document.addEventListener('touchend', () => { if (!view) return; const go = dy > 130; view = null; const b = document.getElementById('ptr'); if (!b) return; if (!go) { hideBar(); return; } busy = true; b.classList.add('spin'); b.querySelector('span').textContent = 'Refreshing…'; b.style.transform = 'translateY(14px)';
+      try { if (F.subscribeLibrary) F.subscribeLibrary(); if (S.user) slSubscribe(); } catch (x) {} setTimeout(() => { busy = false; hideBar(); toast('Refreshed'); }, 900); });
   }
   F.quickShare = quickShare;
   F.ioSheet = ioSheet; F.textToSongs = textToSongs;
@@ -1262,6 +1274,6 @@
   }
   window.addEventListener('ccsuser', () => { slSubscribe(); handleLink(); handleSetlistLink(); });
 
-  Object.assign(F, { draftSheet, gigStart, libSheet, newSong: newSongSheet, lineSheet, barProps, onSetlistView: () => { paintSet(); }, gigOpen, youExtra, gigOn: false });
+  Object.assign(F, { gigClose, draftSheet, gigStart, libSheet, newSong: newSongSheet, lineSheet, barProps, onSetlistView: () => { paintSet(); }, gigOpen, youExtra, gigOn: false });
   if (S.user) { slSubscribe(); handleLink(); handleSetlistLink(); }
 })();

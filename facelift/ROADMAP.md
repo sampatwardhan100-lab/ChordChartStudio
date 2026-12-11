@@ -73,3 +73,8 @@ C. Audio: auto-play a song's track when it opens in Gig; A-B loop quick buttons;
 D. Layers and positions: alternate tunings (drop D, DADGAD), ukulele / bass shapes, jazz voicings, link a layer to an audio take, layer plan inside the booklet PDF.
 E. Library: duplicate finder and merge, bulk select (tags, add to setlist, delete), smart folders.
 F. Shipping: offline service worker and install prompt for the facelift, Android APK wrapper, then a plan to replace Classic with the facelift.
+
+## 8E (B and C from Next)
+- Pull to refresh in Library and Setlist; swipe a comment left to resolve; a tie at the end of a line now carries to the first chord of the next line (screen and PDF).
+- Backup file now carries settings and top bar (asked before applying on restore). Syncing them live between devices still needs a Firestore rule.
+- Audio: optional Settings → Audio in Gig (track starts when a song opens in Gig, off by default); A / B / clear loop buttons on the mini player; each track remembers its last speed. Tap tempo already works for online tracks (Sync with the chart).

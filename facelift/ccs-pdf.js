@@ -14,7 +14,7 @@
   // opts: { getChord(raw) -> display string, meta: string[] }
   function layout(song, opts) {
     opts = opts || {}; const gc = opts.getChord || (x => x); const pages = []; let ops, y; const style = opts.style || 'open', letter = opts.paper === 'letter', PW = 595 + (letter ? 17 : 0), PH = letter ? 792 : 842; pages.pw = PW; pages.ph = PH; let barNo = 0;
-    const newPage = () => { ops = []; pages.push(ops); y = MT; };
+    let tieCarry = false; const newPage = () => { ops = []; pages.push(ops); y = MT; tieCarry = false; };
     const T = (x, yy, s, sz, o) => ops.push(Object.assign({ t: 'text', x, y: yy, s: String(s), sz }, o || {}));
     const L = (x1, y1, x2, y2, w) => ops.push({ t: 'line', x1, y1, x2, y2, w: w || 1 });
     const D = (x, yy, r) => ops.push({ t: 'dot', x, y: yy, r: r || 1.6 });
@@ -63,13 +63,13 @@
             if (m) { parts.push([m[1], 15, 0]); if (m[2]) parts.push([m[2] === '#' ? '♯' : m[2] === 'b' ? '♭' : m[2], 10, -5]); if (m[3]) parts.push([m[3], 10, -5]); } else parts.push([disp, 15, 0]);
             let tot = parts.reduce((a, p) => a + mw(p[0], p[1], 1), 0); const nxt = slots.reduce((m, r2, k2) => { if (!r2 || k2 === k) return m; const pv2 = bar.pos && bar.pos[k2], f2 = pv2 != null ? Math.max(0, Math.min(0.97, pv2 / nb)) : k2 / slots.length; return f2 > fr ? Math.min(m, f2) : m; }, 1.0); const room = (bw - PADX * 2) * (nxt - fr); const fit = slots.length > 1 && tot > room - 3 ? Math.max(0.6, (room - 3) / tot) : 1; if (fit < 1) { parts.forEach(p => { p[1] = Math.round(p[1] * fit * 10) / 10; }); tot = parts.reduce((a, p) => a + mw(p[0], p[1], 1), 0); } let x = sx; const base0 = (top + bot) / 2 + 5;
             if (mods.indexOf('_H') >= 0 || mods.indexOf('_S') >= 0) { T(x - 1, base0 - 11, mods.indexOf('_H') >= 0 ? 'H' : 'S', 7, { bold: 1, align: 'r' }); }
-            if (tie) { arc(tie.x, Math.max(tie.x + 8, sx - 1), tie.y); tie = null; }
+            if (tie) { arc(tie.x, Math.max(tie.x + 8, sx - 1), tie.y); tie = null; } else if (tieCarry) { arc(Math.max(MX, sx - 18), sx - 1, base0 + 3); } tieCarry = false;
             parts.forEach(p => { T(x, base0 + p[2], p[0], p[1], { bold: 1, acc: /^[♯♭]$/.test(p[0]) ? 1 : 0 }); x += mw(p[0], p[1], 1); });
             if (mods.indexOf('.') >= 0) D(x + 3, base0 - 2, 1.4);
             if (mods.indexOf('_T') >= 0) tie = { x: x + 2, y: base0 + 3 };
           });
         });
-        if (tie) arc(tie.x, tie.x + 22, tie.y);
+        if (tie) { arc(tie.x, tie.x + 22, tie.y); tieCarry = true; } else tieCarry = false;
         y += ROW;
       });
       y += 10;

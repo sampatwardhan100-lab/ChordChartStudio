@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.8D';
+  const VERSION = '12.0.0-alpha.8E';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -760,6 +760,14 @@
       });
     });
   }
+  /* a tie on the last chord of a line carries on to the first chord of the next line: draw a short lead-in arc there */
+  const _drawTies = drawTies;
+  drawTies = function (root) {
+    _drawTies(root); const rows = [...(root || document).querySelectorAll('.row')];
+    rows.forEach((row, i) => { const nx = rows[i + 1]; if (!nx) return; const slots = [...row.querySelectorAll('.slot:not(.empty)')], last = slots[slots.length - 1]; if (!last || !last.querySelector('.cm.tie')) return;
+      const fs = nx.querySelector('.slot:not(.empty)'); const first = fs && (fs.querySelector('.cm') || fs); if (!first) return; const rr = nx.getBoundingClientRect(), b = first.getBoundingClientRect(), x2 = Math.max(14, b.left - rr.left - 1), x1 = Math.max(0, x2 - 22);
+      const el = document.createElement('i'); el.className = 'tiearc'; el.style.left = x1 + 'px'; el.style.width = (x2 - x1) + 'px'; el.style.top = (b.bottom - rr.top - 2) + 'px'; nx.appendChild(el); });
+  };
   window.addEventListener('resize', () => { try { drawTies(document); } catch (e) {} });
   function moveBar(dir, create) {
     const ids = allBids(); if (!ids.length) return; let i = ids.indexOf(S.sel); if (i < 0) i = dir > 0 ? -1 : 0; let n = i + dir;
@@ -1191,6 +1199,6 @@
     if (window.ccsFb || window.ccsFbFailed) start(); else { window.addEventListener('ccsfb', start, { once: true }); setTimeout(start, 6500); }
   }
   window.__ccsFacelift = { S, VERSION };
-  window.__fl = Object.assign(window.__fl || {}, { openBarSheet, drawTies, backErase, viewTr, setViewTr, capoMode, capoNum, paintLists, allTags, hasPos, beatsOf, slotFrac, vwNote, barEdges, edgeType, S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, vwChord, fmtView, vwActive, vwSave, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
+  window.__fl = Object.assign(window.__fl || {}, { subscribeLibrary, openBarSheet, drawTies, backErase, viewTr, setViewTr, capoMode, capoNum, paintLists, allTags, hasPos, beatsOf, slotFrac, vwNote, barEdges, edgeType, S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, vwChord, fmtView, vwActive, vwSave, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
   boot();
 })();
