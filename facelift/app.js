@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.8Q';
+  const VERSION = '12.0.0-alpha.8R';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -395,8 +395,11 @@
   }
   const _pv = new WeakMap(); const prevRT = b => _pv.get(b);
   /* capo line under the key/tempo row: choose how the capo shows and what it means for the key */
+  /* the capo chord-mode chips only show for 2 s after the capo is changed (or a chip is tapped), then get out of the way */
+  let capoUntil = 0, capoT = 0;
+  function capoShow() { capoUntil = Date.now() + 2000; clearTimeout(capoT); capoT = setTimeout(() => { capoUntil = 0; document.querySelectorAll('.capoline').forEach(e => e.remove()); }, 2050); }
   function capoLine(s) {
-    const n = Number(s.capo) || 0; if (!n) return ''; const lab = capoMode(s) === 'label', M = window.CCSM, key = s.key || '';
+    const n = Number(s.capo) || 0; if (!n || Date.now() >= capoUntil) return ''; const lab = capoMode(s) === 'label', M = window.CCSM, key = s.key || '';
     const tk = (k, d) => { try { return k && M && M.ccsTransposeKey ? M.ccsTransposeKey(k, d) : ''; } catch (e) { return ''; } };
     const info = lab ? 'Chords stay as written' + (key ? ' (' + key + ') and sound in ' + tk(key, n) : '') + '. Capo ' + n + ' is only a reminder.' : 'Chords change to capo shapes' + (key ? ': the written key ' + key + ' is played as ' + tk(key, -n) + ' shapes' : '') + '.';
     const b = (v, l) => '<button data-cm="' + v + '"' + ((lab ? 'label' : 'shapes') === v ? ' class="on"' : '') + '>' + l + '</button>';
@@ -1137,7 +1140,7 @@
     const t = e.target; if (t.id === 'sortSel') { S.sort = t.value; try { localStorage.setItem('ccs_sort', S.sort); } catch (x) {} paintLists(); return; }
     if (!t.dataset) return;
     if (t.dataset.fld === 'midiPg' || t.dataset.fld === 'midiCh') { const v = parseInt(t.value, 10), isP = t.dataset.fld === 'midiPg'; mutate(s => { const m = Object.assign({}, s.midiPC || {}); if (isP) { if (v >= 0 && v <= 127) m.prog = v; else delete m.prog; } else { if (v >= 1 && v <= 16) m.ch = v; else delete m.ch; } if (m.prog == null) delete s.midiPC; else s.midiPC = { prog: m.prog, ch: m.ch || 1 }; }); return; }
-    if (t.dataset.fld) { const k = t.dataset.fld; mutate(s => { s[k] = k === 'title' ? t.value.toUpperCase() : k === 'capo' ? (Number(t.value) || 0) : t.value; }); }
+    if (t.dataset.fld) { const k = t.dataset.fld; if (k === 'capo') capoShow(); mutate(s => { s[k] = k === 'title' ? t.value.toUpperCase() : k === 'capo' ? (Number(t.value) || 0) : t.value; }); }
     else if (t.dataset.secname != null) { const si = +t.dataset.secname; mutate(s => { if (s.sections[si]) s.sections[si].name = t.value; }); }
   });
   document.addEventListener('keydown', e => {
@@ -1223,6 +1226,6 @@
     if (window.ccsFb || window.ccsFbFailed) start(); else { window.addEventListener('ccsfb', start, { once: true }); setTimeout(start, 6500); }
   }
   window.__ccsFacelift = { S, VERSION };
-  window.__fl = Object.assign(window.__fl || {}, { subscribeLibrary, openBarSheet, drawTies, backErase, viewTr, setViewTr, capoMode, capoNum, paintLists, allTags, hasPos, beatsOf, slotFrac, vwNote, barEdges, edgeType, S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, vwChord, fmtView, vwActive, vwSave, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
+  window.__fl = Object.assign(window.__fl || {}, { capoShow, subscribeLibrary, openBarSheet, drawTies, backErase, viewTr, setViewTr, capoMode, capoNum, paintLists, allTags, hasPos, beatsOf, slotFrac, vwNote, barEdges, edgeType, S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, vwChord, fmtView, vwActive, vwSave, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
   boot();
 })();

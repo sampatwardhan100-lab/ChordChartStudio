@@ -1148,7 +1148,7 @@
     if (d.io && t.tagName === 'BUTTON') { ioAct(d.io); return true; }
     if (d.qs && t.tagName === 'BUTTON') { qsAct(d.qs); return true; }
     if (d.st && t.tagName === 'BUTTON') { stAct(d.st); return true; }
-    if (d.cm != null && t.tagName === 'BUTTON') { if (!F.canEdit()) return true; F.mutate(s => { if (d.cm) s.capoMode = d.cm; else delete s.capoMode; }); F.render(); if ($('#sheetView.on')) viewSheet(); else if ($('#sheetInfo.on')) { const h = $('#capoModeBox'); if (h) h.innerHTML = F.capoChips(F.S.cur.song); } return true; }
+    if (d.cm != null && t.tagName === 'BUTTON') { if (!F.canEdit()) return true; if (F.capoShow) F.capoShow(); F.mutate(s => { if (d.cm) s.capoMode = d.cm; else delete s.capoMode; }); F.render(); if ($('#sheetView.on')) viewSheet(); else if ($('#sheetInfo.on')) { const h = $('#capoModeBox'); if (h) h.innerHTML = F.capoChips(F.S.cur.song); } return true; }
     if (d.tagrm != null && t.tagName === 'BUTTON') { tagSet(c => c.filter(x => x.toLowerCase() !== d.tagrm.toLowerCase())); return true; }
     if (d.tagadd != null && t.tagName === 'BUTTON') { tagSet(c => c.concat([d.tagadd])); return true; }
     if (d.tg) { if (d.tg === 'addset') addManySheet(); else if (d.tg === 'play') playMany(); return true; }
