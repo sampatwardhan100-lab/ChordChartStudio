@@ -301,12 +301,16 @@
     const st = window.CCSSET.get(), r = window.CCSSET.resolve(st);
     const sw = (kind, h, lab) => '<button data-cc="' + kind + ':' + h + '" style="--sw:' + h + '" class="' + (r[kind === 'accent' ? 'accent' : 'bg'] === h ? 'on' : '') + '" aria-label="' + esc(lab) + '" aria-pressed="' + (r[kind === 'accent' ? 'accent' : 'bg'] === h) + '"></button>';
     const wheel = (kind, val) => '<label class="wheel" aria-label="Pick any colour"><input type="color" data-cw="' + kind + '" value="' + val + '"><span>Wheel</span></label>';
-    return '<div class="kv skinrow"><span>Presets <small class="dim">one tap sets accent and background</small></span><span class="presets" role="group" aria-label="Colour presets">' +
+    const nm = r.custom ? 'Your own colours' : r.preset[1], open = LS_open();
+    return '<details class="cdrop" data-cdrop="1"' + (open ? ' open' : '') + '><summary><i class="cdot" style="background:linear-gradient(135deg,' + r.accent + ' 0 50%,' + r.bg + ' 50% 100%)"></i><span>Colours</span><b>' + esc(nm) + '</b></summary>' +
+      '<div class="kv skinrow"><span>Presets <small class="dim">one tap sets accent and background</small></span><span class="presets" role="group" aria-label="Colour presets">' +
       window.CCSSET.PRESETS.map(p => '<button data-cc="preset:' + p[0] + '" class="' + (!r.custom && r.preset[0] === p[0] ? 'on' : '') + '" aria-pressed="' + (!r.custom && r.preset[0] === p[0]) + '"><i style="background:linear-gradient(135deg,' + p[2] + ' 0 50%,' + p[3] + ' 50% 100%)"></i><b>' + p[1] + '</b></button>').join('') + '</span></div>' +
       '<div class="kv skinrow"><span>Accent colour <small class="dim">buttons, highlights, selected items</small></span><span class="skins" role="group" aria-label="Accent colour">' + ACC.map(h => sw('accent', h, 'Accent ' + h)).join('') + wheel('accent', r.accent) + '</span></div>' +
       '<div class="kv skinrow"><span>Background colour <small class="dim">dark mode uses a deep shade of it</small></span><span class="skins" role="group" aria-label="Background colour">' + BGS.map(b => sw('bg', b[0], b[1])).join('') + wheel('bg', r.bg) + '</span></div>' +
-      '<div class="kv"><span>' + (r.custom ? 'Using your own colours' : 'Using the ' + esc(r.preset[1]) + ' preset') + '</span>' + (r.custom ? '<button class="chip" data-cc="reset:1">Back to preset</button>' : '') + '</div>';
+      '<div class="kv"><span>' + (r.custom ? 'Using your own colours' : 'Using the ' + esc(r.preset[1]) + ' preset') + '</span>' + (r.custom ? '<button class="chip" data-cc="reset:1">Back to preset</button>' : '') + '</div></details>';
   };
+  const LS_open = () => { try { return localStorage.getItem('ccs_cdrop') === '1'; } catch (e) { return false; } };
+  document.addEventListener('toggle', e => { const d = e.target; if (d && d.dataset && d.dataset.cdrop) { try { localStorage.setItem('ccs_cdrop', d.open ? '1' : '0'); } catch (x) {} } }, true);
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-cc]'); if (!b) return; const [k, v] = b.dataset.cc.split(':'), set = window.CCSSET.set;
     if (k === 'preset') { set('accent', ''); set('bgc', ''); set('skin', v); }

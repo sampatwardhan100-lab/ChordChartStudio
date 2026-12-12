@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.8S';
+  const VERSION = '12.0.0-alpha.8U';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -585,7 +585,7 @@
     if (u) h += '<div class="kv"><span>Name</span><b>' + esc(C.userLabel(u)) + '</b></div><div class="kv"><span>Email</span><b>' + esc(u.email || '') + '</b></div><div style="padding:10px"><button class="btn alt" data-signout="1">Sign out</button></div>';
     else h += '<div style="padding:12px"><p style="margin:0 0 10px;color:var(--ink2)">You are using a draft on this device. Sign in to keep songs in the cloud and share them.</p><button class="btn" data-goauth="1">Sign in or create account</button></div>';
     h += '</div>' + (window.__fl.settingsHTML ? window.__fl.settingsHTML() : '') + '<div class="card"><h3>Editing</h3><div class="kv"><span>Open chord keypad when I tap a bar</span><button class="chip" data-act="autokeys">' + (S.autoKeys ? 'On' : 'Off') + '</button></div></div>' + (window.__fl.youExtra ? window.__fl.youExtra() : '');
-    h += '<div class="card"><h3>App &amp; help</h3><div class="actions" style="grid-template-columns:repeat(2,1fr);padding:8px"><button data-pwa="1"><i class="fas fa-download"></i><span>Install app</span></button><button data-dg="open"><i class="fas fa-bug"></i><span>Diagnostics</span></button></div><div class="kv"><span>Version</span><b>' + VERSION + '</b></div><div style="padding:10px"><a class="lnk" href="../">Open the full Classic app</a></div></div>';
+    h += '<div class="card"><h3>App &amp; help</h3><div class="actions" style="grid-template-columns:repeat(3,1fr);padding:8px 8px 0"><button data-help="guide"><i class="fas fa-circle-question"></i><span>Help &amp; guide</span></button><button data-help="new"><i class="fas fa-star"></i><span>What&#39;s new</span></button><button data-help="tour"><i class="fas fa-route"></i><span>Take the tour</span></button></div><div class="actions" style="grid-template-columns:repeat(2,1fr);padding:8px"><button data-pwa="1"><i class="fas fa-download"></i><span>Install app</span></button><button data-dg="open"><i class="fas fa-bug"></i><span>Diagnostics</span></button></div><div class="kv"><span>Version</span><b>' + VERSION + '</b></div><div style="padding:10px"><a class="lnk" href="../">Open the full Classic app</a></div></div>';
     return window.__fl.groupSettings ? window.__fl.groupSettings(h) : h;
   }
   function soonHTML(name, stage, what) {
@@ -989,7 +989,7 @@
       H('Share &amp; perform') + B('data-act="download"', 'file-export', 'Download &amp; import') + B('data-act="share"', 'share-nodes', 'Share') + B('data-act="gig"', 'guitar', 'Gig mode') + B('data-aud="1"', 'file-audio', 'Practice audio') +
       H('Chart tools') + B('data-act="keys"', 'keyboard', 'Chords') + B('data-act="props"', 'sliders', 'Bar options', edit) + B('data-vw="open"', 'eye', 'View') + B('data-pr="open"', 'stopwatch', 'Practice') + B('data-pos="open"', 'hand-point-up', 'Chord positions') + B('data-lay="open"', 'layer-group', 'Layering planner') +
       B('data-act="ink"', 'pencil', 'Pencil ' + (S.ink.on ? 'on' : 'off'), edit + (S.ink.on ? ' class="on"' : '')) + B('data-act="midi"', 'plug', S.midi.on ? 'MIDI ' + (S.midi.status === 'listening' ? 'on' : S.midi.status) : 'MIDI off', edit + (S.midi.on ? ' class="on"' : '')) +
-      '<button class="mgset" data-goview="you" style="grid-column:1/-1"><i class="fas fa-gear"></i><span>Settings, install, diagnostics</span></button><div class="legend" style="grid-column:1/-1;text-align:center;margin:2px 0 0">Facelift ' + VERSION + '</div>';
+      '<button data-help="guide"><i class="fas fa-circle-question"></i><span>Help &amp; guide</span></button><button data-help="new"><i class="fas fa-star"></i><span>What&#39;s new</span></button><button class="mgset" data-goview="you" style="grid-column:1/-1"><i class="fas fa-gear"></i><span>Settings, install, diagnostics</span></button><div class="legend" style="grid-column:1/-1;text-align:center;margin:2px 0 0">Facelift ' + VERSION + '</div>';
     openSheet('#sheetMore');
   }
   async function doAct(a) {

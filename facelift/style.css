@@ -856,3 +856,23 @@ body.noright #right{display:none!important}
 }
 body.solo main{grid-template-columns:minmax(0,1fr)!important}
 body.solo #left,body.solo #right{display:none!important}
+
+details.cdrop{border-top:1px solid var(--line)}
+details.cdrop>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 14px;min-height:48px;font-weight:700;cursor:pointer}
+details.cdrop>summary::-webkit-details-marker{display:none}
+details.cdrop>summary b{margin-left:auto;font-size:12px;font-weight:600;color:var(--ink2)}
+details.cdrop>summary::after{content:'\203A';font-size:20px;color:var(--ink3);transform:rotate(90deg);transition:transform .15s}
+details.cdrop[open]>summary::after{transform:rotate(-90deg)}
+.cdot{width:22px;height:22px;border-radius:50%;box-shadow:0 0 0 1.5px var(--line);flex:none}
+.hlp{border-bottom:1px solid var(--line)}
+.hlp summary{padding:13px 4px;font-weight:700;cursor:pointer;min-height:44px}
+.hlp ul,.hlp-n ul{margin:0 0 12px;padding-left:20px;color:var(--ink2);font-size:14px;line-height:1.5}
+.hlp-n{margin:0 0 14px}.hlp-n h4{margin:0 0 4px;font-size:15px}.hlp-n h4 em{font-style:normal;font-size:10px;font-weight:800;background:var(--accent);color:var(--accent-ink);border-radius:99px;padding:2px 7px;margin-left:6px;vertical-align:middle}
+.tour{text-align:center;padding:10px 6px 4px}.tour .tic{width:64px;height:64px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:26px;margin:4px auto 12px}
+.tour h2{margin:0 0 8px}.tour p{color:var(--ink2);font-size:15px;line-height:1.5;margin:0 auto 14px;max-width:420px}
+.tdots{display:flex;gap:6px;justify-content:center;margin-bottom:14px}.tdots i{width:7px;height:7px;border-radius:50%;background:var(--line)}.tdots i.on{background:var(--accent);width:18px;border-radius:9px}
+[data-v=you].hasnew,[data-help=new].hasnew{position:relative}
+[data-v=you].hasnew::after,[data-help=new].hasnew::after{content:'';position:absolute;top:6px;right:calc(50% - 20px);width:9px;height:9px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 2px var(--surface)}
+.actions.tact button{min-height:50px;flex-direction:row;align-items:center;justify-content:center;font-size:15px;font-weight:800}
+.actions.tact button span{font-size:15px}
+.actions.tact button.p{background:var(--accent);color:var(--accent-ink)}

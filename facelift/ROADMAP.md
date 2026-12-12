@@ -118,5 +118,5 @@ Settings → Controls & devices → Swipe actions now covers four places, left a
 ## 8Q — settings sync + capo label
 Settings sync across devices (ccs_users/<uid>, needs the second rule in FIRESTORE_RULES_NOTE.md; shows "Waiting for one database rule" until then). Synced: ccs_set, ccs_bar, ccs_folders, ccs_tuning, ccs_posjazz. Last change wins; device B applies and reloads once. Setlist capo chip now reads "Capo" + number or "none", no icon.
 
-## 8T
-Presets re-tuned (distinct backgrounds, tinted surfaces, dark shades follow accent+background; thumbnails = real colours). Side panes only on the Chart view (Library/Setlists/Settings show the centre pane only). Left library pane collapsible (button, edge tab, swipe) like the right one. Time signature hugs the bar edge at any size.
+## 8U
+Colours in a dropdown (Settings > Look); Help & guide (searchable), first-time tour (new users only), What's new with a red dot after updates (ccs-help.js). Update NEWS in ccs-help.js each release.
