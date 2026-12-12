@@ -118,5 +118,5 @@ Settings → Controls & devices → Swipe actions now covers four places, left a
 ## 8Q — settings sync + capo label
 Settings sync across devices (ccs_users/<uid>, needs the second rule in FIRESTORE_RULES_NOTE.md; shows "Waiting for one database rule" until then). Synced: ccs_set, ccs_bar, ccs_folders, ccs_tuning, ccs_posjazz. Last change wins; device B applies and reloads once. Setlist capo chip now reads "Capo" + number or "none", no icon.
 
-## 8R
-Capo chord-mode chips (Change chords / Same chords) show only for 2 s after choosing a capo or tapping a chip, then disappear; they are still in the View sheet.
+## 8S
+Colour themes: 14 presets (accent+background pairs), own Accent colour and own Background colour (swatches + colour wheel), Back to preset. Dark mode derives a lighter accent and a deep tint of the chosen background. Stored in ccs_set (accent, bgc) so it syncs with the rest.

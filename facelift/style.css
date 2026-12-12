@@ -789,27 +789,6 @@ pre.layprint{font:14px/1.6 system-ui,sans-serif;white-space:pre-wrap;padding:18m
 .foldrow.recent .rl{font-size:12px;font-weight:700;opacity:.6;align-self:center;padding:0 4px}
 
 /* ---- skins (Settings -> Appearance -> Skin) ---- */
-html[data-skin=violet] body{--accent:#7c3aed;--accent-soft:#ede9fe;--bg:#f1eef9}
-html[data-skin=violet] body.dark{--accent:#7c3aed;--accent-soft:#4c1d95;--seld:#4c1d95;--bg:#07050d;--surface:#150f26;--line:#2a1f47}
-html[data-skin=violet] body.dark .paper{border-color:#2a1f47}
-html[data-skin=teal] body{--accent:#0f766e;--accent-soft:#ccfbf1;--bg:#ecf4f3}
-html[data-skin=teal] body.dark{--accent:#0d9488;--accent-soft:#115e59;--seld:#115e59;--bg:#04090a;--surface:#0b1a1b;--line:#164042}
-html[data-skin=teal] body.dark .paper{border-color:#164042}
-html[data-skin=rose] body{--accent:#e11d48;--accent-soft:#ffe4e6;--bg:#f8eef0}
-html[data-skin=rose] body.dark{--accent:#e11d48;--accent-soft:#881337;--seld:#881337;--bg:#0b0508;--surface:#1f0d13;--line:#3f1822}
-html[data-skin=rose] body.dark .paper{border-color:#3f1822}
-html[data-skin=amber] body{--accent:#b45309;--accent-soft:#fef3c7;--bg:#f7f3ea}
-html[data-skin=amber] body.dark{--accent:#b45309;--accent-soft:#78350f;--seld:#78350f;--bg:#0a0804;--surface:#1c1507;--line:#3a2c10}
-html[data-skin=amber] body.dark .paper{border-color:#3a2c10}
-html[data-skin=forest] body{--accent:#15803d;--accent-soft:#dcfce7;--bg:#eef3ee}
-html[data-skin=forest] body.dark{--accent:#16a34a;--accent-soft:#14532d;--seld:#14532d;--bg:#040a05;--surface:#0c1a10;--line:#173a22}
-html[data-skin=forest] body.dark .paper{border-color:#173a22}
-html[data-skin=graphite] body{--accent:#475569;--accent-soft:#e2e8f0;--bg:#eceff1}
-html[data-skin=graphite] body.dark{--accent:#64748b;--accent-soft:#334155;--seld:#334155;--bg:#050505;--surface:#121212;--line:#262626}
-html[data-skin=graphite] body.dark .paper{border-color:#262626}
-html[data-skin=sunset] body{--accent:#c2410c;--accent-soft:#ffedd5;--bg:#f8f0ea}
-html[data-skin=sunset] body.dark{--accent:#c2410c;--accent-soft:#7c2d12;--seld:#7c2d12;--bg:#0a0604;--surface:#1d1009;--line:#3d2112}
-html[data-skin=sunset] body.dark .paper{border-color:#3d2112}
 html[data-skin] body.dark .bar.rsel{background:color-mix(in srgb,var(--seld,#1e3a8a) 70%,transparent)}
 .skins{display:flex;flex-wrap:wrap;gap:10px;padding:4px 0 2px}
 .skins button{width:44px;height:44px;border-radius:50%;border:3px solid transparent;background:var(--sw);box-shadow:0 0 0 1.5px var(--line);position:relative}
@@ -853,3 +832,17 @@ body.noright #right{display:none!important}
 .item .art.th .ltr{color:#1e3a8a;font-weight:800;font-size:18px}
 
 .slrow .capochip .capow{font-weight:800;letter-spacing:.02em}
+
+.skinrow small.dim{display:block;font-weight:500;font-size:11px;color:var(--ink3);margin-top:1px}
+.presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;width:100%}
+.presets button{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:12px;background:var(--bg);border:2px solid transparent;text-align:left;min-height:44px}
+.presets button i{width:26px;height:26px;border-radius:50%;flex:none;box-shadow:0 0 0 1.5px var(--line)}
+.presets button b{font-size:12px;font-weight:700;color:var(--ink)}
+.presets button.on{border-color:var(--accent);background:var(--accent-soft)}
+.skins .wheel{position:relative;width:44px;height:44px;border-radius:50%;background:conic-gradient(#f43f5e,#f59e0b,#eab308,#22c55e,#06b6d4,#3b82f6,#a855f7,#f43f5e);box-shadow:0 0 0 1.5px var(--line);display:grid;place-items:center;cursor:pointer;overflow:hidden}
+.skins .wheel input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+.skins .wheel span{font-size:9px;font-weight:800;color:#fff;text-shadow:0 0 3px #000;pointer-events:none}
+.presets button{min-width:0;gap:6px;padding:7px 6px}
+.presets button b{font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.skins button[data-cc^="bg"].on::after{color:var(--accent);text-shadow:none}
+.skins button[data-cc^="bg"].on{box-shadow:0 0 0 3px var(--accent)}

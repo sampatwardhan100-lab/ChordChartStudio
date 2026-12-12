@@ -294,5 +294,27 @@
     const line = !who ? 'Sign in to sync your settings.' : m.off ? 'Off. This device keeps its own settings.' : m.st === 'rule' ? 'Waiting for one database rule. See FIRESTORE_RULES_NOTE.md. Your settings are kept on this device meanwhile.' : m.st === 'err' ? 'Could not reach the cloud. It will try again.' : m.st === 'ok' ? 'In sync · ' + ago : 'Not synced yet.';
     return '<div class="card"><h3>Sync across devices</h3><div class="kv"><span>Sync my settings</span><button class="chip" data-lib="syncoff">' + (m.off ? 'Off' : 'On') + '</button></div><div class="legend" style="padding:0 12px 6px">Theme, skin, top bar, folders, swipe actions, tuning and the other settings follow you to your other phones and iPads. Not synced: the panel position, thumbnails and drafts.</div><div class="kv"><span>' + esc(line) + '</span>' + (who && !m.off ? '<button class="chip" data-lib="syncnow">Sync now</button>' : '') + '</div></div>';
   }
+  /* ------------------------------------------------------------ colour themes UI: presets + own accent + own background */
+  const ACC = ['#2563eb', '#1e40af', '#7c3aed', '#c026d3', '#e11d48', '#ea580c', '#d97706', '#a8791c', '#16a34a', '#047857', '#0d9488', '#0891b2', '#475569', '#111827'];
+  const BGS = [['#eef0f4', 'Cloud'], ['#f6f1e6', 'Ivory'], ['#f7f3ea', 'Sand'], ['#f8eef0', 'Blush'], ['#f1eef9', 'Lavender'], ['#edf0f8', 'Sky'], ['#ecf4f3', 'Mist'], ['#eef3ee', 'Sage'], ['#f0f0f0', 'Silver'], ['#ffffff', 'White']];
+  F.themeUI = function () {
+    const st = window.CCSSET.get(), r = window.CCSSET.resolve(st);
+    const sw = (kind, h, lab) => '<button data-cc="' + kind + ':' + h + '" style="--sw:' + h + '" class="' + (r[kind === 'accent' ? 'accent' : 'bg'] === h ? 'on' : '') + '" aria-label="' + esc(lab) + '" aria-pressed="' + (r[kind === 'accent' ? 'accent' : 'bg'] === h) + '"></button>';
+    const wheel = (kind, val) => '<label class="wheel" aria-label="Pick any colour"><input type="color" data-cw="' + kind + '" value="' + val + '"><span>Wheel</span></label>';
+    return '<div class="kv skinrow"><span>Presets <small class="dim">one tap sets accent and background</small></span><span class="presets" role="group" aria-label="Colour presets">' +
+      window.CCSSET.PRESETS.map(p => '<button data-cc="preset:' + p[0] + '" class="' + (!r.custom && r.preset[0] === p[0] ? 'on' : '') + '" aria-pressed="' + (!r.custom && r.preset[0] === p[0]) + '"><i style="background:linear-gradient(135deg,' + p[2] + ' 0 50%,' + p[3] + ' 50% 100%)"></i><b>' + p[1] + '</b></button>').join('') + '</span></div>' +
+      '<div class="kv skinrow"><span>Accent colour <small class="dim">buttons, highlights, selected items</small></span><span class="skins" role="group" aria-label="Accent colour">' + ACC.map(h => sw('accent', h, 'Accent ' + h)).join('') + wheel('accent', r.accent) + '</span></div>' +
+      '<div class="kv skinrow"><span>Background colour <small class="dim">dark mode uses a deep shade of it</small></span><span class="skins" role="group" aria-label="Background colour">' + BGS.map(b => sw('bg', b[0], b[1])).join('') + wheel('bg', r.bg) + '</span></div>' +
+      '<div class="kv"><span>' + (r.custom ? 'Using your own colours' : 'Using the ' + esc(r.preset[1]) + ' preset') + '</span>' + (r.custom ? '<button class="chip" data-cc="reset:1">Back to preset</button>' : '') + '</div>';
+  };
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-cc]'); if (!b) return; const [k, v] = b.dataset.cc.split(':'), set = window.CCSSET.set;
+    if (k === 'preset') { set('accent', ''); set('bgc', ''); set('skin', v); }
+    else if (k === 'accent') set('accent', v); else if (k === 'bg') set('bgc', v);
+    else if (k === 'reset') { set('accent', ''); set('bgc', ''); }
+    if (S.view === 'you') $('#v-you').innerHTML = F.youHTML();
+  });
+  document.addEventListener('input', e => { const t = e.target; if (t && t.dataset && t.dataset.cw && window.CCSSET.HEX.test(t.value)) window.CCSSET.set(t.dataset.cw === 'accent' ? 'accent' : 'bgc', t.value.toLowerCase()); });
+  document.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.cw && S.view === 'you') $('#v-you').innerHTML = F.youHTML(); });
   F.__lib = { groups, norm, lsGet, lsSet, FK };
 })();
