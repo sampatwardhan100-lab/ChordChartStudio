@@ -296,7 +296,7 @@
   }
   /* ------------------------------------------------------------ colour themes UI: presets + own accent + own background */
   const ACC = ['#2563eb', '#1e40af', '#7c3aed', '#c026d3', '#e11d48', '#ea580c', '#d97706', '#a8791c', '#16a34a', '#047857', '#0d9488', '#0891b2', '#475569', '#111827'];
-  const BGS = [['#eef0f4', 'Cloud'], ['#f6f1e6', 'Ivory'], ['#f7f3ea', 'Sand'], ['#f8eef0', 'Blush'], ['#f1eef9', 'Lavender'], ['#edf0f8', 'Sky'], ['#ecf4f3', 'Mist'], ['#eef3ee', 'Sage'], ['#f0f0f0', 'Silver'], ['#ffffff', 'White']];
+  const BGS = [['#e1e9f7', 'Sky'], ['#e7defa', 'Lavender'], ['#efdcf3', 'Orchid'], ['#fbdfe6', 'Blush'], ['#f4e0d3', 'Clay'], ['#f6e8c8', 'Sand'], ['#f1e6c4', 'Ivory'], ['#dbebdc', 'Sage'], ['#d2ebe8', 'Mist'], ['#dfe3e9', 'Cloud'], ['#eef0f4', 'Light'], ['#ffffff', 'White']];
   F.themeUI = function () {
     const st = window.CCSSET.get(), r = window.CCSSET.resolve(st);
     const sw = (kind, h, lab) => '<button data-cc="' + kind + ':' + h + '" style="--sw:' + h + '" class="' + (r[kind === 'accent' ? 'accent' : 'bg'] === h ? 'on' : '') + '" aria-label="' + esc(lab) + '" aria-pressed="' + (r[kind === 'accent' ? 'accent' : 'bg'] === h) + '"></button>';

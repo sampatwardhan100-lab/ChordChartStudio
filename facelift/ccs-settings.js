@@ -9,7 +9,7 @@
   const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
   /* ---- colour themes: a preset is just an (accent, background) pair; the user can override either one on its own ---- */
-  const PRESETS = [['ocean', 'Ocean', '#2563eb', '#eef0f4'], ['sapphire', 'Sapphire', '#1e40af', '#edf0f8'], ['violet', 'Violet', '#7c3aed', '#f1eef9'], ['plum', 'Plum', '#7e2a8c', '#f5eef6'], ['rose', 'Rose', '#e11d48', '#f8eef0'], ['copper', 'Copper', '#b4532a', '#f7eee8'], ['sunset', 'Sunset', '#c2410c', '#f8f0ea'], ['amber', 'Amber', '#b45309', '#f7f3ea'], ['gold', 'Gold', '#a8791c', '#f6f1e6'], ['forest', 'Forest', '#15803d', '#eef3ee'], ['emerald', 'Emerald', '#047857', '#ebf4f0'], ['teal', 'Teal', '#0f766e', '#ecf4f3'], ['graphite', 'Graphite', '#475569', '#eceff1'], ['onyx', 'Onyx', '#1f2937', '#f0f0f0']];
+  const PRESETS = [['ocean', 'Ocean', '#2563eb', '#e1e9f7'], ['sapphire', 'Sapphire', '#1e40af', '#d9e2f5'], ['violet', 'Violet', '#7c3aed', '#e7defa'], ['plum', 'Plum', '#7e2a8c', '#efdcf3'], ['rose', 'Rose', '#e11d48', '#fbdfe6'], ['copper', 'Copper', '#b4532a', '#f4e0d3'], ['sunset', 'Sunset', '#c2410c', '#fbe3d0'], ['amber', 'Amber', '#b45309', '#f6e8c8'], ['gold', 'Gold', '#a8791c', '#f1e6c4'], ['forest', 'Forest', '#15803d', '#dbebdc'], ['emerald', 'Emerald', '#047857', '#d3eee2'], ['teal', 'Teal', '#0f766e', '#d2ebe8'], ['graphite', 'Graphite', '#475569', '#dfe3e9'], ['onyx', 'Onyx', '#1f2937', '#e3e3e5']];
   const HEX = /^#[0-9a-f]{6}$/i;
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
   const hex = a => '#' + a.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
@@ -19,12 +19,11 @@
   function resolve(s) { s = s || load(); const p = PRESETS.find(q => q[0] === s.skin) || PRESETS[0]; return { accent: HEX.test(s.accent || '') ? s.accent.toLowerCase() : p[2], bg: HEX.test(s.bgc || '') ? s.bgc.toLowerCase() : p[3], custom: HEX.test(s.accent || '') || HEX.test(s.bgc || ''), preset: p }; }
   function paintTheme() {
     const s = load(), r = resolve(s), root = document.documentElement; let el = document.getElementById('ccsTheme');
-    if (r.preset[0] === 'ocean' && !r.custom) { root.removeAttribute('data-skin'); if (el) el.textContent = ''; return; }
-    root.setAttribute('data-skin', r.custom ? 'custom' : r.preset[0]); if (!el) { el = document.createElement('style'); el.id = 'ccsTheme'; document.head.appendChild(el); }
-    const A = r.accent, B = r.bg, dA = mix(A, '#ffffff', .72), soft = mix(A, '#ffffff', .14), dsoft = mix(A, '#000000', .38);
-    el.textContent = 'html[data-skin] body{--accent:' + A + ';--accent-ink:' + inkOn(A) + ';--accent-soft:' + soft + ';--bg:' + B + ';--surface:' + mix(B, '#ffffff', .22) + ';--line:' + mix(B, '#000000', .86) + '}' +
-      'html[data-skin] body.dark{--accent:' + dA + ';--accent-ink:' + inkOn(dA) + ';--accent-soft:' + dsoft + ';--seld:' + dsoft + ';--bg:' + mix(B, '#000000', .06) + ';--surface:' + mix(B, '#000000', .11) + ';--line:' + mix(B, '#000000', .2) + '}' +
-      'html[data-skin] body.dark .paper{border-color:' + mix(B, '#000000', .2) + '}';
+        root.setAttribute('data-skin', r.custom ? 'custom' : r.preset[0]); if (!el) { el = document.createElement('style'); el.id = 'ccsTheme'; document.head.appendChild(el); }
+    const A = r.accent, B = r.bg, DB = mix(B, A, .62), dA = mix(A, '#ffffff', .72), soft = mix(A, '#ffffff', .14), dsoft = mix(A, '#000000', .38);
+    el.textContent = 'html[data-skin] body{--accent:' + A + ';--accent-ink:' + inkOn(A) + ';--accent-soft:' + soft + ';--bg:' + B + ';--surface:' + mix(B, '#ffffff', .5) + ';--line:' + mix(B, '#000000', .86) + '}' +
+      'html[data-skin] body.dark{--accent:' + dA + ';--accent-ink:' + inkOn(dA) + ';--accent-soft:' + dsoft + ';--seld:' + dsoft + ';--bg:' + mix(DB, '#000000', .11) + ';--surface:' + mix(DB, '#000000', .19) + ';--line:' + mix(DB, '#000000', .3) + '}' +
+      'html[data-skin] body.dark .paper{border-color:' + mix(DB, '#000000', .3) + '}';
   }
   function apply() {
     const s = load(); document.documentElement.setAttribute('data-cstyle', s.style); paintTheme();

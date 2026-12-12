@@ -538,7 +538,7 @@
     return h;
   }
   function loadDraftTitle() { try { const raw = localStorage.getItem(DRAFT_KEY); return raw ? (JSON.parse(raw).title || '') : ''; } catch (e) { return ''; } }
-  function paintLists() { $('#v-lib').innerHTML = libHTML(false); const l = $('#left'); l.innerHTML = '<div class="panel-h">Library</div>' + libHTML(true); const q = $('#q'); }
+  function paintLists() { $('#v-lib').innerHTML = libHTML(false); const l = $('#left'); l.innerHTML = '<button class="rtbtn" data-lt="hide" aria-label="Hide this panel"><i class="fas fa-angles-left"></i> Hide panel</button><div class="panel-h">Library</div>' + libHTML(true); const q = $('#q'); }
   function subscribeLibrary() {
     setTimeout(() => window.dispatchEvent(new Event('ccsuser')), 0);
     libUnsubs.forEach(u => { try { u(); } catch (e) {} }); libUnsubs = [];
@@ -649,15 +649,25 @@
   const rawWide = () => matchMedia('(min-width:700px) and (orientation:landscape)').matches || matchMedia('(min-width:1100px)').matches;
   /* the right-hand tools panel can be hidden; on a portrait tablet it starts hidden, on a landscape screen it starts open */
   const rightHidden = () => { try { const v = localStorage.getItem('ccs_right'); if (v === '1') return false; if (v === '0') return true; } catch (e) {} return (!rawWide() && innerWidth >= 700) || (innerHeight < 500 && innerWidth < 1000); };
-  const isWide = () => rawWide() && !rightHidden();
-  function rightApply() { const hid = rightHidden(); document.body.classList.toggle('noright', hid && innerWidth >= 700); const t = document.getElementById('rtOpen'); if (t) t.style.display = hid && innerWidth >= 700 ? '' : 'none'; }
+  const isChart = () => S.view === 'chart';
+  const isWide = () => rawWide() && !rightHidden() && isChart();
+  /* the side panes belong to the chart: on Library, Setlists and Settings only the centre pane is shown */
+  const leftHidden = () => { try { return localStorage.getItem('ccs_left') === '0'; } catch (e) { return false; } };
+  function rightApply() {
+    const hid = rightHidden(), b = document.body, ch = isChart(); b.classList.toggle('noright', hid && innerWidth >= 700); b.classList.toggle('solo', !ch && innerWidth >= 700);
+    const lh = leftHidden(); b.classList.toggle('noleft', lh && innerWidth >= 1100);
+    const t = document.getElementById('rtOpen'); if (t) t.style.display = hid && innerWidth >= 700 && ch ? '' : 'none';
+    const u = document.getElementById('ltOpen'); if (u) u.style.display = lh && innerWidth >= 1100 && ch ? '' : 'none';
+  }
+  function leftSet(show) { try { localStorage.setItem('ccs_left', show ? '1' : '0'); } catch (e) {} rightApply(); }
   function rightSet(show) { try { localStorage.setItem('ccs_right', show ? '1' : '0'); } catch (e) {} rightApply(); applyWide(); }
   /* swipe gestures for the right panel: swipe it to the right to hide; swipe in from the right edge to bring it back */
   (function () {
     let g = null;
     document.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || innerWidth < 700) return; const inR = e.target.closest && e.target.closest('#right'), hid = document.body.classList.contains('noright'); if (e.target.closest && e.target.closest('input,select,textarea,.swp,[type=range]')) return;
-      if (inR && !hid) g = { id: e.pointerId, x: e.clientX, y: e.clientY, k: 'hide' }; else if (hid && e.clientX > innerWidth - 36) g = { id: e.pointerId, x: e.clientX, y: e.clientY, k: 'show' }; else g = null; }, true);
-    document.addEventListener('pointerup', e => { if (!g || e.pointerId !== g.id) return; const dx = e.clientX - g.x, dy = e.clientY - g.y, k = g.k; g = null; if (Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.6) return; if (k === 'hide' && dx > 0) rightSet(false); else if (k === 'show' && dx < 0) rightSet(true); }, true);
+      if (!isChart()) { g = null; return; } const inL = e.target.closest && e.target.closest('#left'), lh = document.body.classList.contains('noleft');
+      if (inR && !hid) g = { id: e.pointerId, x: e.clientX, y: e.clientY, k: 'hide' }; else if (hid && e.clientX > innerWidth - 36) g = { id: e.pointerId, x: e.clientX, y: e.clientY, k: 'show' }; else if (inL && !lh && innerWidth >= 1100) g = { id: e.pointerId, x: e.clientX, y: e.clientY, k: 'lhide' }; else if (lh && e.clientX < 36 && innerWidth >= 1100) g = { id: e.pointerId, x: e.clientX, y: e.clientY, k: 'lshow' }; else g = null; }, true);
+    document.addEventListener('pointerup', e => { if (!g || e.pointerId !== g.id) return; const dx = e.clientX - g.x, dy = e.clientY - g.y, k = g.k; g = null; if (Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.6) return; if (k === 'hide' && dx > 0) rightSet(false); else if (k === 'show' && dx < 0) rightSet(true); else if (k === 'lhide' && dx < 0) leftSet(false); else if (k === 'lshow' && dx > 0) leftSet(true); }, true);
     document.addEventListener('pointercancel', () => { g = null; }, true);
   })();
   function applyWide() { rightApply(); const w = isWide(); document.body.classList.toggle('wide', w); if (w && S.dock) closeDock(); render(); }
@@ -1001,7 +1011,8 @@
 
   /* ------------------------------------------------------------ views + events */
   function showView(v) {
-    S.view = v; $$('.view').forEach(e => e.classList.toggle('on', e.id === 'v-' + v)); { const sbh = $('#selbarHost'); if (sbh) sbh.style.display = v === 'chart' ? '' : 'none'; }
+    const prevChart = S.view === 'chart'; S.view = v; { const was = document.body.classList.contains('wide'); rightApply(); const w = isWide(); if (was !== w) { document.body.classList.toggle('wide', w); if (v === 'chart' || prevChart) setTimeout(render, 0); } }
+    $$('.view').forEach(e => e.classList.toggle('on', e.id === 'v-' + v)); { const sbh = $('#selbarHost'); if (sbh) sbh.style.display = v === 'chart' ? '' : 'none'; }
     $$('#tabs button').forEach((b, i) => { const on = b.dataset.v === v; if (on) { b.setAttribute('aria-current', 'page'); $('#tabInd').style.transform = 'translateX(' + (i * 100) + '%)'; } else b.removeAttribute('aria-current'); });
     if (v === 'lib') $('#v-lib').innerHTML = libHTML(false);
     if (v === 'set') { if (window.__fl.onSetlistView) window.__fl.onSetlistView(); else $('#v-set').innerHTML = soonHTML('Setlists', 'S4', 'Loading…'); }
@@ -1068,6 +1079,7 @@
     if (t.id === 'scrim') { closeSheets(); return; }
     if (t.tagName === 'A') return;
     const d = t.dataset;
+    if (t && t.closest && t.closest('[data-lt]')) { leftSet(t.closest('[data-lt]').dataset.lt === 'show'); return; }
     if (t && t.closest && t.closest('[data-rt]')) { rightSet(t.closest('[data-rt]').dataset.rt === 'show'); return; }
     for (const hk of HOOKS) { try { if (hk(e, t, d)) return; } catch (x) { console.error(x); } }
     if (d.v) { showView(d.v); buzz(6); return; }
