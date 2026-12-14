@@ -1,0 +1,178 @@
+rules_version = '2';
+// Chord Chart Studio v9.1 + band sync + settings sync - accounts, shared songs, private notes, shared setlists.
+// Paste into Firebase console > Firestore Database > Rules > Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function myEmail() { return request.auth.token.email != null ? request.auth.token.email.lower() : ''; }
+    function verified() { return request.auth.token.email_verified == true; }
+    function songPath(id) { return /databases/$(database)/documents/ccs_songs/$(id); }
+    function memberRole(id) { return get(songPath(id)).data.members[me()].role; }
+    function isMemberOf(id) { return signedIn() && me() in get(songPath(id)).data.memberUids; }
+    function canEditSong(id) { return isMemberOf(id) && memberRole(id) in ['owner', 'editor']; }
+    function isOwnerOf(id) { return isMemberOf(id) && memberRole(id) == 'owner'; }
+    function inviteFor(songId) {
+      return signedIn() && myEmail() != '' &&
+        exists(/databases/$(database)/documents/ccs_invites/$(myEmail() + '__' + songId));
+    }
+
+    // ---------------------------------------------------------------- songs
+    match /ccs_songs/{songId} {
+      // Members can read. "Anyone with the link" (signed in) can read when linkRole is on.
+      // A person with a pending invitation can read so that they can accept it.
+      allow get: if signedIn() && (
+        me() in resource.data.memberUids ||
+        resource.data.linkRole in ['viewer', 'editor'] ||
+        inviteFor(songId));
+      // Library query: where memberUids array-contains <my uid>
+      allow list: if signedIn() && me() in resource.data.memberUids;
+
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == me()
+        && request.resource.data.memberUids == [me()]
+        && request.resource.data.members[me()].role == 'owner'
+        && request.resource.data.linkRole == 'off'
+        && request.resource.data.content is string
+        && request.resource.data.content.size() < 900000;
+
+      allow update: if signedIn() && (
+        // 1. owner or editor saving the chart (optimistic revision counter)
+        ( resource.data.members[me()].role in ['owner', 'editor']
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['content', 'title', 'artist', 'key', 'rev', 'updatedAt', 'updatedBy', 'updatedByName'])
+          && request.resource.data.rev == resource.data.rev + 1
+          && request.resource.data.content is string
+          && request.resource.data.content.size() < 900000 )
+        // 2. owner changing sharing (people or link access); owner can never be removed
+        || ( resource.data.members[me()].role == 'owner'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberUids', 'linkRole'])
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.members[resource.data.ownerUid].role == 'owner'
+          && resource.data.ownerUid in request.resource.data.memberUids )
+        // 3. a non-member joining through the link (role must equal the link's role)
+        || ( !(me() in resource.data.memberUids)
+          && resource.data.linkRole in ['viewer', 'editor']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberUids'])
+          && request.resource.data.memberUids.hasAll(resource.data.memberUids)
+          && request.resource.data.memberUids.size() == resource.data.memberUids.size() + 1
+          && me() in request.resource.data.memberUids
+          && request.resource.data.members[me()].role == resource.data.linkRole
+          && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([me()]) )
+        // 4. a non-member accepting an email invitation (needs a verified email)
+        || ( !(me() in resource.data.memberUids)
+          && verified() && inviteFor(songId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberUids'])
+          && request.resource.data.memberUids.hasAll(resource.data.memberUids)
+          && request.resource.data.memberUids.size() == resource.data.memberUids.size() + 1
+          && me() in request.resource.data.memberUids
+          && request.resource.data.members[me()].role ==
+               get(/databases/$(database)/documents/ccs_invites/$(myEmail() + '__' + songId)).data.role
+          && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([me()]) )
+        // 5. a non-owner member leaving
+        || ( me() in resource.data.memberUids && resource.data.members[me()].role != 'owner'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberUids'])
+          && !(me() in request.resource.data.memberUids)
+          && request.resource.data.memberUids.size() == resource.data.memberUids.size() - 1 )
+      );
+
+      allow delete: if signedIn() && resource.data.members[me()].role == 'owner';
+
+      // shared comments: every member can read and write; viewers can comment too
+      match /comments/{commentId} {
+        allow read: if isMemberOf(songId);
+        allow create: if isMemberOf(songId) && request.resource.data.uid == me()
+          && request.resource.data.text is string && request.resource.data.text.size() < 2001;
+        allow update: if canEditSong(songId) || (isMemberOf(songId) && resource.data.uid == me());
+        allow delete: if isMemberOf(songId) && (resource.data.uid == me() || isOwnerOf(songId));
+      }
+      // who is looking at which bar right now
+      match /presence/{uid} {
+        allow read: if isMemberOf(songId);
+        allow write: if isMemberOf(songId) && uid == me();
+        allow delete: if isOwnerOf(songId);
+      }
+      // private notes: only the person they belong to, and only while they are a member
+      match /private/{uid} {
+        allow read, write: if isMemberOf(songId) && uid == me();
+        allow delete: if isOwnerOf(songId);
+      }
+      // restore points
+      match /versions/{versionId} {
+        allow read: if isMemberOf(songId);
+        allow create: if canEditSong(songId);
+        allow delete: if isOwnerOf(songId);
+      }
+    }
+
+
+    // -------------------------------------------------------------- setlists
+    match /ccs_setlists/{listId} {
+      allow get: if signedIn() && (me() in resource.data.memberUids || resource.data.linkRole in ['viewer', 'editor']);
+      allow list: if signedIn() && me() in resource.data.memberUids;
+
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == me()
+        && request.resource.data.memberUids == [me()]
+        && request.resource.data.members[me()].role == 'owner'
+        && request.resource.data.linkRole == 'off'
+        && request.resource.data.title is string && request.resource.data.title.size() < 200
+        && request.resource.data.items is list && request.resource.data.items.size() <= 200;
+
+      allow update: if signedIn() && (
+        // owner or editor changing the songs or the name
+        ( resource.data.members[me()].role in ['owner', 'editor']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'title', 'rev', 'updatedAt', 'updatedByName'])
+          && request.resource.data.rev == resource.data.rev + 1
+          && request.resource.data.title is string && request.resource.data.title.size() < 200
+          && request.resource.data.items is list && request.resource.data.items.size() <= 200 )
+        // owner changing who has access
+        || ( resource.data.members[me()].role == 'owner'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberUids', 'linkRole'])
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.members[resource.data.ownerUid].role == 'owner'
+          && resource.data.ownerUid in request.resource.data.memberUids )
+        // joining through the link
+        || ( !(me() in resource.data.memberUids)
+          && resource.data.linkRole in ['viewer', 'editor']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberUids'])
+          && request.resource.data.memberUids.hasAll(resource.data.memberUids)
+          && request.resource.data.memberUids.size() == resource.data.memberUids.size() + 1
+          && me() in request.resource.data.memberUids
+          && request.resource.data.members[me()].role == resource.data.linkRole
+          && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([me()]) )
+        // a non-owner leaving
+        || ( me() in resource.data.memberUids && resource.data.members[me()].role != 'owner'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberUids'])
+          && !(me() in request.resource.data.memberUids)
+          && request.resource.data.memberUids.size() == resource.data.memberUids.size() - 1 )
+        // Band sync (Gig > Sync): owner or editor writes only the small `live` field
+        || ( resource.data.members[me()].role in ['owner', 'editor']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['live']) )
+      );
+
+      allow delete: if signedIn() && resource.data.members[me()].role == 'owner';
+    }
+
+    // ------------------------------------------------------------- invitations
+    // document id = lower-case email + "__" + songId
+    match /ccs_invites/{inviteId} {
+      allow get, list: if signedIn() && (resource.data.email == myEmail() || resource.data.inviterUid == me());
+      allow create: if signedIn() && isOwnerOf(request.resource.data.songId)
+        && request.resource.data.inviterUid == me()
+        && request.resource.data.role in ['viewer', 'editor']
+        && inviteId == request.resource.data.email + '__' + request.resource.data.songId;
+      allow delete: if signedIn() && (resource.data.email == myEmail() || resource.data.inviterUid == me());
+    }
+
+    // ------------------------------------------------------- settings sync
+    // one small document per person: ccs_users/<their uid>. Only that person can read or write it.
+    match /ccs_users/{uid} {
+      allow read, write: if signedIn() && me() == uid;
+    }
+
+    // everything else (including the old v7 data) is closed
+    match /{document=**} { allow read, write: if false; }
+  }
+}
