@@ -124,3 +124,7 @@ Colours in a dropdown (Settings > Look); Help & guide (searchable), first-time t
 ## 8V (shipped)
 Time signature per bar (tap the fraction), import destination prompt, chords-per-bar import and Split bars, typing-box Space/Backspace, draggable/collapsible pencil bar with Draw/Type switch, pencil notes in PDF/JPG/print/share, round New song / New setlist buttons, On-launch setting. Fixed pencil size/colour taps switching view.
 Next (8W): Preview mode, Library Details/Tiles + sort, Classic-style sheet spacing. Needs decision: PDF/media sync storage.
+
+## 8W (shipped)
+Preview mode, Library Details/Tiles + tempo/shared/oldest sort, Sheet spacing (Tight/Normal/Classic/Roomy).
+Next (8X): Google Drive storage for PDFs/JPGs, PDF annotations in Firestore.

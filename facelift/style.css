@@ -892,3 +892,22 @@ body[data-view=lib] #fabSong,body[data-view=set] #fabSet{display:grid}
 body[data-view=lib] #fabSong,body[data-view=set] #fabSet{bottom:calc(14px + var(--sab,0px))}
 body.hasmini .fabnew{bottom:68px!important}
 body.wide .fabnew{display:none!important}
+
+/* 8W: tiles view, preview mode, sheet spacing */
+.card.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px;padding:10px}
+.card.tiles>h3,.card.tiles>.list-empty,.card.tiles>.err{grid-column:1/-1}
+.card.tiles .itemrow{margin:0;border-radius:14px;overflow:hidden;background:var(--bg)}
+.card.tiles .item{flex-direction:column;align-items:stretch;gap:6px;min-height:0;padding:8px;text-align:left}
+.card.tiles .thumb,.card.tiles .art{width:100%;height:116px;border-radius:8px}
+.card.tiles .item .k{position:absolute;top:12px;right:12px;background:var(--accent);color:#fff;border-radius:8px;padding:1px 6px;font-size:11px}
+.card.tiles .item{position:relative}
+.card.tiles .more{position:absolute;right:4px;bottom:4px}
+.card.tiles .t b{font-size:13px;white-space:normal;line-height:1.2}
+body.preview header,body.preview nav.tabs,body.preview #selbarHost,body.preview .fab,body.preview #inkbar,body.preview #dock,body.preview #kpWide,body.preview #right,body.preview #left,body.preview .bartools,body.preview .linebar{display:none!important}
+body.preview #v-chart .paper{pointer-events:none;box-shadow:none;max-width:900px}
+body.preview #v-chart{padding-top:calc(var(--sat) + 10px)}
+body.preview #v-chart .paper input{border:0!important;background:none!important}
+#pvExit{position:fixed;top:calc(var(--sat) + 8px);right:12px;z-index:60;height:38px;padding:0 14px;border-radius:99px;background:#0f172ae6;color:#fff;font-weight:700;font-size:13px;box-shadow:var(--shadow)}
+body.sp-tight .row{margin-bottom:2px}body.sp-tight .bar{min-height:44px;padding-top:4px;padding-bottom:6px}body.sp-tight .sec{margin:8px 0 3px}
+body.sp-classic .row{margin-bottom:14px}body.sp-classic .bar{min-height:70px}body.sp-classic .sec{margin:22px 0 8px}
+body.sp-roomy .row{margin-bottom:22px}body.sp-roomy .bar{min-height:82px;padding-top:12px;padding-bottom:14px}body.sp-roomy .sec{margin:28px 0 10px}
