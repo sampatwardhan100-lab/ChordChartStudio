@@ -25,3 +25,17 @@ One document per person (`ccs_users/<uid>`): theme, skin, top bar, folders, swip
 ## How to check
 - Settings → App & help → Sync across devices → Sync now: should say "In sync".
 - Gig mode → Sync on a setlist should no longer say "not allowed by the database rules".
+
+
+## 8X: score sync (one more block)
+Paste this next to the `ccs_users` block (it is already in `firestore.rules.txt`):
+
+```
+match /ccs_scoremeta/{docId} {
+  allow read: if signedIn() && (resource == null || resource.data.ownerUid == me());
+  allow create: if signedIn() && request.resource.data.ownerUid == me();
+  allow update: if signedIn() && resource.data.ownerUid == me() && request.resource.data.ownerUid == me();
+  allow delete: if signedIn() && resource.data.ownerUid == me();
+}
+```
+Holds each score's details and pencil marks (the PDF/picture itself lives in the person's own Google Drive). Only the owner can read or write.

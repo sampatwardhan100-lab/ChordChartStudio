@@ -172,6 +172,14 @@ service cloud.firestore {
       allow read, write: if signedIn() && me() == uid;
     }
 
+    // Score file records and pencil marks that sync through your own Google Drive (8X).
+    match /ccs_scoremeta/{docId} {
+      allow read: if signedIn() && (resource == null || resource.data.ownerUid == me());
+      allow create: if signedIn() && request.resource.data.ownerUid == me();
+      allow update: if signedIn() && resource.data.ownerUid == me() && request.resource.data.ownerUid == me();
+      allow delete: if signedIn() && resource.data.ownerUid == me();
+    }
+
     // everything else (including the old v7 data) is closed
     match /{document=**} { allow read, write: if false; }
   }

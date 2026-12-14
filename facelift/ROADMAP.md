@@ -128,3 +128,7 @@ Next (8W): Preview mode, Library Details/Tiles + sort, Classic-style sheet spaci
 ## 8W (shipped)
 Preview mode, Library Details/Tiles + tempo/shared/oldest sort, Sheet spacing (Tight/Normal/Classic/Roomy).
 Next (8X): Google Drive storage for PDFs/JPGs, PDF annotations in Firestore.
+
+## 8X (shipped)
+Google Drive storage for PDF/picture scores (own hidden app folder), score records + pencil marks in Firebase (ccs_scoremeta), "Share file with band" via link access stored on the song. Needs the ccs_scoremeta rule.
+Next: practice audio on the same provider, score delete, Picker for private sharing, Dropbox provider.

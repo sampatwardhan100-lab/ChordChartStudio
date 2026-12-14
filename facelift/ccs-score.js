@@ -32,10 +32,13 @@
     const rec = { id, name: file.name || 'score', kind: img ? 'image' : 'pdf', pages, size: file.size, added: Date.now(), meta: { title, composer: '', key: '', tags: '' }, bookmarks: [] };
     await DB.put('blobs', { id, blob: file }); await DB.put('files', rec); delete docs[id];
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+    try { if (F.drive && F.drive.afterAdd) F.drive.afterAdd(rec); } catch (e) {}
     return rec;
   }
   async function getDoc(id) {
-    if (docs[id]) return docs[id]; const rec = await DB.get('files', id), b = await DB.get('blobs', id); if (!rec || !b || !b.blob) return null; let d;
+    if (docs[id]) return docs[id]; let rec = await DB.get('files', id), b = await DB.get('blobs', id);
+    if ((!rec || !b || !b.blob) && F.drive && F.drive.restore) { try { if (await F.drive.restore(id)) { rec = await DB.get('files', id); b = await DB.get('blobs', id); } } catch (e) { console.warn('restore', e); } }
+    if (!rec || !b || !b.blob) return null; let d;
     if (rec.kind === 'image') { const url = URL.createObjectURL(b.blob); const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('image')); i.src = url; }); d = { rec, kind: 'image', img, n: 1, crops: {}, pages: {} }; }
     else { const lib = await loadPdfJs(); const doc = await lib.getDocument({ data: new Uint8Array(await b.blob.arrayBuffer()), isEvalSupported: false }).promise; d = { rec, kind: 'pdf', doc, n: doc.numPages, pages: {}, crops: {} }; }
     docs[id] = d; return d;
@@ -73,11 +76,11 @@
     return missing;
   }
   async function openReader(song, nav) {
-    const ref = song && song.pdfRef; if (!ref) return; const el = readerEl(); R.on = true; R.ref = ref; R.title = song.title || 'Score'; R.at = 0; R.nav = nav || null; R.tok++; R.ui = true; R.half = false; R.hs = 0; R.pen = false; R.linkMode = false; R.ann = {}; R.annDirty = {}; R.views = []; R.docs = {}; R.recs = {}; R.draft = null;
+    const ref = song && song.pdfRef; if (!ref) return; if (ref.share && F.drive) F.drive.noteShare(ref); const el = readerEl(); R.on = true; R.ref = ref; R.title = song.title || 'Score'; R.at = 0; R.nav = nav || null; R.tok++; R.ui = true; R.half = false; R.hs = 0; R.pen = false; R.linkMode = false; R.ann = {}; R.annDirty = {}; R.views = []; R.docs = {}; R.recs = {}; R.draft = null;
     el.className = 'score on'; el.innerHTML = '<div class="sc-top"><button data-sc="close">‹ Close</button><b>' + esc(R.title) + '</b><span id="scPg"></span><button data-sc="crop" id="scCrop">Trim</button></div><div class="sc-stage" id="scStage"><div class="sc-msg">Opening score…</div></div><div class="sc-bar" id="scBar"></div><div class="sc-hint">Swipe or tap the sides to turn the page</div><div class="sc-panel" id="scPanel"></div>';
     const all = entriesOf(ref); const missing = await loadFiles(all);
     R.pages = all.filter(e => R.docs[e.f] && e.p < R.docs[e.f].n);
-    if (!R.pages.length) { $('#scStage').innerHTML = '<div class="sc-msg">This score file isn’t on this device.<br><small>PDF and picture scores are stored on the device where they were added. Add the file again here from Export &amp; import.</small></div>'; return; }
+    if (!R.pages.length) { $('#scStage').innerHTML = '<div class="sc-msg">This score file isn’t on this device.<br><small>PDF and picture scores are stored on the device where they were added. Add the file again here from Export &amp; import.' + (F.drive ? F.drive.hint() : '') + '</small></div>'; return; }
     if (missing) toast(missing + ' score file' + (missing === 1 ? ' is' : 's are') + ' not on this device; those pages are skipped');
     paintReader();
   }
@@ -106,7 +109,7 @@
     for (let i = 0; i < pts.length; i += 2) { const x = (pts[i] - v.crop.x0) / cw * v.ov.width, y = (pts[i + 1] - v.crop.y0) / ch * v.ov.height; if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
     if (pts.length === 2) g.lineTo((pts[0] - v.crop.x0) / cw * v.ov.width + 0.1, (pts[1] - v.crop.y0) / ch * v.ov.height); g.stroke(); g.restore();
   }
-  let annT = null; const annSave = f => { R.annDirty[f] = 1; clearTimeout(annT); annT = setTimeout(() => { Object.keys(R.annDirty).forEach(id => { try { DB.put('ann', { id: 'fl_' + id, pages: R.ann[id] || {} }); } catch (e) {} }); R.annDirty = {}; }, 400); };
+  let annT = null; const annSave = f => { R.annDirty[f] = 1; clearTimeout(annT); annT = setTimeout(() => { Object.keys(R.annDirty).forEach(id => { try { DB.put('ann', { id: 'fl_' + id, pages: R.ann[id] || {} }); if (F.drive) F.drive.annChanged(id); } catch (e) {} }); R.annDirty = {}; }, 400); };
   const TOOLS = { pen: { w: 0.0045, a: 1 }, hi: { w: 0.02, a: 0.35 } };
   let drawing = null;
   document.addEventListener('pointerdown', e => {
@@ -125,7 +128,7 @@
     if (!v || !v.wrap) return; [...v.wrap.querySelectorAll('.sc-link')].forEach(n => n.remove()); const cw = v.crop.x1 - v.crop.x0, ch = v.crop.y1 - v.crop.y0, W = parseFloat(v.cv.style.width) || v.cv.width, H = parseFloat(v.cv.style.height) || v.cv.height;
     linksOf(v.f).forEach((l, i) => { if (l.p !== v.p || l.x < v.crop.x0 || l.x > v.crop.x1 || l.y < v.crop.y0 || l.y > v.crop.y1) return; const to = R.pages.findIndex(e => e.f === l.to.f && e.p === l.to.p); const b = document.createElement('button'); b.className = 'sc-link' + (to < 0 ? ' dead' : ''); b.dataset.sc = 'link'; b.dataset.i = i; b.dataset.f = v.f; b.style.left = ((l.x - v.crop.x0) / cw * W) + 'px'; b.style.top = ((l.y - v.crop.y0) / ch * H) + 'px'; b.textContent = to < 0 ? '↪' : '↪ ' + (to + 1); v.wrap.appendChild(b); });
   }
-  const saveRec = f => DB.put('files', R.recs[f]);
+  const saveRec = f => { const p = DB.put('files', R.recs[f]); try { if (F.drive) F.drive.recChanged(R.recs[f]); } catch (e) {} return p; };
   const entryNow = () => R.pages[(R.half && !dual() ? Math.floor(R.hs / 2) : R.at)];
   function goEntry(f, p) { const ix = R.pages.findIndex(e => e.f === f && e.p === p); if (ix < 0) { toast('That page is not in this score'); return false; } R.at = ix; R.hs = ix * 2; paintReader(); return true; }
   function scBar() {
@@ -167,6 +170,7 @@
     const s = (S.cur && S.cur.song) || {}, ref = R.ref, ed = F.canEdit(), simple = !(Array.isArray(ref.order) && ref.order.length), f0 = ref.id, m = (R.recs[f0] && R.recs[f0].meta) || {}, n0 = R.docs[f0] ? R.docs[f0].n : (ref.pages || 1);
     panel('<div class="sc-ph"><b>Score details</b><button data-sc="pclose">Close</button></div><div class="sc-form"><label>Title<input id="scT" value="' + esc(s.title || m.title || '') + '"></label><label>Composer / artist<input id="scA" value="' + esc(s.artist || m.composer || '') + '"></label><label>Key<input id="scK" value="' + esc(s.key || m.key || '') + '"></label><label>Tags (comma separated)<input id="scG" value="' + esc((s.tags || []).join(', ')) + '" placeholder="Pop, Fest2026"></label>' +
       (simple ? '<label>Pages to use: from <input id="scF" inputmode="numeric" style="width:64px" value="' + (+ref.from || 1) + '"> to <input id="scTo" inputmode="numeric" style="width:64px" value="' + (+ref.to || ref.pages || n0) + '"> of ' + n0 + '</label>' : '<div class="legend" style="padding:6px 2px">This score uses a custom page order (' + R.pages.length + ' pages). Use “Arrange pages” to change it.' + (ed ? ' <button data-sc="arrreset" style="font-weight:800;color:var(--accent)">Back to the original file</button>' : '') + '</div>') + '<button class="btn" data-sc="detsave"' + (ed ? '' : ' disabled') + '>Save</button></div>');
+    { const fm = document.querySelector('#scPanel .sc-form'); if (fm && F.drive) fm.insertAdjacentHTML('beforeend', F.drive.shareHTML(ref)); }
   }
   async function detSave() {
     const g = id => (($('#' + id) || {}).value || '').trim(); const simple = !!$('#scF'), n0 = R.docs[R.ref.id] ? R.docs[R.ref.id].n : (R.ref.pages || 1); const from = Math.max(1, Math.min(n0, parseInt(g('scF'), 10) || 1)), to = Math.max(from, Math.min(n0, parseInt(g('scTo'), 10) || n0));
@@ -228,5 +232,5 @@
   F.scoreThumb = async song => { try { const ref = song.pdfRef; const e0 = entriesOf(ref)[0]; const d = e0 && await getDoc(e0.f); if (!d) return null; const p = e0.p; const c = document.createElement('canvas'); await renderPage(d, p, c, 216, 156, await cropOf(d, p), 1); const o = document.createElement('canvas'); o.width = 216; o.height = 156; const g = o.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 216, 156); const k = Math.min(216 / c.width, 156 / c.height); g.drawImage(c, 0, 0, c.width * k, c.height * k); return o.toDataURL('image/jpeg', 0.82); } catch (e) { return null; } };
   let lastKey = null; const prevR = F.onRender;
   F.onRender = function () { if (prevR) prevR(); const c = S.cur, s = c && c.song; if (!s || !s.pdfRef) { lastKey = null; return; } const key = (c.id || c.mode) + ':' + s.pdfRef.id; if (key !== lastKey && S.view === 'chart' && !R.on) { lastKey = key; openReader(s); } };
-  F.score = { openReader, closeReader, importScore, getDoc, range, entries: entriesOf, renderPage, cropOf, info, isOn: () => R.on, turn, FULL, dual };
+  F.score = { DB, openReader, closeReader, importScore, getDoc, range, entries: entriesOf, renderPage, cropOf, info, isOn: () => R.on, turn, FULL, dual };
 })();
