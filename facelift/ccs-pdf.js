@@ -123,6 +123,7 @@
           c += (o.gray ? '0.4 g ' : '0 g ') + 'BT /' + f + ' ' + f2(o.sz) + ' Tf ' + f2(x) + ' ' + f2(PH - o.y) + ' Td (' + enc(o.s) + ') Tj ET\n';
         } else if (o.t === 'line') c += '0 G ' + f2(o.w) + ' w ' + f2(o.x1) + ' ' + f2(PH - o.y1) + ' m ' + f2(o.x2) + ' ' + f2(PH - o.y2) + ' l S\n';
         else if (o.t === 'rrect') { const x = o.x, yb = PH - o.y - o.h, w = o.w, h = o.h, r = Math.min(o.r, w / 2, h / 2), k = r * 0.5523; c += f2(o.fill) + ' ' + f2(o.fill + 0.015) + ' ' + f2(o.fill + 0.03) + ' rg ' + f2(x + r) + ' ' + f2(yb) + ' m ' + f2(x + w - r) + ' ' + f2(yb) + ' l ' + f2(x + w - r + k) + ' ' + f2(yb) + ' ' + f2(x + w) + ' ' + f2(yb + r - k) + ' ' + f2(x + w) + ' ' + f2(yb + r) + ' c ' + f2(x + w) + ' ' + f2(yb + h - r) + ' l ' + f2(x + w) + ' ' + f2(yb + h - r + k) + ' ' + f2(x + w - r + k) + ' ' + f2(yb + h) + ' ' + f2(x + w - r) + ' ' + f2(yb + h) + ' c ' + f2(x + r) + ' ' + f2(yb + h) + ' l ' + f2(x + r - k) + ' ' + f2(yb + h) + ' ' + f2(x) + ' ' + f2(yb + h - r + k) + ' ' + f2(x) + ' ' + f2(yb + h - r) + ' c ' + f2(x) + ' ' + f2(yb + r) + ' l ' + f2(x) + ' ' + f2(yb + r - k) + ' ' + f2(x + r - k) + ' ' + f2(yb) + ' ' + f2(x + r) + ' ' + f2(yb) + ' c f\n'; }
+        else if (o.t === 'stroke') { const hx = /^#([0-9a-f]{6})$/i.exec(o.col || '#000000') || [0, '000000']; const r = parseInt(hx[1].slice(0, 2), 16) / 255, g2 = parseInt(hx[1].slice(2, 4), 16) / 255, b2 = parseInt(hx[1].slice(4), 16) / 255; c += '1 J 1 j ' + f2(r) + ' ' + f2(g2) + ' ' + f2(b2) + ' RG ' + f2(o.w) + ' w ' + o.pts.map((q, i) => f2(q.x) + ' ' + f2(PH - q.y) + (i ? ' l' : ' m')).join(' ') + ' S 0 J 0 j\n'; }
         else if (o.t === 'dot') c += '0 g ' + f2(o.x - o.r) + ' ' + f2(PH - o.y - o.r) + ' ' + f2(o.r * 2) + ' ' + f2(o.r * 2) + ' re f\n';
       });
       const cid = add('<< /Length ' + c.length + ' >>\nstream\n' + c + 'endstream');
@@ -144,11 +145,28 @@
         if (o.t === 'text') { g.font = fontCss(o.sz, o.bold, o.ital); g.fillStyle = o.gray ? '#666' : '#000'; g.textAlign = o.align === 'c' ? 'center' : o.align === 'r' ? 'right' : 'left'; g.textBaseline = 'alphabetic'; g.fillText(o.s, o.x, o.y); }
         else if (o.t === 'line') { g.strokeStyle = '#000'; g.lineWidth = o.w; g.beginPath(); g.moveTo(o.x1, o.y1); g.lineTo(o.x2, o.y2); g.stroke(); }
         else if (o.t === 'rrect') { const v = Math.round(o.fill * 255); g.fillStyle = 'rgb(' + v + ',' + (v + 4) + ',' + (v + 8) + ')'; g.beginPath(); const r = Math.min(o.r, o.w / 2, o.h / 2); g.moveTo(o.x + r, o.y); g.arcTo(o.x + o.w, o.y, o.x + o.w, o.y + o.h, r); g.arcTo(o.x + o.w, o.y + o.h, o.x, o.y + o.h, r); g.arcTo(o.x, o.y + o.h, o.x, o.y, r); g.arcTo(o.x, o.y, o.x + o.w, o.y, r); g.closePath(); g.fill(); }
+        else if (o.t === 'stroke') { g.strokeStyle = o.col || '#000'; g.lineWidth = o.w; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); o.pts.forEach((q, i) => i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)); if (o.pts.length === 1) g.lineTo(o.pts[0].x + 0.1, o.pts[0].y); g.stroke(); }
         else if (o.t === 'dot') { g.fillStyle = '#000'; g.beginPath(); g.arc(o.x, o.y, o.r, 0, 6.2832); g.fill(); }
       });
       g.restore();
     });
     return cv;
   }
-  window.CCSPDF = { layout, toPDF, toCanvas, booklet };
+  /* Handwriting on the page. Strokes are saved in paper units (800 wide). On white paper every light ink turns dark, so ink drawn
+     as white on a dark theme prints black. Placement is proportional: the saved paper height (paperH, in the same units) is stretched
+     over the chart content of the exported pages. */
+  const darken = c => { const m = /^#([0-9a-f]{6})$/i.exec(c || ''); if (!m) return '#000000'; const r = parseInt(m[1].slice(0, 2), 16), g = parseInt(m[1].slice(2, 4), 16), b = parseInt(m[1].slice(4), 16); const l = (0.299 * r + 0.587 * g + 0.114 * b) / 255; if (l > 0.72) return '#000000'; if (r < 40 && g < 50 && b < 70) return '#000000'; return c; };
+  function addInk(pages, strokes, paperH) {
+    strokes = (strokes || []).filter(s => s && s.points && s.points.length); if (!strokes.length || !pages.length) return pages;
+    const PW = pages.pw || 595, ext = pages.map(ops => { let m = MT; ops.forEach(o => { m = Math.max(m, o.y || 0, o.y2 || 0, (o.y || 0) + (o.h || 0)); }); return m; });
+    const span = ext.map(m => Math.max(1, m - MT)), tot = span.reduce((a, b) => a + b, 0); let maxY = 0; strokes.forEach(s => s.points.forEach(q => { if (q.y > maxY) maxY = q.y; })); const H = Math.max(paperH || 0, maxY + 20, 100);
+    const k = PW / 800;
+    strokes.forEach(s => {
+      let cur = null, curPage = -1; const col = darken(s.color), w = Math.max(0.6, (s.size || 3) * k);
+      s.points.forEach(q => { let d = Math.max(0, Math.min(1, q.y / H)) * tot, pi = 0; while (pi < pages.length - 1 && d > span[pi]) { d -= span[pi]; pi++; }
+        const pt = { x: q.x * k, y: MT + d }; if (pi !== curPage) { cur = { t: 'stroke', pts: [], w, col }; pages[pi].push(cur); curPage = pi; } cur.pts.push(pt); });
+    });
+    return pages;
+  }
+  window.CCSPDF = { layout, toPDF, toCanvas, booklet, addInk };
 })();

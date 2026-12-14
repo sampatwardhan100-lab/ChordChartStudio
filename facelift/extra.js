@@ -170,10 +170,40 @@
     if (/^\d(?:\/\d)*\.$/.test(tok)) t = t.replace(/(^|\s)\d(?:\s*[\/,&-]\s*\d)*\.(?=\s|$)/, ' ').trim();
     return (t + ' ' + tok).trim().slice(0, 40);
   }
+
+  /* ---------------------------------------------------------- time signature picker (tap the fraction beside a bar) */
+  const TS_PRE = ['4/4', '3/4', '6/8', '2/4', '12/8', '5/4', '7/8', '2/2'];
+  function applyTs(bid, val) {
+    mutate(s => { const p = locate(s, bid); if (!p) return false; const b = s.sections[p.si].lines[p.li][p.bi]; const first = F.tsMapOf(s) && [...F.tsMapOf(s).keys()][0] === bid;
+      if (first) { if (!val) return false; s.timeSignature = val; b.timeSignature = val; return; }
+      delete b.timeSignature; const carried = F.tsMapOf(s).get(bid).ts; if (val && val !== carried) b.timeSignature = val; });
+  }
+  function tsSheet(bid) {
+    const S = F.S, ent = S.ts && S.ts.get(bid); if (!ent) return; const first = [...S.ts.keys()][0] === bid; const el = mkSheet('sheetTs'); const [nu, de] = String(ent.ts).split('/'); const n = Array.from(S.ts.keys()).indexOf(bid) + 1;
+    const chip = (kind, v, cur, lab) => '<button data-tsp="' + kind + '" data-v="' + v + '"' + (String(cur) === String(v) ? ' class="on"' : '') + '>' + (lab || v) + '</button>';
+    el.dataset.bid = bid;
+    el.innerHTML = '<div class="grab"></div><h2>Time signature</h2><div class="legend" style="padding:0 2px 8px">' + (first ? 'Where the song starts. It stays the same until you change it at a later bar.' : 'A change at bar ' + n + '. It lasts until the next change.') + '</div>' +
+      '<div class="tsbig"><b>' + esc(nu) + '</b><b>' + esc(de) + '</b></div>' +
+      '<div class="panel-h sm">Common</div><div class="chiprow">' + TS_PRE.map(t => chip('set', t, ent.ts)).join('') + '</div>' +
+      '<div class="panel-h sm">Beats per bar</div><div class="chiprow">' + Array.from({ length: 12 }, (_, i) => chip('num', i + 1, nu)).join('') + '</div>' +
+      '<div class="panel-h sm">Note value</div><div class="chiprow">' + [2, 4, 8, 16].map(v => chip('den', v, de)).join('') + '</div>' +
+      '<div class="actions tact" style="grid-template-columns:' + (first ? '1fr' : '1fr 1fr') + ';margin-top:10px">' + (first ? '' : '<button data-tsp="remove"><span>Remove this change</span></button>') + '<button class="p" data-tsp="done"><span>Done</span></button></div>';
+    openSheet('#sheetTs');
+  }
+  F.tsSheet = tsSheet; F.applyTs = applyTs;
+  document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-tsopen]'); if (!t) return; e.stopPropagation(); const bid = F.S.sel; if (bid) { closeSheets(); setTimeout(() => tsSheet(bid), 200); } }, true);
+  document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('[data-tsp]'); if (!t) return; e.stopPropagation(); const el = document.getElementById('sheetTs'), bid = el && el.dataset.bid, k = t.dataset.tsp, v = t.dataset.v; if (!bid) return;
+    if (k === 'done') { closeSheets(); return; }
+    const ent = F.S.ts && F.S.ts.get(bid); if (!ent) return; let [nu, de] = String(ent.ts).split('/');
+    if (k === 'remove') { applyTs(bid, ''); closeSheets(); return; }
+    if (k === 'set') applyTs(bid, v); else if (k === 'num') applyTs(bid, v + '/' + de); else if (k === 'den') applyTs(bid, nu + '/' + v);
+    setTimeout(() => tsSheet(bid), 30);
+  }, true);
   function barProps() {
     const sb = F.selBar(); if (!sb) return; const b = sb.bar; const el = mkSheet('sheetProps', 'tall'); const n = allBids().indexOf(S.sel) + 1;
     const chips = (kind, vals, cur, lab) => '<div class="chiprow">' + vals.map(v => '<button data-bp="' + kind + '" data-v="' + esc(v) + '"' + ((cur || '') === v ? ' class="on"' : '') + '>' + esc(lab ? lab(v) : (v || 'None')) + '</button>').join('') + '</div>';
-    el.innerHTML = '<div class="grab"></div><h2>Bar ' + n + ' options</h2><div class="panel-h">Time signature</div>' + chips('ts', TS, b.timeSignature) +
+    const eff = (F.S.ts && F.S.ts.get(b.bid)) || {}; el.innerHTML = '<div class="grab"></div><h2>Bar ' + n + ' options</h2><div class="panel-h">Time signature from this bar on <button class="mini-btn" data-tsopen="1" style="float:right">Pick any</button></div>' + chips('ts', TS.slice(1), eff.ts) +
       '<div class="panel-h">Text above bar</div><input class="fld" data-bptext="1" value="' + esc(b.topText || '') + '" placeholder="e.g. Vamp, To Coda, D.S." autocomplete="off" style="margin-bottom:6px">' +
       '<div class="panel-h sm">Endings</div><div class="chiprow">' + ENDS.map(t => '<button data-bp="tt" data-v="' + esc(t) + '"' + (hasTok(b.topText, t) ? ' class="on"' : '') + '>' + esc(t === '1/2.' ? '1–2.' : t) + '</button>').join('') + '</div>' +
       '<div class="panel-h sm">Jumps and markers</div><div class="chiprow">' + NAVS.map(t => '<button data-bp="tt" data-v="' + esc(t) + '"' + (hasTok(b.topText, t) ? ' class="on"' : '') + '>' + esc(t) + '</button>').join('') + '</div>' +
@@ -190,9 +220,9 @@
   function barPropAct(d) {
     const v = d.v == null ? '' : d.v; const bid = S.sel; if (!bid) return;
     if (d.bp === 'done') { closeSheets(); return; }
+    if (d.bp === 'ts') { applyTs(bid, v); barProps(); return; }
     mutate(s => { const p = locate(s, bid); if (!p) return false; const b = s.sections[p.si].lines[p.li][p.bi];
-      if (d.bp === 'ts') { if (v) b.timeSignature = v; else delete b.timeSignature; }
-      else if (d.bp === 'tt') { const t = toggleTop(b.topText, v); if (t) b.topText = t; else delete b.topText; }
+      if (d.bp === 'tt') { const t = toggleTop(b.topText, v); if (t) b.topText = t; else delete b.topText; }
       else if (d.bp === 'kc') { if (v) b.keyChange = v; else delete b.keyChange; }
       else if (d.bp === 'tempo-clear') { delete b.tempo; }
       else if (d.bp === 'lb') b.leftBar = v;
@@ -690,11 +720,11 @@
   function gbar(b, bi, line) {
     const l = b.leftBar == null ? '|' : b.leftBar, r = b.rightBar || ''; const EDG = F.barEdges(b, line[bi + 1], bi === 0); const pb = line[bi - 1]; if (pb) { const t = F.edgeType(pb.rightBar || '', l); if (t === 'sr' || t === 'rr') EDG.cls += ' pl'; }
     const cls = ['bar', 'lb' + (l === '||' ? 'd' : l === '|:' ? 'r' : l === '' ? 'n' : 's'), 'rb' + (r === '||' ? 'd' : r === ':|' ? 'r' : r === '|' ? 's' : 'n')];
-    const ts = b.timeSignature ? (() => { const m = String(b.timeSignature).split('/'); return '<span class="ts"><b>' + esc(m[0] || '') + '</b><b>' + esc(m[1] || '') + '</b></span>'; })() : '';
+    const te = G.ts && G.ts.get(b.bid), ts = te ? (te.show ? F.tsMark(te) : '') : (b.timeSignature ? F.tsMark({ ts: b.timeSignature }) : '');
     return '<div class="' + cls.join(' ') + EDG.cls + '" data-bid="' + esc(b.bid || '') + '">' + EDG.html + ts + (b.topText ? '<span class="tt">' + esc(b.topText) + '</span>' : '') + (r === ':|' && b.repeatCount ? '<span class="rc">' + esc(b.repeatCount) + '</span>' : '') + '<div class="slots' + (F.hasPos(b) ? ' abs' : '') + '" style="--nb:' + F.beatsOf(b) + '">' + slotsOf(b).map((x, k, arr) => x ? '<span class="slot"' + (F.hasPos(b) ? ' style="--p:' + F.slotFrac(b, k, arr.length).toFixed(4) + '"' : '') + '>' + F.fmtView(x) + '</span>' : (F.hasPos(b) ? '' : '<span class="slot empty"></span>')).join('') + '</div></div>';
   }
   function gigBlocks(song) {
-    const blocks = [];
+    const blocks = []; G.ts = F.tsMapOf(song);
     blocks.push('<div class="gh"><div class="gt">' + esc(song.title || 'Untitled') + '</div>' + (song.artist ? '<div class="ga">' + esc(song.artist) + '</div>' : '') + '<div class="gm">' + [song.key ? 'Key ' + esc(song.key) : '', song.tempo ? '♩ ' + esc(song.tempo) : '', esc(song.timeSignature || ''), Number(G.capo) ? 'Capo ' + esc(G.capo) : ''].filter(Boolean).join(' · ') + '</div></div>');
     song.sections.forEach(sec => sec.lines.forEach((line, li) => { const row = '<div class="row" style="grid-template-columns:repeat(' + Math.max(1, line.length) + ',minmax(0,1fr))">' + line.map((b, bi) => gbar(b, bi, line)).join('') + '</div>'; blocks.push((li === 0 ? '<div class="gs">' + esc(sec.name) + '</div>' : '') + row); }));
     return blocks;
@@ -910,6 +940,7 @@
     const has = !!curSongNow(), canShare = !!navigator.share;
     el.innerHTML = '<div class="grab"></div><h2>Download &amp; import</h2><div class="legend" style="margin:0 0 6px">Save this chart as a file</div><div class="actions c3">' +
       A('copy', 'copy', 'Copy as text', !has) + A('share', 'share-nodes', 'Share…', !has || !canShare) + A('txt', 'file-lines', 'Text file', !has) + A('cho', 'guitar', 'ChordPro', !has) + A('ccs', 'file-code', '.ccs file', !has) + A('json', 'download', 'JSON', !has) + A('pdf', 'file-pdf', 'PDF', !has) + A('jpg', 'image', 'Picture (JPG)', !has) + A('print', 'print', 'Print', !has) + A('mid', 'music', 'MIDI file', !has) + '</div>' +
+      ((curSongNow() && (curSongNow().strokes || []).length) ? '<div class="kv" style="margin-top:8px"><span>Pencil notes in PDF, picture, print and share<small class="dim" style="display:block;font-weight:500;font-size:11px">Light ink is printed dark on the white page</small></span><button class="chip" data-io="ink">' + (inkOn() ? 'Included' : 'Left out') + '</button></div>' : '') +
       '<div class="legend" style="margin:12px 0 6px">Bring a chart in</div><div class="actions c3">' + A('file', 'folder-open', 'Open file') + A('paste', 'paste', 'Paste text') + '</div>' +
       '<div class="legend" style="margin-top:10px">Files: .ccs, .json, ChordPro, OnSong, Word (.docx), .zip folders of charts, iReal Pro links (paste them, or open the saved file), .txt, MusicXML, MIDI, and PDF or picture scores (kept on this device). Imports become a new song in your library, or your draft if you are signed out.</div>' +
       '<input type="file" id="ioFile" accept=".ccs,.json,.cho,.chordpro,.crd,.chopro,.pro,.onsong,.zip,.docx,.html,.htm,.txt,.mid,.midi,.xml,.musicxml,.mxl,.pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/*,text/plain,application/json,audio/midi" multiple hidden>';
@@ -917,7 +948,7 @@
   }
   function pasteSheet() {
     const el = mkSheet('sheetPaste', 'tall');
-    el.innerHTML = '<div class="grab"></div><h2>Paste a chart</h2><div class="form"><textarea class="fld" id="ioTxt" rows="9" style="font-size:16px;width:100%;box-sizing:border-box" placeholder="[Verse]&#10;| C G | Am F |&#10;&#10;or chords per line:&#10;Chorus&#10;F C G Am"></textarea><button class="btn" data-io="pasteGo">Import</button></div>' +
+    el.innerHTML = '<div class="grab"></div><h2>Paste a chart</h2><div class="form"><textarea class="fld" id="ioTxt" rows="9" style="font-size:16px;width:100%;box-sizing:border-box" placeholder="[Verse]&#10;| C G | Am F |&#10;&#10;or chords per line:&#10;Chorus&#10;F C G Am"></textarea><div class="panel-h sm">Chords per bar (when the text has no | bar lines)</div><div class="chiprow" id="ioPB">' + [1, 2, 3, 4].map(v => '<button data-io="pb" data-v="' + v + '"' + ((F.__pb || 1) === v ? ' class="on"' : '') + '>' + v + '</button>').join('') + '</div><button class="btn" data-io="pasteGo">Import</button></div>' +
       '<div class="legend" style="margin-top:8px">Understands CCS text, ChordPro, and plain chord lines (four chords per bar, blank line starts a new section).</div>';
     openSheet('#sheetPaste'); setTimeout(() => { const t = $('#ioTxt'); if (t) t.focus(); }, 250);
   }
@@ -952,16 +983,26 @@
     if (/^\s*\{\s*"/.test(t)) { try { s = C.sanitizeSong(JSON.parse(t), C.getFreshSong); } catch (e) {} }
     if (!s) {
       let src = t; if (I && !/^\s*\{\s*(title|t)\s*:/i.test(t) && (opt.sheet || /^\s*(key|tempo):\s*\S/mi.test(t))) src = I.ccsSheetToCho(t, opt.name);
-      const raw = io.parseChordPro(src, C.getFreshSong) || io.parsePlainChords(src, C.getFreshSong); if (raw) s = C.sanitizeSong(raw, C.getFreshSong);
+      const raw = io.parseChordPro(src, C.getFreshSong) || io.parsePlainChords(src, C.getFreshSong, opt.perBar); if (raw) s = C.sanitizeSong(raw, C.getFreshSong);
     }
     if (s && opt.name && (!s.title || /^(imported song|untitled song|untitled|imported chart)$/i.test(s.title.trim()))) s.title = (window.CCSIMP ? window.CCSIMP.ccsTitleFromFile(opt.name) : opt.name).toUpperCase();
     return s ? [s] : [];
   }
+  /* pencil notes in PDF / JPG / print: on by default, can be left out */
+  const inkOn = () => { try { return localStorage.getItem('ccs_exink') !== '0'; } catch (e) { return true; } };
+  function withInk(pages, song) {
+    if (!inkOn() || !song || !(song.strokes || []).length || !window.CCSPDF.addInk) return pages;
+    let H = 0; try { const p = document.querySelector('#v-chart .paper'); if (p && F.S.cur && F.S.cur.song && (F.S.cur.song.strokes || []).length === (song.strokes || []).length) { const r = p.getBoundingClientRect(); if (r.width) H = r.height / r.width * 800; } } catch (e) {}
+    return window.CCSPDF.addInk(pages, song.strokes, H);
+  }
+  F.withInk = withInk; F.exInkOn = inkOn;
   async function ioAct(k) {
+    if (k === 'ink') { try { localStorage.setItem('ccs_exink', inkOn() ? '0' : '1'); } catch (e) {} F.ioSheet(); return; }
     const s = curSongNow(), io = IO(); if (!io) { toast('Still loading…'); return; }
+    if (k === 'pb') { return; }
     if (k === 'file') { const f = $('#ioFile'); if (f) f.click(); return; }
     if (k === 'paste') { pasteSheet(); return; }
-    if (k === 'pasteGo') { const songs = textToSongs(($('#ioTxt') || {}).value); if (!songs.length) { toast('Couldn’t find any chords in that text.'); return; } await importSongs(songs); return; }
+    if (k === 'pasteGo') { const songs = textToSongs(($('#ioTxt') || {}).value, { perBar: F.__pb || 1 }); if (!songs.length) { toast('Couldn’t find any chords in that text.'); return; } if (F.importChoice && F.importChoice(songs)) return; await importSongs(songs); return; }
     if (!s) return;
     const clean = C.ccsStrip(s), base = fileBase(s);
     if (k === 'copy') toast((await copyText(io.songToText(clean))) ? 'Copied as text' : 'Copy failed');
@@ -972,7 +1013,7 @@
     else if (k === 'pdf' || k === 'jpg') {
       if (!window.CCSPDF) { toast('Still loading…'); return; }
       try {
-        const pages = window.CCSPDF.layout(clean, F.pdfOpts());
+        const pages = withInk(window.CCSPDF.layout(clean, F.pdfOpts()), clean);
         if (k === 'pdf') { saveBlob(base + '.pdf', window.CCSPDF.toPDF(pages), 'application/pdf'); toast('Saved ' + base + '.pdf (' + pages.length + (pages.length > 1 ? ' pages)' : ' page)')); }
         else { const cv = window.CCSPDF.toCanvas(pages, 2); const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92)); saveBlob(base + '.jpg', blob, 'image/jpeg'); toast('Saved ' + base + '.jpg'); }
       } catch (e) { console.error(e); toast('Could not make the file. Try again.'); }
@@ -980,7 +1021,7 @@
     else if (k === 'print') {
       if (!window.CCSPDF) { toast('Still loading…'); return; }
       try {
-        const pages = window.CCSPDF.layout(clean, F.pdfOpts()); const cv = window.CCSPDF.toCanvas(pages, 3), ph = cv.height / pages.length, imgs = [];
+        const pages = withInk(window.CCSPDF.layout(clean, F.pdfOpts()), clean); const cv = window.CCSPDF.toCanvas(pages, 3), ph = cv.height / pages.length, imgs = [];
         for (let i = 0; i < pages.length; i++) { const c = document.createElement('canvas'); c.width = cv.width; c.height = ph; c.getContext('2d').drawImage(cv, 0, i * ph, cv.width, ph, 0, 0, cv.width, ph); imgs.push(c.toDataURL('image/jpeg', 0.93)); }
         // printed from the page itself (iOS Safari prints the whole page, not an iframe): everything else is hidden while printing
         let pr = document.getElementById('printRoot'); if (pr) pr.remove(); pr = document.createElement('div'); pr.id = 'printRoot'; pr.innerHTML = imgs.map(u => '<img alt="" src="' + u + '">').join(''); document.body.appendChild(pr);
@@ -1036,8 +1077,8 @@
     if (k === 'copy') { toast((await copyText(io.songToText(clean))) ? 'Copied as text' : 'Copy failed'); return; }
     if (k === 'text') { if (navigator.share) { try { await navigator.share({ title: s.title || 'Chord chart', text: io.songToText(clean) }); closeSheets(); } catch (e) {} } else toast((await copyText(io.songToText(clean))) ? 'Copied as text' : 'Copy failed'); return; }
     let file = null;
-    if (k === 'pdf') { const pages = window.CCSPDF.layout(clean, F.pdfOpts()); file = new File([window.CCSPDF.toPDF(pages)], base + '.pdf', { type: 'application/pdf' }); }
-    else if (k === 'jpg') { const cv = window.CCSPDF.toCanvas(window.CCSPDF.layout(clean, F.pdfOpts()), 2); const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92)); file = new File([blob], base + '.jpg', { type: 'image/jpeg' }); }
+    if (k === 'pdf') { const pages = withInk(window.CCSPDF.layout(clean, F.pdfOpts()), clean); file = new File([window.CCSPDF.toPDF(pages)], base + '.pdf', { type: 'application/pdf' }); }
+    else if (k === 'jpg') { const cv = window.CCSPDF.toCanvas(withInk(window.CCSPDF.layout(clean, F.pdfOpts()), clean), 2); const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92)); file = new File([blob], base + '.jpg', { type: 'image/jpeg' }); }
     else if (k === 'ccs') file = new File([JSON.stringify(clean, null, 1)], base + '.ccs', { type: 'application/json' });
     if (!file) return;
     if (canShareFiles(file)) { try { await navigator.share({ files: [file], title: s.title || 'Chord chart' }); closeSheets(); } catch (e) {} }
@@ -1070,6 +1111,7 @@
     return '<div class="card"><h3>Chart style</h3><div class="stylegrid">' + window.CCSSET.STYLES.map(s => '<button data-st="style:' + s[0] + '" class="stylecard' + (st.style === s[0] ? ' on' : '') + '">' + stylePreview(s[0]) + '<b>' + s[1] + '</b><small>' + s[2] + '</small></button>').join('') + '</div>' +
       '<div class="legend" style="padding:6px 12px 12px">Your chart, Gig mode thumbnails, PDF, picture and Print all follow this style.</div></div>' +
       '<div class="card"><h3>Appearance</h3><div class="kv"><span>App theme</span><span class="chiprow" style="margin:0">' + chip('theme', 'auto', 'Auto') + chip('theme', 'light', 'Light') + chip('theme', 'dark', 'Dark') + '</span></div>' + (F.themeUI ? F.themeUI() : '') + 
+      '<div class="kv"><span>On launch, open</span><span class="chiprow" style="margin:0">' + chip('launch', 'lib', 'Library') + chip('launch', 'set', 'Setlists') + chip('launch', 'chart', 'My chart') + '</span></div>' +
       '<div class="kv"><span>Capo default</span><span class="chiprow" style="margin:0">' + chip('capoMode', 'shapes', 'Change chords') + chip('capoMode', 'label', 'Same chords') + '</span></div><div class="legend" style="padding:0 12px 6px">Shapes: the capo number is shown and chords are shown as capo shapes. Number only: chords stay as written. Each song can override this in View.</div>' +
       '<div class="kv"><span>Chord notation, instrument, simplify</span><button class="chip" data-vw="open">Open View</button></div></div>' +
       '<div class="card"><h3>Print &amp; export</h3><div class="kv"><span>Paper size</span><span class="chiprow" style="margin:0">' + chip('paper', 'a4', 'A4') + chip('paper', 'letter', 'Letter') + '</span></div>' +
@@ -1145,6 +1187,7 @@
   F.ioSheet = ioSheet; F.textToSongs = textToSongs;
 
   F.HOOKS.push((e, t, d) => {
+    if (d.io === 'pb' && t.tagName === 'BUTTON') { F.__pb = +d.v || 1; document.querySelectorAll('#ioPB button').forEach(x => x.classList.toggle('on', x === t)); return true; }
     if (d.io && t.tagName === 'BUTTON') { ioAct(d.io); return true; }
     if (d.qs && t.tagName === 'BUTTON') { qsAct(d.qs); return true; }
     if (d.st && t.tagName === 'BUTTON') { stAct(d.st); return true; }
@@ -1276,6 +1319,6 @@
   }
   window.addEventListener('ccsuser', () => { slSubscribe(); handleLink(); handleSetlistLink(); });
 
-  Object.assign(F, { makeThumb, addToSetlistSheet, libSheet, slEdit, slLists: () => L.lists, deleteSong, confirmSheet, mkSheet, addManySheet, gigClose, draftSheet, gigStart, libSheet, newSong: newSongSheet, lineSheet, barProps, onSetlistView: () => { paintSet(); }, gigOpen, youExtra, gigOn: false });
+  Object.assign(F, { importSongs, makeThumb, addToSetlistSheet, libSheet, slEdit, slLists: () => L.lists, deleteSong, confirmSheet, mkSheet, addManySheet, gigClose, draftSheet, gigStart, libSheet, newSong: newSongSheet, lineSheet, barProps, onSetlistView: () => { paintSet(); }, gigOpen, youExtra, gigOn: false });
   if (S.user) { slSubscribe(); handleLink(); handleSetlistLink(); }
 })();

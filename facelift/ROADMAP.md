@@ -120,3 +120,7 @@ Settings sync across devices (ccs_users/<uid>, needs the second rule in FIRESTOR
 
 ## 8U
 Colours in a dropdown (Settings > Look); Help & guide (searchable), first-time tour (new users only), What's new with a red dot after updates (ccs-help.js). Update NEWS in ccs-help.js each release.
+
+## 8V (shipped)
+Time signature per bar (tap the fraction), import destination prompt, chords-per-bar import and Split bars, typing-box Space/Backspace, draggable/collapsible pencil bar with Draw/Type switch, pencil notes in PDF/JPG/print/share, round New song / New setlist buttons, On-launch setting. Fixed pencil size/colour taps switching view.
+Next (8W): Preview mode, Library Details/Tiles + sort, Classic-style sheet spacing. Needs decision: PDF/media sync storage.

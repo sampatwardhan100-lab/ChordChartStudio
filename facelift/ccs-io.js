@@ -89,13 +89,14 @@
     function ccsParseBundle(txt) { try { const o = JSON.parse(txt); if (o && o.ccs && Array.isArray(o.songs) && o.songs.length) return o; } catch (e) {} return null; }
     function ccsCountSong(song) { let bars = 0, chords = 0; (song.sections || []).forEach(s => s.lines.forEach(l => l.forEach(b => { bars++; (b.slots || []).forEach(x => { if (x) chords++; }); }))); return { bars, chords }; }
   // chords-over-lyrics fallback (Classic's "Import text"): lines with chords become bars of 4 chords
-  function parsePlainChords(text, fresh) {
+  function parsePlainChords(text, fresh, perBar) {
+    const PB = Math.max(1, Math.min(8, parseInt(perBar, 10) || 1));
     const blocks = String(text || '').split(/\n\s*\n+/); const secs = []; const CH = /(?:^|\s)([A-G][#b♯♭]?(?:m|maj|min|aug|dim|sus|add|m7|7|maj7|9|11|13)?(?:\/[A-G][#b♯♭]?)?)(?=\s|$)/g;
     blocks.forEach((block, bi) => {
       const lines = block.split('\n').map(l => l.trim()).filter(Boolean); if (!lines.length) return; let name = 'Section ' + (bi + 1), rows = lines; const first = lines[0];
       if (/^\[(.*)\]$/.test(first) || /^(?:\[?(intro|verse|chorus|bridge|outro|pre-chorus|hook|solo|interlude|instrumental|tag|vamp)[\s\d:]*\]?)/i.test(first) || (first.split(/\s+/).length <= 3 && !first.match(CH))) { name = first.replace(/^\[|\]$/g, '').replace(/:$/, '').trim(); rows = lines.slice(1); }
       const parsed = [];
-      rows.forEach(line => { const m = line.match(CH); if (m && m.length) { const cs = m.map(c => c.trim()); const bars = []; for (let i = 0; i < cs.length; i += 4) { const chunk = cs.slice(i, i + 4); bars.push({ leftBar: '|', rightBar: '', slots: chunk }); } bars[bars.length - 1].rightBar = '|'; parsed.push(bars); } });
+      rows.forEach(line => { const m = line.match(CH); if (m && m.length) { let bars = []; if (line.indexOf('|') >= 0) { line.split('|').forEach(seg => { const cs = (seg.match(CH) || []).map(c => c.trim()); if (cs.length) bars.push({ leftBar: '|', rightBar: '', slots: cs.slice(0, 8) }); }); } if (!bars.length) { const cs = m.map(c => c.trim()); for (let i = 0; i < cs.length; i += PB) bars.push({ leftBar: '|', rightBar: '', slots: cs.slice(i, i + PB) }); } bars[bars.length - 1].rightBar = '|'; parsed.push(bars); } });
       if (parsed.length) secs.push({ id: Date.now() + bi, name: name.slice(0, 60), lines: parsed });
     });
     if (!secs.length) return null; const song = fresh(); song.sections = secs; if (!song.title || song.title === 'UNTITLED SONG') song.title = 'IMPORTED SONG'; return song;

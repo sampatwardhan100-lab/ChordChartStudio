@@ -231,7 +231,7 @@
     if (Array.isArray(t.marks) && t.marks.length > 1) {
       for (let q = 0; q < seq.length && q < t.marks.length; q++) { st.push(t.marks[q]); len.push(q + 1 < t.marks.length ? t.marks[q + 1] - t.marks[q] : (q ? t.marks[q] - t.marks[q - 1] : 2)); }
     } else if (t.bpm > 0) {
-      let acc = t.start || 0; seq.forEach(i => { const L = 60 / t.bpm * ccsBeatsOf(B[i].timeSignature || sg.timeSignature); st.push(acc); len.push(L); acc += L; });
+      let tsm = null; let acc = t.start || 0; seq.forEach(i => { const L = 60 / t.bpm * ccsBeatsOf(((window.__fl.tsMapOf && B[i].bid && (tsm || (tsm = window.__fl.tsMapOf(sg))).get(B[i].bid)) || {}).ts || B[i].timeSignature || sg.timeSignature); st.push(acc); len.push(L); acc += L; });
     } else return null;
     return { seq, st, len, bids: B.map(b => b.bid), mode: Array.isArray(t.marks) && t.marks.length > 1 ? 'marks' : 'tempo' };
   }

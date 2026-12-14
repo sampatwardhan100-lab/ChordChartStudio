@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.8U';
+  const VERSION = '12.0.0-alpha.8V';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -15,12 +15,13 @@
   const DRAFT_KEY = 'chordChartV8';
   const fb = () => C.fbx();
 
+  const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const S = {
     auth: 'loading', user: null, guest: false, authMode: 'signin', authErr: '', authInfo: '', authBusy: false,
     songs: [], invites: [], libErr: '', libLoading: false, query: '', filter: 'all',
     view: 'chart', sel: null, slot: 0, clip: null, hist: [], fut: [], flat: false, kp: { root: '', q: '', bass: '' },
     cur: null, dark: false, sort: (function () { try { return localStorage.getItem('ccs_sort') || 'recent'; } catch (e) { return 'recent'; } })(), dock: false, dockFull: (function () { try { return localStorage.getItem('ccs_dockfull') === '1'; } catch (e) { return false; } })(), dockTab: 'keys', anchor: null, rangeMode: false, selKind: 'bars', keepAnchor: false, lineTools: null, typing: false, bassMode: false, typeMode: false, autoKeys: true,
-    ink: { on: false, seen: false, color: '#111827', size: 4, erase: false }, midi: { on: false, name: '', status: 'off' }
+    ink: { on: false, seen: false, color: '#111827', size: 4, erase: false, min: lsGet('ccs_inkmin') === '1', mode: lsGet('ccs_inkmode') === 'type' ? 'type' : 'free' }, midi: { on: false, name: '', status: 'off' }
   };
   let libUnsubs = [], authUnsub = null;
 
@@ -116,7 +117,14 @@
     return null;
   }
   /* beat model: bar.pos[k] = where slot k starts, in beats from the bar start (0 = beat 1, 1.5 = the & of 2). No pos = slots split the bar evenly. */
-  const beatsOf = b => { const ts = String((b && b.timeSignature) || (S.cur && S.cur.song && S.cur.song.timeSignature) || '4/4'); const n = parseInt(ts, 10); return n > 0 && n <= 16 ? n : 4; };
+  /* Time signature model: song.timeSignature is the meter at bar 1; a bar's own timeSignature is a change that lasts until the next change. */
+  function tsMapOf(song) {
+    const m = new Map(); let cur = String((song && song.timeSignature) || '4/4'), first = true;
+    ((song && song.sections) || []).forEach(sec => (sec.lines || []).forEach(l => l.forEach(b => { let show = false; if (b.timeSignature && b.timeSignature !== cur) { cur = String(b.timeSignature); show = true; } if (first) { show = true; first = false; } m.set(b.bid, { ts: cur, show }); })));
+    return m;
+  }
+  const tsMark = e => { const m = String(e.ts).split('/'); return '<span class="ts" data-tsedit="1" role="button" aria-label="Time signature ' + esc(e.ts) + ', tap to change"><b>' + esc(m[0] || '') + '</b><b>' + esc(m[1] || '') + '</b></span>'; };
+  const beatsOf = b => { const te = b && S.ts && S.ts.get(b.bid); const ts = String(te ? te.ts : ((b && b.timeSignature) || (S.cur && S.cur.song && S.cur.song.timeSignature) || '4/4')); const n = parseInt(ts, 10); return n > 0 && n <= 16 ? n : 4; };
   const hasPos = b => Array.isArray(b.pos) && b.pos.some(v => v != null);
   const slotFrac = (b, k, n) => { const v = b.pos && b.pos[k]; return v != null ? Math.max(0, Math.min(0.97, v / beatsOf(b))) : k / n; };
   const emptyBar = () => ({ leftBar: '|', rightBar: '', slots: [''] });
@@ -411,7 +419,7 @@
     const cls = ['bar', 'lb' + (l === '||' ? 'd' : l === '|:' ? 'r' : l === '' ? 'n' : 's'), 'rb' + (r === '||' ? 'd' : r === ':|' ? 'r' : r === '|' ? 's' : 'n')]; if (ccsVolta(b.topText)) cls.push('volta'); cls.push(EDG.cls.trim()); if (sel) cls.push('sel'); else if (RS.has(b.bid)) cls.push('rsel');
     const n0 = (b.slots && b.slots.length ? b.slots : ['']).length, abs = hasPos(b);
     const slots = (b.slots && b.slots.length ? b.slots : ['']).map((x, i) => '<span class="slot' + (x ? '' : ' empty') + (sel && i === S.slot ? ' on' : '') + '" data-slot="' + i + '"' + (abs ? ' style="--p:' + slotFrac(b, i, n0).toFixed(4) + '"' : '') + '>' + (x ? fmtView(x) : '·') + '</span>').join('');
-    const ts = b.timeSignature ? (() => { const m = String(b.timeSignature).split('/'); return '<span class="ts"><b>' + esc(m[0] || '') + '</b><b>' + esc(m[1] || '') + '</b></span>'; })() : '';
+    const te = S.ts && S.ts.get(b.bid), ts = te ? (te.show ? tsMark(te) : '') : (b.timeSignature ? tsMark({ ts: b.timeSignature }) : '');
     return '<div class="' + cls.join(' ') + '" data-bid="' + esc(b.bid) + '" tabindex="0">' + EDG.html + ts + ttHTML(b) + (window.__fl.badges ? window.__fl.badges(b.bid) : '') + (r === ':|' && b.repeatCount ? '<span class="rc">' + esc(b.repeatCount) + '</span>' : '') + '<div class="slots' + (abs ? ' abs' : '') + '" style="--nb:' + beatsOf(b) + '">' + slots + '</div></div>';
   }
   const ccsVolta = t => /(?:^|\s)\d(?:\s*[\/,&-]\s*\d)*\.(?=\s|$)/.test(String(t || ''));
@@ -421,7 +429,7 @@
   }
   function chartHTML() {
     const c = S.cur; if (!c || !c.song) return '<div class="empty-note">' + (c && c.status === 'loading' ? 'Opening song…<br><small>If this takes more than a few seconds, check your connection.</small>' : 'No song open.') + '</div>';
-    const s = c.song, ed = canEdit(); let n = 0; let h = '';
+    const s = c.song, ed = canEdit(); let n = 0; let h = ''; S.ts = tsMapOf(s);
     if (s.pdfRef && window.__fl.scoreCard) return window.__fl.scoreCard(s);
     const rids = S.sel ? rangeIds() : []; RS = new Set(rids.length > 1 ? rids : []);
     if (c.mode === 'cloud' && !ed && c.role !== 'loading') h += '<div class="ro">View only: you can read this song but not edit it.</div>';
@@ -433,7 +441,6 @@
       h += '<datalist id="keyList">' + keys.map(k => '<option value="' + k + '">').join('') + '</datalist><div class="metarow">' +
         '<label class="mf">Key<input class="mi" data-fld="key" list="keyList" value="' + esc(s.key || '') + '" placeholder="C" autocomplete="off" autocapitalize="characters" aria-label="Key"></label>' +
         '<label class="mf">Tempo<input class="mi" data-fld="tempo" value="' + esc(s.tempo || '') + '" placeholder="120" inputmode="numeric" autocomplete="off" aria-label="Tempo"></label>' +
-        '<label class="mf">Time<select class="mi" data-fld="timeSignature" aria-label="Time signature">' + ['4/4', '3/4', '6/8', '2/4', '12/8', '5/4', '7/8', '2/2'].concat(['4/4', '3/4', '6/8', '2/4', '12/8', '5/4', '7/8', '2/2'].includes(s.timeSignature) || !s.timeSignature ? [] : [s.timeSignature]).map(t => '<option' + ((s.timeSignature || '4/4') === t ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select></label>' +
         '<label class="mf">Capo<select class="mi" data-fld="capo" aria-label="Capo">' + Array.from({ length: 12 }, (_, i) => '<option value="' + i + '"' + ((Number(s.capo) || 0) === i ? ' selected' : '') + '>' + (i || '–') + '</option>').join('') + '</select></label></div>' + capoLine(s);
     } else h += '<div class="meta">' + (s.key ? 'KEY ' + esc(s.key) + (viewTr() && window.CCSM ? ' → ' + esc(window.CCSM.ccsTransposeKey(s.key, viewTr())) : '') : 'KEY –') + ' · ♩ ' + esc(s.tempo || '–') + ' · ' + esc(s.timeSignature || '4/4') + (Number(s.capo) ? ' · CAPO ' + esc(s.capo) : '') + '</div>';
     s.sections.forEach((sec, si) => {
@@ -640,7 +647,7 @@
     if (u) { S.guest = false; try { localStorage.removeItem('ccs_guest'); localStorage.setItem('ccs_wasin', '1'); } catch (e) {} } else if (had) { try { localStorage.removeItem('ccs_wasin'); } catch (e) {} }
     paintAuth(); subscribeLibrary();
     if (!u && !S.cur) openDraft();
-    if (u && !had) { const first = S.songs.length === 0; if (S.cur && S.cur.mode === 'draft') { /* keep the draft open until the user picks a song */ } if (S.startedOn !== 'lib' && S.view === 'chart') showView('lib'); }
+    if (u && !had) { const first = S.songs.length === 0; if (S.cur && S.cur.mode === 'draft') { /* keep the draft open until the user picks a song */ } if (S.startedOn !== 'lib' && S.view === 'chart') { let lg = 'lib'; try { lg = window.CCSSET.get().launch || 'lib'; } catch (x) {} if (lg === 'set' || lg === 'lib') showView(lg); } }
     if (!u && had) { openDraft(); }
     paintLists(); paintStatus(); $('#v-you').innerHTML = youHTML();
   }
@@ -766,6 +773,11 @@
   function applyKp() { if (!S.sel) return; S.typing = false; setSlotText(S.sel, S.slot, chordStr(S.kp)); buzz(6); jumpArm(); }
   function setSel(bid, slot, quiet) { jumpClear(); S.sel = bid; S.slot = slot || 0; S.typing = false; if (!S.keepAnchor) { S.anchor = null; S.selKind = 'bars'; S.rangeMode = false; } render(); ensureVisible(); if (!quiet) buzz(5); }
   /* backspace across bars, like text: erase here; when there is nothing here, step back one slot or bar and erase there */
+  /* typing box: Space on an empty box skips to the next bar; Backspace on an empty box erases backwards across slots, bars and lines */
+  let kpLast = 0;
+  function kpSync() { setTimeout(() => { const t = $('#kpText'), sb = selBar(); if (t && sb) { t.value = splitMods(slotsOf(sb.bar)[S.slot] || '').base; t.focus(); try { t.setSelectionRange(t.value.length, t.value.length); } catch (x) {} } }, 30); }
+  function kpBack() { if (Date.now() - kpLast < 120) return; kpLast = Date.now(); backErase(false); kpSync(); }
+  function kpSkip() { if (Date.now() - kpLast < 120) return; kpLast = Date.now(); moveBar(1, false); kpSync(); }
   function backErase(whole) {
     if (!S.sel || !canEdit()) return; const sb = selBar(); if (!sb) return; const slots = slotsOf(sb.bar), cur = slots[S.slot] || '';
     if (cur) { S.typing = whole ? false : true; setSlotText(S.sel, S.slot, whole ? '' : cur.slice(0, -1), !whole && S.typing); if (whole) S.typing = false; return; }
@@ -847,6 +859,7 @@
       return;
     }
     if (k === 'Escape') { if (S.lineTools) { hideLineTools(); return; } if (S.anchor || S.rangeMode || S.selKind === 'lines') { selectGroup('desel'); return; } closeSheets(); closeDock(); return; }
+    if (e.altKey && /^Digit[1-4]$/.test(e.code) && S.view === 'chart' && S.sel && S.cur && S.cur.song && canEdit() && !document.querySelector('.sheet.on')) { e.preventDefault(); const n = +e.code.slice(5); mutate(s => { const q = locate(s, S.sel); if (!q) return false; const bb = s.sections[q.si].lines[q.li][q.bi], old = bb.slots || ['']; bb.slots = Array.from({ length: n }, (_, i) => old[i] || ''); delete bb.pos; }); if (S.slot >= n) S.slot = n - 1; render(); return; }
     if (e.altKey || S.view !== 'chart' || !S.cur || !S.cur.song || !canEdit()) return;
     if ($('#auth.on') || document.querySelector('.sheet.on')) return;
     const eat = () => { e.preventDefault(); const a = document.activeElement; if (a && a.tagName === 'BUTTON') a.blur(); };
@@ -913,15 +926,43 @@
     const ib = document.querySelector('header [data-slot=ink]'); if (ib) { ib.classList.toggle('inkon', !!S.ink.on); ib.setAttribute('aria-pressed', S.ink.on ? 'true' : 'false'); }
     const b = $('#inkbar'); const show = (S.ink.on || S.ink.seen) && S.view === 'chart' && canEdit(); b.classList.toggle('on', !!show); if (!show) return;
     const C2 = ['#111827', '#dc2626', '#2563eb', '#16a34a'];
-    b.innerHTML = '<button data-ink="size" data-v="2" class="' + (S.ink.size === 2 ? 'on' : '') + '" aria-label="Thin"><i style="width:4px;height:4px"></i></button><button data-ink="size" data-v="4" class="' + (S.ink.size === 4 ? 'on' : '') + '" aria-label="Medium"><i style="width:8px;height:8px"></i></button><button data-ink="size" data-v="8" class="' + (S.ink.size === 8 ? 'on' : '') + '" aria-label="Thick"><i style="width:13px;height:13px"></i></button><span class="sep"></span>' +
-      C2.map(c => '<button data-ink="color" data-v="' + c + '" class="' + (S.ink.color === c && !S.ink.erase ? 'on' : '') + '" aria-label="Colour"><i style="width:16px;height:16px;background:' + c + '"></i></button>').join('') + '<span class="sep"></span>' +
-      '<button data-ink="erase" class="' + (S.ink.erase ? 'on' : '') + '" aria-label="Eraser"><i class="fas fa-eraser"></i></button><button data-ink="clear" aria-label="Clear all ink"><i class="fas fa-trash"></i></button><button data-ink="finger" class="' + (S.ink.on ? 'on' : '') + '" aria-label="Draw with finger or mouse" title="Draw with finger or mouse"><i class="fas fa-hand-pointer"></i></button><button data-ink="hide" aria-label="Hide pencil bar">✕</button>';
+    b.classList.toggle('circ', !!S.ink.min);
+    if (S.ink.min) { b.innerHTML = '<button data-ink="max" class="circbtn" aria-label="Open the pencil bar (drag to move)"><i class="fas fa-pencil"></i></button>'; applyInkPos(); return; }
+    b.innerHTML = '<button class="grip" data-ink="grip" aria-label="Drag to move the pencil bar">⠿</button><button class="modebtn' + (S.ink.mode === 'type' ? ' on' : '') + '" data-ink="mode" aria-label="Pencil mode: ' + (S.ink.mode === 'type' ? 'Write to type' : 'Draw') + '" title="Draw: the pencil draws on the page. Type: the pencil writes into text boxes.">' + (S.ink.mode === 'type' ? 'Type' : 'Draw') + '</button><span class="sep"></span>' +
+      '<button data-ink="size" data-iv="2" class="' + (S.ink.size === 2 ? 'on' : '') + '" aria-label="Thin"><i style="width:4px;height:4px"></i></button><button data-ink="size" data-iv="4" class="' + (S.ink.size === 4 ? 'on' : '') + '" aria-label="Medium"><i style="width:8px;height:8px"></i></button><button data-ink="size" data-iv="8" class="' + (S.ink.size === 8 ? 'on' : '') + '" aria-label="Thick"><i style="width:13px;height:13px"></i></button><span class="sep"></span>' +
+      C2.map(c => '<button data-ink="color" data-iv="' + c + '" class="' + (S.ink.color === c && !S.ink.erase ? 'on' : '') + '" aria-label="Colour"><i style="width:16px;height:16px;background:' + (S.dark && c === '#111827' ? '#e5e7eb' : c) + '"></i></button>').join('') + '<span class="sep"></span>' +
+      '<button data-ink="erase" class="' + (S.ink.erase ? 'on' : '') + '" aria-label="Eraser"><i class="fas fa-eraser"></i></button><button data-ink="clear" aria-label="Clear all ink"><i class="fas fa-trash"></i></button><button data-ink="finger" class="' + (S.ink.on ? 'on' : '') + '" aria-label="Draw with finger or mouse" title="Draw with finger or mouse"><i class="fas fa-hand-pointer"></i></button><button data-ink="min" aria-label="Shrink to a circle">–</button><button data-ink="hide" aria-label="Hide pencil bar">✕</button>';
+    applyInkPos();
   }
+  /* movable palette: position kept as fractions of the work area */
+  function applyInkPos() {
+    const b = $('#inkbar'); if (!b) return; let p = null; try { p = JSON.parse(lsGet('ccs_inkpos')); } catch (e) {}
+    const host = b.offsetParent || document.body, hr = host.getBoundingClientRect(); if (!p || !hr.width) { b.classList.remove('moved'); b.style.left = ''; b.style.top = ''; return; }
+    b.classList.add('moved'); const w = b.offsetWidth || 200, h = b.offsetHeight || 44; b.style.left = Math.max(4, Math.min(hr.width - w - 4, p.l * hr.width)) + 'px'; b.style.top = Math.max(4, Math.min(hr.height - h - 4, p.t * hr.height)) + 'px';
+  }
+  let inkDrag = null, inkDragged = 0;
+  document.addEventListener('pointerdown', e => {
+    const g = e.target.closest && e.target.closest('#inkbar [data-ink=grip], #inkbar.circ [data-ink=max]'); if (!g) return;
+    const b = $('#inkbar'), host = b.offsetParent || document.body, hr = host.getBoundingClientRect(), br = b.getBoundingClientRect();
+    inkDrag = { id: e.pointerId, dx: e.clientX - br.left, dy: e.clientY - br.top, hr, x0: e.clientX, y0: e.clientY, moved: false }; try { g.setPointerCapture(e.pointerId); } catch (x) {}
+  }, true);
+  document.addEventListener('pointermove', e => {
+    if (!inkDrag || e.pointerId !== inkDrag.id) return; const d = inkDrag; if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6) return; d.moved = true;
+    const b = $('#inkbar'), w = b.offsetWidth, h = b.offsetHeight; b.classList.add('moved'); b.style.left = Math.max(4, Math.min(d.hr.width - w - 4, e.clientX - d.dx - d.hr.left)) + 'px'; b.style.top = Math.max(4, Math.min(d.hr.height - h - 4, e.clientY - d.dy - d.hr.top)) + 'px'; e.preventDefault();
+  }, { passive: false });
+  const endDrag = e => { if (!inkDrag || e.pointerId !== inkDrag.id) return; const d = inkDrag; inkDrag = null; if (!d.moved) return; inkDragged = Date.now(); const b = $('#inkbar'); lsSet('ccs_inkpos', JSON.stringify({ l: parseFloat(b.style.left) / d.hr.width, t: parseFloat(b.style.top) / d.hr.height })); };
+  document.addEventListener('pointerup', endDrag); document.addEventListener('pointercancel', endDrag);
+  window.addEventListener('resize', () => applyInkPos());
+  /* iPadOS Scribble would turn pen strokes near a text box into typing: in Draw mode text boxes are read-only while the pencil is near */
+  let scribT = 0;
+  function lockFields(on) { document.querySelectorAll('#v-chart .paper input, #v-chart .paper textarea').forEach(i => { if (on) { if (!i.readOnly) { i.readOnly = true; i.dataset.rolock = '1'; } } else if (i.dataset.rolock) { i.readOnly = false; delete i.dataset.rolock; } }); }
+  document.addEventListener('pointerover', e => { if (e.pointerType !== 'pen' || S.ink.mode !== 'free' || S.view !== 'chart') return; lockFields(true); clearTimeout(scribT); scribT = setTimeout(() => lockFields(false), 2500); }, true);
+  document.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') { clearTimeout(scribT); lockFields(false); } }, true);
   let ink = null, penTapAt = 0;
   const inPaper = e => { const p = e.target.closest && e.target.closest('.paper'); return p && !(e.target.closest('button')); };
   function toPaper(e, p) { const r = p.getBoundingClientRect(); return { x: +((e.clientX - r.left) / r.width * 800).toFixed(1), y: +((e.clientY - r.top) / r.width * 800).toFixed(1) }; }
   function inkDown(e) {
-    if (S.view !== 'chart' || !canEdit() || !inPaper(e)) return; const pen = e.pointerType === 'pen';
+    if (S.view !== 'chart' || !canEdit() || !inPaper(e) || S.ink.mode === 'type') return; const pen = e.pointerType === 'pen';
     if (!pen && !S.ink.on) return; if (e.pointerType === 'mouse' && e.button !== 0) return;
     const p = $('#v-chart .paper'); const svg = $('.ink', p); if (!svg) return; clearTimeout(lp); lp = null;
     const erase = S.ink.erase || (pen && (e.buttons & 32)); if (pen && !S.ink.seen) { S.ink.seen = true; paintInkbar(); }
@@ -987,7 +1028,7 @@
     $('#moreActs').innerHTML =
       H('Song') + B('data-newsong="1"', 'file-circle-plus', 'New song') + B('data-act="save"', 'floppy-disk', 'Save') + B('data-act="saveas"', 'copy', 'Save as…') + B('data-act="info"', 'music', 'Song details', edit) + B('data-nt="history"', 'clock-rotate-left', 'History') + B('data-nt="open"', 'comment-dots', 'Notes') +
       H('Share &amp; perform') + B('data-act="download"', 'file-export', 'Download &amp; import') + B('data-act="share"', 'share-nodes', 'Share') + B('data-act="gig"', 'guitar', 'Gig mode') + B('data-aud="1"', 'file-audio', 'Practice audio') +
-      H('Chart tools') + B('data-act="keys"', 'keyboard', 'Chords') + B('data-act="props"', 'sliders', 'Bar options', edit) + B('data-vw="open"', 'eye', 'View') + B('data-pr="open"', 'stopwatch', 'Practice') + B('data-pos="open"', 'hand-point-up', 'Chord positions') + B('data-lay="open"', 'layer-group', 'Layering planner') +
+      H('Chart tools') + B('data-act="keys"', 'keyboard', 'Chords') + B('data-act="props"', 'sliders', 'Bar options', edit) + B('data-vw="open"', 'eye', 'View') + B('data-split="open"', 'table-cells-large', 'Split bars', edit) + B('data-pr="open"', 'stopwatch', 'Practice') + B('data-pos="open"', 'hand-point-up', 'Chord positions') + B('data-lay="open"', 'layer-group', 'Layering planner') +
       B('data-act="ink"', 'pencil', 'Pencil ' + (S.ink.on ? 'on' : 'off'), edit + (S.ink.on ? ' class="on"' : '')) + B('data-act="midi"', 'plug', S.midi.on ? 'MIDI ' + (S.midi.status === 'listening' ? 'on' : S.midi.status) : 'MIDI off', edit + (S.midi.on ? ' class="on"' : '')) +
       '<button data-help="guide"><i class="fas fa-circle-question"></i><span>Help &amp; guide</span></button><button data-help="new"><i class="fas fa-star"></i><span>What&#39;s new</span></button><button class="mgset" data-goview="you" style="grid-column:1/-1"><i class="fas fa-gear"></i><span>Settings, install, diagnostics</span></button><div class="legend" style="grid-column:1/-1;text-align:center;margin:2px 0 0">Facelift ' + VERSION + '</div>';
     openSheet('#sheetMore');
@@ -1011,7 +1052,8 @@
 
   /* ------------------------------------------------------------ views + events */
   function showView(v) {
-    const prevChart = S.view === 'chart'; S.view = v; { const was = document.body.classList.contains('wide'); rightApply(); const w = isWide(); if (was !== w) { document.body.classList.toggle('wide', w); if (v === 'chart' || prevChart) setTimeout(render, 0); } }
+    if (!['chart','library','setlists','you','gig'].includes(v) && !document.getElementById('v-' + v)) return;
+    const prevChart = S.view === 'chart'; S.view = v; document.body.dataset.view = v; { const was = document.body.classList.contains('wide'); rightApply(); const w = isWide(); if (was !== w) { document.body.classList.toggle('wide', w); if (v === 'chart' || prevChart) setTimeout(render, 0); } }
     $$('.view').forEach(e => e.classList.toggle('on', e.id === 'v-' + v)); { const sbh = $('#selbarHost'); if (sbh) sbh.style.display = v === 'chart' ? '' : 'none'; }
     $$('#tabs button').forEach((b, i) => { const on = b.dataset.v === v; if (on) { b.setAttribute('aria-current', 'page'); $('#tabInd').style.transform = 'translateX(' + (i * 100) + '%)'; } else b.removeAttribute('aria-current'); });
     if (v === 'lib') $('#v-lib').innerHTML = libHTML(false);
@@ -1039,7 +1081,7 @@
   function openInfo() {
     const s = S.cur && S.cur.song; if (!s) return; if (!canEdit()) { toast('View only: you can’t edit this song.'); return; }
     const F = (k, label, v, extra) => '<label>' + label + '</label><input class="fld" data-f="' + k + '" value="' + esc(v) + '" ' + (extra || '') + '>';
-    $('#infoForm').innerHTML = F('title', 'Title', s.title) + F('artist', 'Artist', s.artist) + F('key', 'Key', s.key) + F('tempo', 'Tempo (BPM)', s.tempo, 'inputmode="numeric"') + F('timeSignature', 'Time signature', s.timeSignature) + F('capo', 'Capo', s.capo || 0, 'inputmode="numeric"') +
+    $('#infoForm').innerHTML = F('title', 'Title', s.title) + F('artist', 'Artist', s.artist) + F('key', 'Key', s.key) + F('tempo', 'Tempo (BPM)', s.tempo, 'inputmode="numeric"') + F('capo', 'Capo', s.capo || 0, 'inputmode="numeric"') +
       '<label>MIDI program change when this song opens in Gig (optional)</label><div class="row2" style="display:flex;gap:8px"><input class="fld" data-fld="midiPg" inputmode="numeric" placeholder="Program 0–127" value="' + (s.midiPC ? s.midiPC.prog : '') + '" autocomplete="off" aria-label="MIDI program"><input class="fld" data-fld="midiCh" inputmode="numeric" placeholder="Channel 1–16" value="' + (s.midiPC && s.midiPC.ch > 1 ? s.midiPC.ch : '') + '" autocomplete="off" aria-label="MIDI channel"></div>' + '<label>Capo shows</label><div id="capoModeBox">' + (window.__fl.capoChips ? window.__fl.capoChips(s) : '') + '</div>' + (window.__fl.tagsHTML ? window.__fl.tagsHTML(s) : '') + '<label>Default bars per line (new lines)</label><div class="chiprow">' + [2, 3, 4, 5, 6, 8].map(n => '<button data-bpl="' + n + '"' + ((s.barsPerLine || 4) === n ? ' class="on"' : '') + '>' + n + '</button>').join('') + '</div>' +
       '<label>Transpose (changes the chords)</label><div class="rowline" style="border:0"><button class="mini-btn" data-tr="-1" style="flex:1">− semitone</button><b style="min-width:54px;text-align:center" id="trKey">' + esc(s.key || '–') + '</b><button class="mini-btn" data-tr="1" style="flex:1">+ semitone</button></div>' +
       '<button class="btn" data-k="close" style="margin-top:14px">Done</button>';
@@ -1075,6 +1117,7 @@
     if (!e.target.closest('.linebar')) hideLineTools();
     if (!e.target.closest('.bartools')) $$('.bartools').forEach(x => x.remove());
     if (S.sel && !e.target.closest('.bar,button,input,select,textarea,a,label,.linebar,.bartools,.selbar,#dock,#kpWide,.sheet,.scrim,#gig,.sec') && e.target.closest('#v-chart')) { clearSel(); return; }
+    const tsEl = e.target.closest('#v-chart .bar .ts'); if (tsEl && canEdit() && window.__fl.tsSheet) { e.stopPropagation(); window.__fl.tsSheet(tsEl.closest('.bar').dataset.bid); return; }
     const t = e.target.closest('button,.bar,.scrim,a,[data-sec]'); if (!t) return;
     if (t.id === 'scrim') { closeSheets(); return; }
     if (t.tagName === 'A') return;
@@ -1082,12 +1125,16 @@
     if (t && t.closest && t.closest('[data-lt]')) { leftSet(t.closest('[data-lt]').dataset.lt === 'show'); return; }
     if (t && t.closest && t.closest('[data-rt]')) { rightSet(t.closest('[data-rt]').dataset.rt === 'show'); return; }
     for (const hk of HOOKS) { try { if (hk(e, t, d)) return; } catch (x) { console.error(x); } }
-    if (d.v) { showView(d.v); buzz(6); return; }
+    if (d.v && !d.ink) { showView(d.v); buzz(6); return; }
     if (t.id === 'undoBtn') { undo(); return; } if (t.id === 'redoBtn') { redo(); return; }
     if (d.act) { doAct(d.act); return; }
     if (t.id === 'kbBtn') { openKeypad(); return; }
     if (d.ink) {
-      if (d.ink === 'size') S.ink.size = +d.v; else if (d.ink === 'color') { S.ink.color = d.v; S.ink.erase = false; } else if (d.ink === 'erase') S.ink.erase = !S.ink.erase;
+      if (Date.now() - inkDragged < 350) return;
+      if (d.ink === 'grip') return;
+      if (d.ink === 'min') { S.ink.min = true; lsSet('ccs_inkmin', '1'); } else if (d.ink === 'max') { S.ink.min = false; lsSet('ccs_inkmin', '0'); }
+      else if (d.ink === 'mode') { S.ink.mode = S.ink.mode === 'type' ? 'free' : 'type'; lsSet('ccs_inkmode', S.ink.mode); toast(S.ink.mode === 'type' ? 'Type: the pencil writes into text boxes' : 'Draw: the pencil draws on the page'); }
+      else if (d.ink === 'size') S.ink.size = +d.iv; else if (d.ink === 'color') { S.ink.color = d.iv; S.ink.erase = false; } else if (d.ink === 'erase') S.ink.erase = !S.ink.erase;
       else if (d.ink === 'clear') { mutate(s => { if (!(s.strokes || []).length) return false; s.strokes = []; }); }
       else if (d.ink === 'finger') { S.ink.on = !S.ink.on; render(); toast(S.ink.on ? 'Drawing with finger or mouse on' : 'Finger drawing off'); }
       else if (d.ink === 'hide') { S.ink.on = false; S.ink.seen = false; render(); }
@@ -1156,12 +1203,20 @@
     else if (t.dataset.secname != null) { const si = +t.dataset.secname; mutate(s => { if (s.sections[si]) s.sections[si].name = t.value; }); }
   });
   document.addEventListener('keydown', e => {
-    if (e.target.id === 'kpText') { if (e.key === 'Enter' || e.key === ' ' && e.target.value.trim()) { e.preventDefault(); moveBar(1, true); setTimeout(() => { const t = $('#kpText'); if (t) { t.value = ''; t.focus(); } }, 30); } }
+    if (e.target.id === 'kpText') {
+      const t = e.target;
+      if (e.key === 'Enter' || e.key === ' ' && t.value.trim()) { e.preventDefault(); moveBar(1, true); setTimeout(() => { const t = $('#kpText'); if (t) { t.value = ''; t.focus(); } }, 30); }
+      else if (e.key === ' ') { e.preventDefault(); kpSkip(); }
+      else if (e.key === 'Backspace' && !t.value && !e.repeat) { e.preventDefault(); kpBack(); }
+    }
     else if (e.target.matches && e.target.matches('.h1in,.artin,.secin') && e.key === 'Enter') { e.target.blur(); }
   });
+  document.addEventListener('beforeinput', e => { const t = e.target; if (t && t.id === 'kpText' && e.inputType === 'deleteContentBackward' && !t.value) { e.preventDefault(); kpBack(); } });
   document.addEventListener('input', e => {
     const t = e.target;
     if (t.id === 'q') { S.query = t.value; const pos = t.selectionStart; paintLists(); const q = $('#q'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } return; }
+    if (t.id === 'kpText' && /\S\s+$/.test(t.value)) { t.value = t.value.replace(/\s+$/, ''); t.dispatchEvent(new Event('input', { bubbles: true })); moveBar(1, true); setTimeout(() => { const x = $('#kpText'); if (x) { x.value = ''; x.focus(); } }, 30); return; }
+    if (t.id === 'kpText' && /^\s+$/.test(t.value)) { t.value = ''; kpSkip(); return; }
     if (t.id === 'kpText') { const v = t.value.replace(/[^A-Za-z0-9#♯♭\/()+\-. ]/g, '').replace(/♯/g, '#').replace(/♭/g, 'b'); if (!S.sel) return; const first = !S.typing; let w = v.trim(); if (w && !S.typing) w = w[0].toUpperCase() + w.slice(1); { const sb0 = selBar(); const m0 = sb0 ? splitMods(slotsOf(sb0.bar)[S.slot] || '').mods.replace('.', '') : ''; if (w) w += m0; } S.typingInput = true; setSlotText(S.sel, S.slot, w, !first); S.typing = true; S.typingInput = false; return; }
     if (t.dataset && t.dataset.f) { const k = t.dataset.f; mutate(s => { s[k] = k === 'capo' ? (Number(t.value) || 0) : t.value; }, { noHist: false }); return; }
     return;
@@ -1238,6 +1293,6 @@
     if (window.ccsFb || window.ccsFbFailed) start(); else { window.addEventListener('ccsfb', start, { once: true }); setTimeout(start, 6500); }
   }
   window.__ccsFacelift = { S, VERSION };
-  window.__fl = Object.assign(window.__fl || {}, { capoShow, subscribeLibrary, openBarSheet, drawTies, backErase, viewTr, setViewTr, capoMode, capoNum, paintLists, allTags, hasPos, beatsOf, slotFrac, vwNote, barEdges, edgeType, S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, vwChord, fmtView, vwActive, vwSave, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
+  window.__fl = Object.assign(window.__fl || {}, { tsMapOf, tsMark, capoShow, subscribeLibrary, openBarSheet, drawTies, backErase, viewTr, setViewTr, capoMode, capoNum, paintLists, allTags, hasPos, beatsOf, slotFrac, vwNote, barEdges, edgeType, S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, vwChord, fmtView, vwActive, vwSave, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
   boot();
 })();
