@@ -925,3 +925,13 @@ body.sp-roomy .row{margin-bottom:22px}body.sp-roomy .bar{min-height:82px;padding
 
 #updBar{position:fixed;left:12px;right:12px;top:calc(var(--sat) + 8px);z-index:80;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px 10px 16px;border-radius:14px;background:#0f172a;color:#fff;font-weight:700;font-size:14px;box-shadow:var(--shadow)}
 #updBar button{height:34px;padding:0 16px;border-radius:99px;background:var(--accent);color:#fff;font-weight:800}
+
+/* 8Y: PDF reader fixes + invert */
+.sc-stage{justify-content:flex-start}
+.sc-stage>.sc-pg{margin-top:auto;margin-bottom:auto}
+@media (min-width:900px) and (orientation:landscape){.sc-stage{justify-content:center}.sc-stage>.sc-pg{margin-top:0;margin-bottom:0}}
+.sc-bar button{background:rgba(148,163,184,.22);color:var(--ink)}
+.sc-bar button.on{background:var(--accent);color:#fff}
+.score.inv{background:#0b0f19}
+.score.inv .sc-pg canvas{filter:invert(1) hue-rotate(180deg)}
+.score.inv .sc-stage canvas{box-shadow:none}

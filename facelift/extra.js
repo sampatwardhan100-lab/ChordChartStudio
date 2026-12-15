@@ -957,14 +957,14 @@
     try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(t); return true; } } catch (e) {}
     try { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0;font-size:16px'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; }
   }
-  function ioSheet() {
+  function ioSheet(mode) {
+    const imp = mode === 'import';
     const el = mkSheet('sheetIO'); const A = (k, ic, lab, off) => '<button data-io="' + k + '"' + (off ? ' disabled' : '') + '><i class="fas fa-' + ic + '"></i><span>' + lab + '</span></button>';
     const has = !!curSongNow(), canShare = !!navigator.share;
-    el.innerHTML = '<div class="grab"></div><h2>Download &amp; import</h2><div class="legend" style="margin:0 0 6px">Save this chart as a file</div><div class="actions c3">' +
-      A('copy', 'copy', 'Copy as text', !has) + A('share', 'share-nodes', 'Share…', !has || !canShare) + A('txt', 'file-lines', 'Text file', !has) + A('cho', 'guitar', 'ChordPro', !has) + A('ccs', 'file-code', '.ccs file', !has) + A('json', 'download', 'JSON', !has) + A('pdf', 'file-pdf', 'PDF', !has) + A('jpg', 'image', 'Picture (JPG)', !has) + A('print', 'print', 'Print', !has) + A('mid', 'music', 'MIDI file', !has) + '</div>' +
-      ((curSongNow() && (curSongNow().strokes || []).length) ? '<div class="kv" style="margin-top:8px"><span>Pencil notes in PDF, picture, print and share<small class="dim" style="display:block;font-weight:500;font-size:11px">Light ink is printed dark on the white page</small></span><button class="chip" data-io="ink">' + (inkOn() ? 'Included' : 'Left out') + '</button></div>' : '') +
-      '<div class="legend" style="margin:12px 0 6px">Bring a chart in</div><div class="actions c3">' + A('file', 'folder-open', 'Open file') + A('paste', 'paste', 'Paste text') + '</div>' +
-      '<div class="legend" style="margin-top:10px">Files: .ccs, .json, ChordPro, OnSong, Word (.docx), .zip folders of charts, iReal Pro links (paste them, or open the saved file), .txt, MusicXML, MIDI, and PDF or picture scores (kept on this device). Imports become a new song in your library, or your draft if you are signed out.</div>' +
+    const dl = '<div class="legend" style="margin:0 0 6px">Save this chart as a file</div><div class="actions c3">' + A('copy', 'copy', 'Copy as text', !has) + A('share', 'share-nodes', 'Share…', !has || !canShare) + A('txt', 'file-lines', 'Text file', !has) + A('cho', 'guitar', 'ChordPro', !has) + A('ccs', 'file-code', '.ccs file', !has) + A('json', 'download', 'JSON', !has) + A('pdf', 'file-pdf', 'PDF', !has) + A('jpg', 'image', 'Picture (JPG)', !has) + A('print', 'print', 'Print', !has) + A('mid', 'music', 'MIDI file', !has) + '</div>' + ((curSongNow() && (curSongNow().strokes || []).length) ? '<div class="kv" style="margin-top:8px"><span>Pencil notes in PDF, picture, print and share<small class="dim" style="display:block;font-weight:500;font-size:11px">Light ink is printed dark on the white page</small></span><button class="chip" data-io="ink">' + (inkOn() ? 'Included' : 'Left out') + '</button></div>' : '');
+    const inn = '<div class="actions c3">' + A('file', 'folder-open', 'Open file') + A('paste', 'paste', 'Paste text') + A('file', 'file-pdf', 'PDF or picture') + '</div>' +
+      '<div class="legend" style="margin-top:10px">Works with: .ccs, .json, ChordPro, OnSong, Word (.docx), .zip folders of charts, iReal Pro links (paste them, or open the saved file), .txt, MusicXML, MIDI, and PDF or picture scores. A PDF or picture score is kept on this device, and on your Google Drive if you connect it in Settings. Imports become a new song in your library, or your draft if you are signed out.</div>';
+    el.innerHTML = '<div class="grab"></div><h2>' + (imp ? 'Import' : 'Download') + '</h2>' + (imp ? inn : dl + '<div class="kv" style="margin-top:10px"><span>Bring a chart in</span><button class="chip" data-io="imp">Import…</button></div>') +
       '<input type="file" id="ioFile" accept=".ccs,.json,.cho,.chordpro,.crd,.chopro,.pro,.onsong,.zip,.docx,.html,.htm,.txt,.mid,.midi,.xml,.musicxml,.mxl,.pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/*,text/plain,application/json,audio/midi" multiple hidden>';
     openSheet('#sheetIO');
   }
@@ -1019,6 +1019,7 @@
   }
   F.withInk = withInk; F.exInkOn = inkOn;
   async function ioAct(k) {
+    if (k === 'imp') { ioSheet('import'); return; }
     if (k === 'ink') { try { localStorage.setItem('ccs_exink', inkOn() ? '0' : '1'); } catch (e) {} F.ioSheet(); return; }
     const s = curSongNow(), io = IO(); if (!io) { toast('Still loading…'); return; }
     if (k === 'pb') { return; }
@@ -1134,6 +1135,7 @@
       '<div class="legend" style="padding:6px 12px 12px">Your chart, Gig mode thumbnails, PDF, picture and Print all follow this style.</div></div>' +
       '<div class="card"><h3>Appearance</h3><div class="kv"><span>App theme</span><span class="chiprow" style="margin:0">' + chip('theme', 'auto', 'Auto') + chip('theme', 'light', 'Light') + chip('theme', 'dark', 'Dark') + '</span></div>' + (F.themeUI ? F.themeUI() : '') + 
       '<div class="kv"><span>On launch, open</span><span class="chiprow" style="margin:0">' + chip('launch', 'lib', 'Library') + chip('launch', 'set', 'Setlists') + chip('launch', 'chart', 'My chart') + '</span></div>' +
+      '<div class="kv"><span>PDF scores in dark mode</span><span class="chiprow" style="margin:0">' + chip('scInvert', 'auto', 'Auto') + chip('scInvert', '1', 'Inverted') + chip('scInvert', '0', 'Normal') + '</span></div>' +
       '<div class="kv"><span>Sheet spacing</span><span class="chiprow" style="margin:0">' + chip('spacing', 'tight', 'Tight') + chip('spacing', 'normal', 'Normal') + chip('spacing', 'classic', 'Classic') + chip('spacing', 'roomy', 'Roomy') + '</span></div>' +
       '<div class="kv"><span>Capo default</span><span class="chiprow" style="margin:0">' + chip('capoMode', 'shapes', 'Change chords') + chip('capoMode', 'label', 'Same chords') + '</span></div><div class="legend" style="padding:0 12px 6px">Shapes: the capo number is shown and chords are shown as capo shapes. Number only: chords stay as written. Each song can override this in View.</div>' +
       '<div class="kv"><span>Chord notation, instrument, simplify</span><button class="chip" data-vw="open">Open View</button></div></div>' +

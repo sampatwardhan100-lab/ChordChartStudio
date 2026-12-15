@@ -85,8 +85,11 @@
     paintReader();
   }
   const halfOf = (c, top) => { const m = (c.y0 + c.y1) / 2; return top ? { x0: c.x0, x1: c.x1, y0: c.y0, y1: m } : { x0: c.x0, x1: c.x1, y0: m, y1: c.y1 }; };
+  /* invert: light-on-dark pages for the dark theme. Auto follows the app theme; the button overrides it. */
+  const invOn = () => { const m = String((window.CCSSET && window.CCSSET.get().scInvert) || 'auto'); return m === '1' ? true : m === '0' ? false : document.body.classList.contains('dark'); };
+  const applyInv = () => { const el = $('#score'); if (el) el.classList.toggle('inv', invOn()); };
   async function paintReader() {
-    const st = $('#scStage'); if (!st || !R.pages.length) return; const my = ++R.tok; const half = R.half && !dual(); const two = !half && dual() && R.pages.length > 1;
+    const st = $('#scStage'); if (!st || !R.pages.length) return; const my = ++R.tok; applyInv(); scBar(); const half = R.half && !dual(); const two = !half && dual() && R.pages.length > 1;
     const W = st.clientWidth, H = st.clientHeight, dpr = Math.min(3, window.devicePixelRatio || 1);
     let slots = [];
     if (half) { const k = Math.floor(R.hs / 2); slots = R.hs % 2 === 0 ? [{ k, part: 'full' }] : [{ k: k + 1, part: 'top' }, { k, part: 'bot' }]; if (R.hs % 2 === 1 && k + 1 >= R.pages.length) slots = [{ k, part: 'full' }]; }
@@ -135,7 +138,7 @@
     const b = $('#scBar'); if (!b) return; const e = entryNow(); const bm = e && (R.recs[e.f].bookmarks || []).some(x => x.page === e.p + 1);
     if (R.pen) { const C2 = ['#111111', '#d92d20', '#1d4ed8', '#16a34a']; b.innerHTML = '<button data-sc="pen"' + (R.tool === 'pen' ? ' class="on"' : '') + '>Pen</button><button data-sc="hi"' + (R.tool === 'hi' ? ' class="on"' : '') + '>Highlight</button>' + C2.map(c => '<button data-sc="col" data-c="' + c + '" class="dot' + (R.col === c ? ' on' : '') + '" style="--c:' + c + '" aria-label="Colour"></button>').join('') + '<button data-sc="undo">Undo</button><button data-sc="clr">Clear page</button><button data-sc="penoff" class="on">Done</button>'; return; }
     if (R.linkMode) { b.innerHTML = '<span class="sc-tip">Tap the spot on the page where the link should sit</span><button data-sc="linkoff" class="on">Cancel</button>'; return; }
-    b.innerHTML = '<button data-sc="bm" class="' + (bm ? 'on' : '') + '">' + (bm ? '★ Marked' : '☆ Mark page') + '</button><button data-sc="marks">Bookmarks</button><button data-sc="penon">Mark up</button><button data-sc="linkon">Add link</button><button data-sc="half" class="' + (R.half ? 'on' : '') + '"' + (dual() ? ' disabled' : '') + '>Half-page turn</button><button data-sc="arr">Arrange pages</button><button data-sc="det">Details</button>';
+    b.innerHTML = '<button data-sc="bm" class="' + (bm ? 'on' : '') + '">' + (bm ? '★ Marked' : '☆ Mark page') + '</button><button data-sc="marks">Bookmarks</button><button data-sc="penon">Mark up</button><button data-sc="linkon">Add link</button><button data-sc="half" class="' + (R.half ? 'on' : '') + '"' + (dual() ? ' disabled' : '') + '>Half-page turn</button><button data-sc="arr">Arrange pages</button><button data-sc="det">Details</button><button data-sc="inv"' + (invOn() ? ' class="on"' : '') + ' title="Light text on a dark page">Invert</button>';
   }
   function panel(html) { const el = $('#scPanel'); if (!el) return; if (!html) { el.className = 'sc-panel'; el.innerHTML = ''; return; } el.innerHTML = html; el.className = 'sc-panel on'; }
   const fname = f => (R.recs[f] && ((R.recs[f].meta && R.recs[f].meta.title) || R.recs[f].name)) || 'Score';
@@ -189,7 +192,7 @@
   }
   function closeReader() { R.on = false; R.pen = false; R.linkMode = false; R.tok++; const el = $('#score'); if (el) { el.className = 'score'; el.innerHTML = ''; } }
   document.addEventListener('click', e => {
-    const b = e.target.closest && e.target.closest('[data-sc]'); if (b) { const k = b.dataset.sc; if (k === 'close') closeReader(); else if (k === 'crop') { R.crop = !R.crop; paintReader(); } else if (k === 'open') { const s = S.cur && S.cur.song; if (s) openReader(s); }
+    const b = e.target.closest && e.target.closest('[data-sc]'); if (b) { const k = b.dataset.sc; if (k === 'close') closeReader(); else if (k === 'inv') { window.CCSSET.set('scInvert', invOn() ? '0' : '1'); applyInv(); scBar(); } else if (k === 'crop') { R.crop = !R.crop; paintReader(); } else if (k === 'open') { const s = S.cur && S.cur.song; if (s) openReader(s); }
       else if (!R.on) return;
       else if (k === 'link') { const l = linksOf(b.dataset.f)[+b.dataset.i]; if (l) goEntry(l.to.f, l.to.p); }
       else if (k === 'bm') { const en = entryNow(), rec = R.recs[en.f], a = rec.bookmarks = rec.bookmarks || [], i = a.findIndex(x => x.page === en.p + 1); if (i >= 0) a.splice(i, 1); else a.push({ page: en.p + 1, label: 'Page ' + (R.pages.indexOf(en) + 1) }); saveRec(en.f); scBar(); toast(i >= 0 ? 'Bookmark removed' : 'Page marked'); }
