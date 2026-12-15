@@ -154,3 +154,6 @@ CCS-13 note values (Whole/Half/Quarter/Eighth in bar tools, optional Tab cycling
 
 ## 8Zb (shipped)
 App Bin (songs: on-device copy; score files: bin_ records), 3-way file delete (free space / app+Bin / app+Drive), Tab splits the bar whole→half→quarter→eighth then next bar (regrid keeps beats), sixteenth and triplet divisions, Offline card with Save now.
+
+## 8Zc (shipped)
+Print/PDF time-signature markers; Library Size sort and drag "My order"; typing-box shortcut row; keypad panel hidden when a keyboard is detected (setting Auto/Always/On request); Settings groups reordered with a Files & storage group.

@@ -28,6 +28,8 @@
     (opts.notes || []).forEach(n => { T(PW / 2, y + 9, n, 9, { align: 'c', gray: 1, ital: 1 }); y += 13; });
     y += 14;
     const bpl = Math.max(2, Math.min(8, Number(song.barsPerLine) || 4));
+    /* time signature markers: shown on the first bar and wherever the meter changes (same rule as the screen) */
+    const tsShow = new Map(); { let cur = String(song.timeSignature || '4/4'), first = true; (song.sections || []).forEach(sc => (sc.lines || []).forEach(l => l.forEach(b => { let show = false; if (b.timeSignature && b.timeSignature !== cur) { cur = String(b.timeSignature); show = true; } if (first) { show = true; first = false; } if (show) tsShow.set(b, cur); }))); }
     (song.sections || []).forEach(sec => {
       const sb = sec.lines && sec.lines[0] && sec.lines[0][0] && sec.lines[0][0].pageBreak;
       if ((sb && y > MT + 20) || y + 16 + ROW > PH - MB) newPage();
@@ -56,7 +58,7 @@
           draw(x1, nx ? et(rbv, nx.leftBar == null ? '|' : nx.leftBar) : (rbv === ':|' ? 'er' : rbv === '||' ? 'd' : 's'));
           barNo++; if (opts.barNums) T(x0 + 4, bot - 2, String(barNo), 6, { gray: 1 });
           if (bar.topText) T(x0 + 5, top - 1, String(bar.topText).slice(0, 18), 7, { ital: 1, gray: 1 });
-          const slots = (bar.slots && bar.slots.length ? bar.slots : ['']); const PADX = 7, sw = (bw - PADX * 2) / slots.length;
+          const tsv = tsShow.get(bar); if (tsv) { const tp = String(tsv).split('/'); T(x0 + 4, top + 11, tp[0] || '4', 9, { bold: 1 }); T(x0 + 4, top + 21, tp[1] || '4', 9, { bold: 1 }); } const slots = (bar.slots && bar.slots.length ? bar.slots : ['']); const PADX = tsv ? 16 : 7, sw = (bw - PADX * 2) / slots.length;
           slots.forEach((raw, k) => {
             if (!raw) return; const pv = bar.pos && bar.pos[k], nb = (parseInt(bar.timeSignature || song.timeSignature, 10) > 0 && parseInt(bar.timeSignature || song.timeSignature, 10) <= 16) ? parseInt(bar.timeSignature || song.timeSignature, 10) : 4; const fr = pv != null ? Math.max(0, Math.min(0.97, pv / nb)) : k / slots.length; const sx = x0 + PADX + (bw - PADX * 2) * fr, { base, mods } = splitChord(raw);
             const disp = gc(base), m = /^([A-G])([#b♯♭]?)(.*)$/.exec(disp); const parts = [];

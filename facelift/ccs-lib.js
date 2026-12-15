@@ -178,8 +178,9 @@
   }, true);
   /* ------------------------------------------------------------ settings: grouped, collapsible */
   const SG = [
+    ['play', 'guitar', 'Playing & editing', 'Chord typing, keypad, Tab, audio in Gig', ['Editing', 'Chord typing', 'Audio in Gig']],
     ['look', 'palette', 'Look', 'Chart style, theme, skin', ['Chart style', 'Appearance']],
-    ['play', 'guitar', 'Playing & editing', 'Chord typing, audio in Gig, keypad', ['Editing', 'Chord typing', 'Audio in Gig']],
+    ['files', 'cloud', 'Files & storage', 'Google Drive, Bin, offline', ['Cloud files · Google Drive', 'Bin and offline']],
     ['ctl', 'sliders', 'Controls & devices', 'Top bar, swipe actions, MIDI, pedal', ['Top bar', 'Swipe actions', 'MIDI', 'Page-turner pedal (Gig mode)']],
     ['data', 'box-archive', 'Print, backup & setlists', 'Paper size, backup, smart setlists', ['Print & export', 'Backup', 'Smart setlists']],
     ['app', 'circle-info', 'App & help', 'Sync, install, diagnostics, version', ['Sync across devices', 'App & help']]

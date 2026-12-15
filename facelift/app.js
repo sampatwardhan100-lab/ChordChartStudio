@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.8Zb';
+  const VERSION = '12.0.0-alpha.8Zc';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -542,18 +542,20 @@
     h += compact ? (hasClip ? '<div class="saverow"><button class="btn" data-newsong="1"><i class="fas fa-plus"></i> New song</button><button class="btn alt" data-pastesong="1"><i class="fas fa-paste"></i> Paste song</button></div>' : '<button class="btn" data-newsong="1"><i class="fas fa-plus"></i> New song</button>') : (hasClip ? '<button class="btn alt" data-pastesong="1"><i class="fas fa-paste"></i> Paste song</button>' : '');
     if (S.invites.length) h += '<div class="card"><h3>Invitations</h3>' + S.invites.map(i => '<div class="item pend"><span class="art"><i class="fas fa-envelope"></i></span><span class="t"><b>' + esc(i.title || 'Song') + '</b><small>' + esc(i.inviterName || 'Someone') + ' invited you as ' + esc(i.role) + '</small></span><span class="acts"><button class="chip" data-accept="' + esc(i.id) + '">Accept</button><button class="chip" style="background:var(--bg);color:var(--ink2)" data-decline="' + esc(i.id) + '">Decline</button></span></div>').join('') + '</div>';
     if (!compact) h += '<div class="search"><i class="fas fa-search"></i><input placeholder="Search songs or artists" id="q" value="' + esc(S.query) + '"></div>' +
-      '<div class="pill-row">' + '<select id="sortSel" aria-label="Sort songs">' + [['recent', 'Recent'], ['title', 'Title A–Z'], ['artist', 'Artist A–Z'], ['key', 'Key'], ['tempo', 'Tempo'], ['mine', 'Mine first'], ['shared', 'Shared first'], ['oldest', 'Oldest first'], ['opened', 'Recently opened']].map(o => '<option value="' + o[0] + '"' + (S.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select><button class="pill" data-libview="' + (S.libView === 'tiles' ? 'details' : 'tiles') + '" aria-label="Switch between details and tiles"><i class="fas fa-' + (S.libView === 'tiles' ? 'list' : 'table-cells-large') + '"></i> ' + (S.libView === 'tiles' ? 'Details' : 'Tiles') + '</button>' + [['all', 'All'], ['mine', 'Mine'], ['shared', 'Shared with me']].map(p => '<button class="pill' + (S.filter === p[0] ? ' on' : '') + '" data-filter="' + p[0] + '">' + p[1] + '</button>').join('') + (window.__fl.libPills ? window.__fl.libPills() : '') + '</div>' + (window.__fl.libFolders ? window.__fl.libFolders() : '');
+      '<div class="pill-row">' + '<select id="sortSel" aria-label="Sort songs">' + [['recent', 'Recent'], ['title', 'Title A–Z'], ['artist', 'Artist A–Z'], ['key', 'Key'], ['tempo', 'Tempo'], ['mine', 'Mine first'], ['shared', 'Shared first'], ['oldest', 'Oldest first'], ['opened', 'Recently opened'], ['size', 'Size (largest)'], ['custom', 'My order']].map(o => '<option value="' + o[0] + '"' + (S.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select><button class="pill" data-libview="' + (S.libView === 'tiles' ? 'details' : 'tiles') + '" aria-label="Switch between details and tiles"><i class="fas fa-' + (S.libView === 'tiles' ? 'list' : 'table-cells-large') + '"></i> ' + (S.libView === 'tiles' ? 'Details' : 'Tiles') + '</button>' + [['all', 'All'], ['mine', 'Mine'], ['shared', 'Shared with me']].map(p => '<button class="pill' + (S.filter === p[0] ? ' on' : '') + '" data-filter="' + p[0] + '">' + p[1] + '</button>').join('') + (window.__fl.libPills ? window.__fl.libPills() : '') + '</div>' + (window.__fl.libFolders ? window.__fl.libFolders() : '');
     const q = S.query.trim().toLowerCase(), tsel = (S.tagSel || []).map(t => t.toLowerCase()), tq = q[0] === '#' ? q.slice(1) : null;
     const list = S.songs.filter(x => (!tsel.length || tsel[S.tagAny ? 'some' : 'every'](t => (x.tags || []).some(y => y.toLowerCase() === t))) && (tq === null || (x.tags || []).some(y => y.toLowerCase().indexOf(tq) === 0)) && (S.filter === 'all' || (S.filter === 'mine' ? x.ownerUid === S.user.uid : x.ownerUid !== S.user.uid)) && (!q || tq !== null || ((x.title || '') + ' ' + (x.artist || '') + ' ' + (x.tags || []).join(' ')).toLowerCase().includes(q)));
     const rcn = (() => { try { const r = JSON.parse(localStorage.getItem('ccs_recent')); return Array.isArray(r) ? r : []; } catch (e) { return []; } })(); const rix = x => { const i = rcn.indexOf(x.id); return i < 0 ? 999 : i; };
-    list.sort((a, b) => S.sort === 'opened' ? (rix(a) - rix(b)) || (tsMs(b.updatedAt) - tsMs(a.updatedAt)) : S.sort === 'oldest' ? (tsMs(a.updatedAt) - tsMs(b.updatedAt)) : S.sort === 'tempo' ? ((+a.tempo || 999) - (+b.tempo || 999)) || (a.title || '').localeCompare(b.title || '') : S.sort === 'shared' ? ((a.ownerUid === S.user.uid) - (b.ownerUid === S.user.uid)) || (tsMs(b.updatedAt) - tsMs(a.updatedAt)) : S.sort === 'title' ? (a.title || '').localeCompare(b.title || '') : S.sort === 'artist' ? (a.artist || '').localeCompare(b.artist || '') || (a.title || '').localeCompare(b.title || '') : S.sort === 'key' ? (a.key || '~').localeCompare(b.key || '~') : S.sort === 'mine' ? ((b.ownerUid === S.user.uid) - (a.ownerUid === S.user.uid)) || (tsMs(b.updatedAt) - tsMs(a.updatedAt)) : (tsMs(b.updatedAt) - tsMs(a.updatedAt)));
+    const cord = (() => { try { const r = JSON.parse(localStorage.getItem('ccs_order')); return Array.isArray(r) ? r : []; } catch (e) { return []; } })(); const cix = x => { const i = cord.indexOf(x.id); return i < 0 ? -1 : i; };
+    list.sort((a, b) => S.sort === 'custom' ? ((cix(a) < 0 ? 1e6 : cix(a)) - (cix(b) < 0 ? 1e6 : cix(b))) || (tsMs(b.updatedAt) - tsMs(a.updatedAt)) : S.sort === 'size' ? ((b.content || '').length - (a.content || '').length) : S.sort === 'opened' ? (rix(a) - rix(b)) || (tsMs(b.updatedAt) - tsMs(a.updatedAt)) : S.sort === 'oldest' ? (tsMs(a.updatedAt) - tsMs(b.updatedAt)) : S.sort === 'tempo' ? ((+a.tempo || 999) - (+b.tempo || 999)) || (a.title || '').localeCompare(b.title || '') : S.sort === 'shared' ? ((a.ownerUid === S.user.uid) - (b.ownerUid === S.user.uid)) || (tsMs(b.updatedAt) - tsMs(a.updatedAt)) : S.sort === 'title' ? (a.title || '').localeCompare(b.title || '') : S.sort === 'artist' ? (a.artist || '').localeCompare(b.artist || '') || (a.title || '').localeCompare(b.title || '') : S.sort === 'key' ? (a.key || '~').localeCompare(b.key || '~') : S.sort === 'mine' ? ((b.ownerUid === S.user.uid) - (a.ownerUid === S.user.uid)) || (tsMs(b.updatedAt) - tsMs(a.updatedAt)) : (tsMs(b.updatedAt) - tsMs(a.updatedAt)));
     if (!compact) S.lastList = list.map(x => x.id);
+    if (S.sort === 'custom' && !compact) { try { const have = new Set(cord); const add = list.map(x => x.id).filter(i => !have.has(i)); if (add.length) localStorage.setItem('ccs_order', JSON.stringify(cord.concat(add))); } catch (e) {} }
     const AT = allTags(); if (AT.length && !compact) h += '<div class="tagrow">' + AT.map(o => '<button class="tagchip' + (tsel.includes(o.t.toLowerCase()) ? ' on' : '') + '" data-tag="' + esc(o.t) + '">#' + esc(o.t) + '<small>' + o.n + '</small></button>').join('') + (tsel.length > 1 ? '<button class="tagchip mode" data-tagany="1">Match ' + (S.tagAny ? 'any' : 'all') + '</button>' : '') + (tsel.length ? '<button class="tagchip clr" data-tag="">Clear</button>' : '') + '</div>';
     if ((tsel.length || tq !== null) && list.length && !compact) h += '<div class="tagact"><b>' + list.length + ' song' + (list.length === 1 ? '' : 's') + (tsel.length ? ' with ' + tsel.map(t => '#' + esc((AT.find(z => z.t.toLowerCase() === t) || { t }).t)).join(S.tagAny ? ' or ' : ' + ') : '') + '</b><span><button class="mini-btn" data-tg="addset">Add all to setlist</button><button class="mini-btn" data-tg="play">Practice back to back</button></span></div>';
-    h += '<div class="card' + (S.libView === 'tiles' && !compact ? ' tiles' : '') + '"><h3>Songs' + (S.libLoading ? ' · loading' : '') + '</h3>';
+    h += '<div class="card' + (S.libView === 'tiles' && !compact ? ' tiles' : '') + (S.sort === 'custom' && !compact ? ' custom' : '') + '"><h3>Songs' + (S.libLoading ? ' · loading' : '') + '</h3>';
     if (S.libErr) h += '<div class="err" style="margin:8px">' + esc(S.libErr) + '</div>';
-    const SORTS = [['recent', 'Recent'], ['title', 'Title A–Z'], ['artist', 'Artist A–Z'], ['key', 'Key'], ['tempo', 'Tempo'], ['mine', 'Mine first'], ['shared', 'Shared first'], ['oldest', 'Oldest first'], ['opened', 'Recently opened']];
-    h += list.length ? list.map(x => '<div class="itemrow swp" data-swfull="1">' + (window.__fl.swBg ? window.__fl.swBg(x) : '<div class="swbg"><button data-lm="' + esc(x.id) + '"><i class="fas fa-ellipsis"></i> Options</button></div>') + '<div class="swfg"><button class="item' + (S.cur && S.cur.id === x.id ? ' cur' : '') + (window.__fl.rowCls ? window.__fl.rowCls(x) : '') + '" data-song="' + esc(x.id) + '">' + (window.__fl.rowArt ? window.__fl.rowArt(x) : '<span class="art">' + esc((x.title || '?')[0]) + '</span>') + '<span class="t"><b>' + esc(x.title || 'Untitled') + (x.ownerUid !== S.user.uid ? '<span class="badge">' + esc(myRole(x)) + '</span>' : '') + '</b><small>' + esc(x.artist || '') + (x.updatedAt ? ' · ' + ago(x.updatedAt) : '') + '</small>' + ((x.tags || []).length ? '<small class="tgs">' + x.tags.map(t => '#' + esc(t)).join(' ') + '</small>' : '') + '</span><span class="k">' + esc(x.key || '') + '</span></button><button class="more" data-lm="' + esc(x.id) + '" aria-label="Song options">⋯</button></div></div>').join('') : '<div class="list-empty">' + (S.libLoading ? 'Loading your songs…' : 'No songs yet. Tap New song to start.') + '</div>';
+    const SORTS = [['recent', 'Recent'], ['title', 'Title A–Z'], ['artist', 'Artist A–Z'], ['key', 'Key'], ['tempo', 'Tempo'], ['mine', 'Mine first'], ['shared', 'Shared first'], ['oldest', 'Oldest first'], ['opened', 'Recently opened'], ['size', 'Size (largest)'], ['custom', 'My order']];
+    h += list.length ? list.map(x => '<div class="itemrow swp" data-swfull="1" data-sid="' + esc(x.id) + '">' + (S.sort === 'custom' && !compact ? '<button class="grip" data-grip="' + esc(x.id) + '" aria-label="Drag to reorder" title="Drag to reorder"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>' : '') + (window.__fl.swBg ? window.__fl.swBg(x) : '<div class="swbg"><button data-lm="' + esc(x.id) + '"><i class="fas fa-ellipsis"></i> Options</button></div>') + '<div class="swfg"><button class="item' + (S.cur && S.cur.id === x.id ? ' cur' : '') + (window.__fl.rowCls ? window.__fl.rowCls(x) : '') + '" data-song="' + esc(x.id) + '">' + (window.__fl.rowArt ? window.__fl.rowArt(x) : '<span class="art">' + esc((x.title || '?')[0]) + '</span>') + '<span class="t"><b>' + esc(x.title || 'Untitled') + (x.ownerUid !== S.user.uid ? '<span class="badge">' + esc(myRole(x)) + '</span>' : '') + '</b><small>' + esc(x.artist || '') + (x.updatedAt ? ' · ' + ago(x.updatedAt) : '') + '</small>' + ((x.tags || []).length ? '<small class="tgs">' + x.tags.map(t => '#' + esc(t)).join(' ') + '</small>' : '') + '</span><span class="k">' + esc(x.key || '') + '</span></button><button class="more" data-lm="' + esc(x.id) + '" aria-label="Song options">⋯</button></div></div>').join('') : '<div class="list-empty">' + (S.libLoading ? 'Loading your songs…' : 'No songs yet. Tap New song to start.') + '</div>';
     h += '</div>';
     if (S.user) h += '<div class="card"><h3>This device</h3><div class="itemrow"><button class="item' + (S.cur && S.cur.mode === 'draft' ? ' cur' : '') + '" data-draft="1"><span class="art"><i class="fas fa-mobile-screen"></i></span><span class="t"><b>' + esc(loadDraftTitle() || 'Draft') + '</b><small>Draft saved on this device</small></span></button><button class="more" data-dm="1" aria-label="Draft options">⋯</button></div></div><div class="legend">Long-press or right-click a song for more options.</div>';
     return h;
@@ -669,7 +671,9 @@
   /* ------------------------------------------------------------ keypad (bottom dock on phones, side panel on wide landscape) */
   const rawWide = () => matchMedia('(min-width:700px) and (orientation:landscape)').matches || matchMedia('(min-width:1100px)').matches;
   /* the right-hand tools panel can be hidden; on a portrait tablet it starts hidden, on a landscape screen it starts open */
-  const rightHidden = () => { try { const v = localStorage.getItem('ccs_right'); if (v === '1') return false; if (v === '0') return true; } catch (e) {} return (!rawWide() && innerWidth >= 700) || (innerHeight < 500 && innerWidth < 1000); };
+  const HWK = { on: (function () { try { return window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches; } catch (e) { return false; } })() };
+  const keypadAuto = () => { try { return String(window.CCSSET.get().keypadMode || 'auto'); } catch (e) { return 'auto'; } };
+  const rightHidden = () => { const km = keypadAuto(); if (!S.rtForce && (km === 'manual' || (km === 'auto' && HWK.on))) return true; try { const v = localStorage.getItem('ccs_right'); if (v === '1') return false; if (v === '0') return true; } catch (e) {} return (!rawWide() && innerWidth >= 700) || (innerHeight < 500 && innerWidth < 1000); };
   const isChart = () => S.view === 'chart';
   const isWide = () => rawWide() && !rightHidden() && isChart();
   /* the side panes belong to the chart: on Library, Setlists and Settings only the centre pane is shown */
@@ -681,7 +685,7 @@
     const u = document.getElementById('ltOpen'); if (u) u.style.display = lh && innerWidth >= 1100 && ch ? '' : 'none';
   }
   function leftSet(show) { try { localStorage.setItem('ccs_left', show ? '1' : '0'); } catch (e) {} rightApply(); }
-  function rightSet(show) { try { localStorage.setItem('ccs_right', show ? '1' : '0'); } catch (e) {} rightApply(); applyWide(); }
+  function rightSet(show) { S.rtForce = !!show; try { localStorage.setItem('ccs_right', show ? '1' : '0'); } catch (e) {} rightApply(); applyWide(); }
   /* swipe gestures for the right panel: swipe it to the right to hide; swipe in from the right edge to bring it back */
   (function () {
     let g = null;
@@ -711,7 +715,7 @@
     if (S.jumpOn) h += '<i class="kpj" style="animation-duration:' + S.jumpDur + 's"></i>';
     h += '<div class="kprow"><span class="now">' + (slots[S.slot] ? fmtChord(slots[S.slot]) : '<em>empty</em>') + '</span><div class="chips">' + slots.map((x, i) => '<button data-sl="' + i + '"' + (i === S.slot ? ' class="on"' : '') + '>' + (i + 1) + '</button>').join('') + '<button data-k="beat" class="' + (S.beatRow ? 'on' : '') + '" aria-label="Place on a beat" title="Place on a beat">♩</button>' + (slots.length < 8 ? '<button data-addslot="1" aria-label="Add slot">+</button>' : '') + (slots.length > 1 ? '<button data-delslot="1" aria-label="Remove slot" style="color:var(--danger)">−</button>' : '') + '</div></div>';
     if (S.beatRow) h += beatRowHTML(sb.bar, slots);
-    if (S.typeMode) h += '<div class="kptype"><input id="kpText" class="fld" value="' + esc(splitMods(slots[S.slot] || '').base) + '" placeholder="Type a chord, e.g. F#m7, then Enter" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next"></div>';
+    if (S.typeMode) h += '<div class="kptype"><input id="kpText" class="fld" value="' + esc(splitMods(slots[S.slot] || '').base) + '" placeholder="Type a chord, e.g. F#m7, then Enter" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next"></div><div class="kpacc" role="toolbar" aria-label="Typing shortcuts">' + [['prev', '‹ Bar'], ['next', 'Bar ›'], ['tab', 'Split ÷'], ['m', 'm'], ['7', '7'], ['maj7', 'maj7'], ['sus4', 'sus4'], ['dim', 'dim'], ['add9', 'add9'], ['/', '/'], ['#', '♯'], ['b', '♭']].map(x => '<button type="button" data-acc="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>';
     const R = S.flat ? FLAT : SHARP;
     h += '<div class="keys roots">' + R.map(r => '<button data-r="' + r + '"' + (r === S.kp.root ? ' class="on"' : '') + '>' + pretty(r) + '</button>').join('') + '</div>';
     const bassRow = '<div class="keys bass"><button class="q' + (!S.kp.bass ? ' on' : '') + '" data-b="">no bass</button>' + R.map(r => '<button class="q' + (r === S.kp.bass ? ' on' : '') + '" data-b="' + r + '">/' + pretty(r) + '</button>').join('') + '</div>';
@@ -768,7 +772,7 @@
     if (!canEdit()) { toast('View only: you can’t edit this song.'); return; }
     if (S.view !== 'chart') showView('chart');
     if (!S.sel) { const ids = allBids(); if (!ids.length) return; S.sel = ids[0]; S.slot = 0; S.typing = false; render(); }
-    if (!document.body.classList.contains('wide')) openDock(); else paintKp();
+    if (!document.body.classList.contains('wide')) openDock(); else { if (rightHidden()) { rightSet(true); } paintKp(); }
   }
   function toggleMod(mod) {
     const sb = selBar(); if (!sb) { toast('Tap a bar first.'); return; } const cur = slotsOf(sb.bar)[S.slot] || ''; if (!cur) { toast('Type a chord first.'); return; }
@@ -821,6 +825,16 @@
       const el = document.createElement('i'); el.className = 'tiearc'; el.style.left = x1 + 'px'; el.style.width = (x2 - x1) + 'px'; el.style.top = (b.bottom - rr.top - 2) + 'px'; nx.appendChild(el); });
   };
   window.addEventListener('resize', () => { try { drawTies(document); } catch (e) {} });
+  /* Tab: split the bar whole → half → quarter → eighth (chords keep their beats), then go to the next bar. Shift+Tab goes back a spot. */
+  function tabStep(back) {
+    let tm = 'note'; try { tm = window.CCSSET.get().tabMode || 'note'; } catch (x) {}
+    if (tm === 'note' && !back && S.sel && canEdit()) {
+      const sb = selBar();
+      if (sb) { const L = slotsOf(sb.bar).length, n = [1, 2, 4, 8].find(v => v > L);
+        if (n) { const f = n / L; const cur = S.slot; mutate(s => { const q = locate(s, S.sel); const b = s.sections[q.si].lines[q.li][q.bi]; b.slots = regrid(b.slots && b.slots.length ? b.slots : [''], n); S.slot = Math.min(n - 1, Math.max(cur * f + 1, 1)); }); S.typing = false; render(); return; }
+        moveBar(1, true); return; } }
+    moveSlot(back ? -1 : 1);
+  }
   function moveBar(dir, create) {
     const ids = allBids(); if (!ids.length) return; let i = ids.indexOf(S.sel); if (i < 0) i = dir > 0 ? -1 : 0; let n = i + dir;
     if (n >= ids.length) {
@@ -882,14 +896,7 @@
     if (k === 'ArrowLeft') { eat(); moveBar(-1); return; }
     if (k === 'ArrowDown') { eat(); moveLine(1); return; }
     if (k === 'ArrowUp') { eat(); moveLine(-1); return; }
-    if (k === 'Tab') { eat(); let tm = 'note'; try { tm = window.CCSSET.get().tabMode || 'note'; } catch (x) {}
-      /* like Classic: Tab splits the bar whole → half → quarter → eighth, the cursor lands on the new free spot; at eighth it moves to the next bar */
-      if (tm === 'note' && !e.shiftKey && S.sel && canEdit()) {
-        const sb = selBar();
-        if (sb) { const L = slotsOf(sb.bar).length, n = [1, 2, 4, 8].find(v => v > L);
-          if (n) { const f = n / L; const cur = S.slot; mutate(s => { const q = locate(s, S.sel); const b = s.sections[q.si].lines[q.li][q.bi]; b.slots = regrid(b.slots && b.slots.length ? b.slots : [''], n); S.slot = Math.min(n - 1, Math.max(cur * f + 1, 1)); }); S.typing = false; render(); return; }
-          moveBar(1, true); return; } }
-      moveSlot(e.shiftKey ? -1 : 1); return; }
+    if (k === 'Tab') { eat(); tabStep(e.shiftKey); return; }
     if (!S.sel) { if (!/^[A-Ga-g]$/.test(k)) return; }
     if ((k === 'Backspace' || k === 'Delete') && S.sel && (S.anchor || S.selKind === 'lines') && rangeIds().length > 1) { eat(); selOp('clear'); return; }
     if (k === 'Backspace') { eat(); const sb = selBar(); if (!sb) return; const cur = slotsOf(sb.bar)[S.slot] || ''; backErase(false); return; }
@@ -1080,6 +1087,24 @@
     if (!S.preview && x) x.remove();
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.preview) setPreview(false); });
+  document.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('[data-acc]')) e.preventDefault(); }, true);
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-acc]'); if (!b) return; e.stopPropagation(); const k = b.dataset.acc, t = $('#kpText'); const refocus = () => setTimeout(() => { const x = $('#kpText'); if (x) { x.value = ''; x.focus(); } }, 30);
+    if (k === 'prev') { moveBar(-1, false); kpSync(); setTimeout(() => { const x = $('#kpText'); if (x) x.focus(); }, 40); return; }
+    if (k === 'next') { kpSkip(); refocus(); return; }
+    if (k === 'tab') { tabStep(false); setTimeout(() => { const x = $('#kpText'); if (x) { kpSync(); x.focus(); } }, 40); return; }
+    if (!t) return; t.focus(); const s0 = t.selectionStart == null ? t.value.length : t.selectionStart, e0 = t.selectionEnd == null ? s0 : t.selectionEnd; t.setRangeText(k, s0, e0, 'end'); t.dispatchEvent(new Event('input', { bubbles: true }));
+  }, true);
+  /* drag a song by its grip to set "My order" in the Library */
+  (function () {
+    let g = null;
+    document.addEventListener('pointerdown', e => { const t = e.target.closest && e.target.closest('[data-grip]'); if (!t) return; e.preventDefault(); e.stopPropagation(); const row = t.closest('.itemrow'); g = { id: t.dataset.grip, row, y: e.clientY, pid: e.pointerId, over: null }; row.classList.add('dragging'); try { t.setPointerCapture(e.pointerId); } catch (x) {} }, true);
+    document.addEventListener('pointermove', e => { if (!g || e.pointerId !== g.pid) return; e.preventDefault(); g.row.style.transform = 'translateY(' + (e.clientY - g.y) + 'px)'; g.row.style.zIndex = 5; const el = document.elementsFromPoint(e.clientX, e.clientY).find(x => x.classList && x.classList.contains('itemrow') && x !== g.row && x.dataset.sid); document.querySelectorAll('.itemrow.dropat').forEach(x => x.classList.remove('dropat')); g.over = el || null; if (el) el.classList.add('dropat'); const sc = document.getElementById('v-lib'); if (sc && (e.clientY < 90 || e.clientY > innerHeight - 90)) sc.scrollTop += e.clientY < 90 ? -10 : 10; }, true);
+    const end = e => { if (!g || (e && e.pointerId !== g.pid)) return; const d = g; g = null; d.row.classList.remove('dragging'); d.row.style.transform = ''; d.row.style.zIndex = ''; document.querySelectorAll('.itemrow.dropat').forEach(x => x.classList.remove('dropat'));
+      if (d.over && d.over.dataset.sid && d.over.dataset.sid !== d.id) { let ord = []; try { ord = JSON.parse(localStorage.getItem('ccs_order')) || []; } catch (x) {} const ids = S.lastList && S.lastList.length ? S.lastList.slice() : ord.slice(); const from = ids.indexOf(d.id), to = ids.indexOf(d.over.dataset.sid); if (from >= 0 && to >= 0) { ids.splice(to, 0, ids.splice(from, 1)[0]); const rest = ord.filter(i => !ids.includes(i)); try { localStorage.setItem('ccs_order', JSON.stringify(ids.concat(rest))); } catch (x) {} } }
+      paintLists(); };
+    document.addEventListener('pointerup', end, true); document.addEventListener('pointercancel', end, true);
+  })();
   window.__fl = Object.assign(window.__fl || {}, { setPreview, openSaved });
   /* the one round + button: new song in Library, new setlist in Setlist, nowhere else */
   function fabSync() {
@@ -1311,6 +1336,10 @@
   document.addEventListener('pointerup', holdEnd); document.addEventListener('pointercancel', holdEnd);
   ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => { clearTimeout(lp); lp = null; }));
   document.addEventListener('contextmenu', e => { if (e.target.closest('#gig')) return; if (hold || Date.now() - holdAt < 1200) { e.preventDefault(); return; } const b = e.target.closest('.bar'), it = e.target.closest('.item[data-song],.item[data-draft]'); if (b) { e.preventDefault(); if (S.anchor && !S.rangeMode) { S.sel = b.dataset.bid; render(); openBarSheet(); } else showLineTools(b.dataset.bid); } else if (it) { e.preventDefault(); if (it.dataset.song) openLibSheet(it.dataset.song); else openDraftSheet(); } });
+  document.addEventListener('keydown', e => {
+    if (HWK.on) return; const ae = document.activeElement, editing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable);
+    if (e.isTrusted && (!editing || e.ctrlKey || e.metaKey || e.key === 'Tab' || e.key === 'Escape' || /^Arrow/.test(e.key) || /^F\d+$/.test(e.key))) { HWK.on = true; if (keypadAuto() === 'auto' && !S.rtForce) { rightApply(); applyWide(); } }
+  }, true);
   document.addEventListener('keydown', onKey);
   window.addEventListener('beforeunload', () => saveDraftNow());
   bindInk();
