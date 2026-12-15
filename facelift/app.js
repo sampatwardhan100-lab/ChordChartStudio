@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.8Y';
+  const VERSION = '12.0.0-alpha.8Z';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -44,8 +44,9 @@
   }
   function resetDraft() { const c = S.cur; if (c && c.mode === 'draft') { clearTimeout(c.timer); S.cur = null; } try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} if (!S.cur) { openDraft(); } paintLists(); }
   function saveDraftNow() { const c = S.cur; if (!c || c.mode !== 'draft' || !c.song) return; try { localStorage.setItem(DRAFT_KEY, JSON.stringify(C.ccsStrip(c.song))); } catch (e) {} }
+  function openSaved(id) { openCloud(id); try { if (String(window.CCSSET.get().openMode || 'preview') === 'preview') setPreview(true); } catch (e) {} }
   function openCloud(id) {
-    const f = fb(); if (!f) return;
+    const f = fb(); if (!f) return; if (S.preview) setPreview(false);
     stopCur(); const c = newCur('cloud', id); S.cur = c; S.sel = null; S.slot = 0; S.hist = []; S.fut = []; render(); showView('chart');
     c.unsub = f.onSnapshot(f.doc(f.db, C.SONGS, id), snap => {
       if (S.cur !== c) return;
@@ -189,6 +190,10 @@
       if (op === 'copy') { paintTools(); paintKp(); return true; }
       op = 'delete';
     }
+    if (/^sub[1248]$/.test(op)) {
+      const n = +op.slice(3); mutate(s => { s.sections.forEach(sc => sc.lines.forEach(l => l.forEach(b => { if (!idset.has(b.bid)) return; const old = (b.slots && b.slots.length ? b.slots : ['']).slice(); const nw = Array.from({ length: n }, (_, i) => (i < old.length ? old[i] : '') || ''); const over = old.slice(n).filter(Boolean); over.forEach(ch => { const k = nw.indexOf(''); if (k >= 0) nw[k] = ch; }); b.slots = nw; }))); });
+      S.slot = 0; S.typing = false; toast(n === 1 ? 'One chord per bar' : n + ' chords per bar'); render(); return true;
+    }
     if (op === 'dup') { clipOv = buildClip(c.song, idset, kind); op = 'paste-after'; }
     const clip = clipOv || S.clip;
     if (op.indexOf('paste') === 0 && !clip) { toast('Nothing copied yet.'); return false; }
@@ -313,7 +318,7 @@
     h += '<div class="actions ' + (o.cols === 3 ? 'c3' : '') + '">';
     if (!lines) h += B('copy', I('copy'), 'Copy') + B('cut', I('scissors'), 'Cut') + B('dup', I('clone'), 'Duplicate') + B('paste-after', I('paste'), 'Paste after', '', noClip) + B('paste-before', I('paste'), 'Paste before', '', noClip) + B('paste-replace', I('right-left'), 'Replace', '', noClip) +
       B('insert-before', I('plus'), 'Insert before') + B('insert-after', I('plus'), 'Insert after') + B('left', T('←'), 'Move left') + B('right', T('→'), 'Move right') + B('clear', I('eraser'), 'Clear chords') + B('delete', I('trash'), 'Delete', 'd') +
-      B('rep-start', T('|:'), 'Repeat start') + B('rep-end', T(':|'), 'Repeat end') + B('dbl', T('‖'), 'Double bar') + B('plain', T('|'), 'Plain barlines') + B('split', I('scissors'), 'New section here') + B('note', I('comment-dots'), 'Notes') + B('props', I('sliders'), 'Bar options');
+      B('sub1', T('1'), 'Whole · 1 chord') + B('sub2', T('2'), 'Half · 2 chords') + B('sub4', T('4'), 'Quarter · 4 chords') + B('sub8', T('8'), 'Eighth · 8 chords') + B('rep-start', T('|:'), 'Repeat start') + B('rep-end', T(':|'), 'Repeat end') + B('dbl', T('‖'), 'Double bar') + B('plain', T('|'), 'Plain barlines') + B('split', I('scissors'), 'New section here') + B('note', I('comment-dots'), 'Notes') + B('props', I('sliders'), 'Bar options');
     else h += B('copy', I('copy'), 'Copy') + B('cut', I('scissors'), 'Cut') + B('dup', I('clone'), 'Duplicate') + B('paste-after', I('paste'), 'Paste below', '', noClip) + B('paste-before', I('paste'), 'Paste above', '', noClip) + B('paste-replace', I('right-left'), 'Replace', '', noClip) +
       B('insert-before', I('arrow-up'), 'Line above') + B('insert-after', I('arrow-down'), 'Line below') + B('up', T('↑'), 'Move up') + B('down', T('↓'), 'Move down') + B('clear', I('eraser'), 'Clear chords') + B('delete', I('trash'), 'Delete', 'd') +
       B('lb+', T('+'), 'Add a bar') + B('lb-', T('−'), 'Remove a bar') + B('split', I('scissors'), 'New section here') + B('props', I('sliders'), 'Bar options');
@@ -530,16 +535,17 @@
     h += compact ? (hasClip ? '<div class="saverow"><button class="btn" data-newsong="1"><i class="fas fa-plus"></i> New song</button><button class="btn alt" data-pastesong="1"><i class="fas fa-paste"></i> Paste song</button></div>' : '<button class="btn" data-newsong="1"><i class="fas fa-plus"></i> New song</button>') : (hasClip ? '<button class="btn alt" data-pastesong="1"><i class="fas fa-paste"></i> Paste song</button>' : '');
     if (S.invites.length) h += '<div class="card"><h3>Invitations</h3>' + S.invites.map(i => '<div class="item pend"><span class="art"><i class="fas fa-envelope"></i></span><span class="t"><b>' + esc(i.title || 'Song') + '</b><small>' + esc(i.inviterName || 'Someone') + ' invited you as ' + esc(i.role) + '</small></span><span class="acts"><button class="chip" data-accept="' + esc(i.id) + '">Accept</button><button class="chip" style="background:var(--bg);color:var(--ink2)" data-decline="' + esc(i.id) + '">Decline</button></span></div>').join('') + '</div>';
     if (!compact) h += '<div class="search"><i class="fas fa-search"></i><input placeholder="Search songs or artists" id="q" value="' + esc(S.query) + '"></div>' +
-      '<div class="pill-row">' + '<select id="sortSel" aria-label="Sort songs">' + [['recent', 'Recent'], ['title', 'Title A–Z'], ['artist', 'Artist A–Z'], ['key', 'Key'], ['tempo', 'Tempo'], ['mine', 'Mine first'], ['shared', 'Shared first'], ['oldest', 'Oldest first']].map(o => '<option value="' + o[0] + '"' + (S.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select><button class="pill" data-libview="' + (S.libView === 'tiles' ? 'details' : 'tiles') + '" aria-label="Switch between details and tiles"><i class="fas fa-' + (S.libView === 'tiles' ? 'list' : 'table-cells-large') + '"></i> ' + (S.libView === 'tiles' ? 'Details' : 'Tiles') + '</button>' + [['all', 'All'], ['mine', 'Mine'], ['shared', 'Shared with me']].map(p => '<button class="pill' + (S.filter === p[0] ? ' on' : '') + '" data-filter="' + p[0] + '">' + p[1] + '</button>').join('') + (window.__fl.libPills ? window.__fl.libPills() : '') + '</div>' + (window.__fl.libFolders ? window.__fl.libFolders() : '');
+      '<div class="pill-row">' + '<select id="sortSel" aria-label="Sort songs">' + [['recent', 'Recent'], ['title', 'Title A–Z'], ['artist', 'Artist A–Z'], ['key', 'Key'], ['tempo', 'Tempo'], ['mine', 'Mine first'], ['shared', 'Shared first'], ['oldest', 'Oldest first'], ['opened', 'Recently opened']].map(o => '<option value="' + o[0] + '"' + (S.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select><button class="pill" data-libview="' + (S.libView === 'tiles' ? 'details' : 'tiles') + '" aria-label="Switch between details and tiles"><i class="fas fa-' + (S.libView === 'tiles' ? 'list' : 'table-cells-large') + '"></i> ' + (S.libView === 'tiles' ? 'Details' : 'Tiles') + '</button>' + [['all', 'All'], ['mine', 'Mine'], ['shared', 'Shared with me']].map(p => '<button class="pill' + (S.filter === p[0] ? ' on' : '') + '" data-filter="' + p[0] + '">' + p[1] + '</button>').join('') + (window.__fl.libPills ? window.__fl.libPills() : '') + '</div>' + (window.__fl.libFolders ? window.__fl.libFolders() : '');
     const q = S.query.trim().toLowerCase(), tsel = (S.tagSel || []).map(t => t.toLowerCase()), tq = q[0] === '#' ? q.slice(1) : null;
     const list = S.songs.filter(x => (!tsel.length || tsel[S.tagAny ? 'some' : 'every'](t => (x.tags || []).some(y => y.toLowerCase() === t))) && (tq === null || (x.tags || []).some(y => y.toLowerCase().indexOf(tq) === 0)) && (S.filter === 'all' || (S.filter === 'mine' ? x.ownerUid === S.user.uid : x.ownerUid !== S.user.uid)) && (!q || tq !== null || ((x.title || '') + ' ' + (x.artist || '') + ' ' + (x.tags || []).join(' ')).toLowerCase().includes(q)));
-    list.sort((a, b) => S.sort === 'oldest' ? (tsMs(a.updatedAt) - tsMs(b.updatedAt)) : S.sort === 'tempo' ? ((+a.tempo || 999) - (+b.tempo || 999)) || (a.title || '').localeCompare(b.title || '') : S.sort === 'shared' ? ((a.ownerUid === S.user.uid) - (b.ownerUid === S.user.uid)) || (tsMs(b.updatedAt) - tsMs(a.updatedAt)) : S.sort === 'title' ? (a.title || '').localeCompare(b.title || '') : S.sort === 'artist' ? (a.artist || '').localeCompare(b.artist || '') || (a.title || '').localeCompare(b.title || '') : S.sort === 'key' ? (a.key || '~').localeCompare(b.key || '~') : S.sort === 'mine' ? ((b.ownerUid === S.user.uid) - (a.ownerUid === S.user.uid)) || (tsMs(b.updatedAt) - tsMs(a.updatedAt)) : (tsMs(b.updatedAt) - tsMs(a.updatedAt)));
+    const rcn = (() => { try { const r = JSON.parse(localStorage.getItem('ccs_recent')); return Array.isArray(r) ? r : []; } catch (e) { return []; } })(); const rix = x => { const i = rcn.indexOf(x.id); return i < 0 ? 999 : i; };
+    list.sort((a, b) => S.sort === 'opened' ? (rix(a) - rix(b)) || (tsMs(b.updatedAt) - tsMs(a.updatedAt)) : S.sort === 'oldest' ? (tsMs(a.updatedAt) - tsMs(b.updatedAt)) : S.sort === 'tempo' ? ((+a.tempo || 999) - (+b.tempo || 999)) || (a.title || '').localeCompare(b.title || '') : S.sort === 'shared' ? ((a.ownerUid === S.user.uid) - (b.ownerUid === S.user.uid)) || (tsMs(b.updatedAt) - tsMs(a.updatedAt)) : S.sort === 'title' ? (a.title || '').localeCompare(b.title || '') : S.sort === 'artist' ? (a.artist || '').localeCompare(b.artist || '') || (a.title || '').localeCompare(b.title || '') : S.sort === 'key' ? (a.key || '~').localeCompare(b.key || '~') : S.sort === 'mine' ? ((b.ownerUid === S.user.uid) - (a.ownerUid === S.user.uid)) || (tsMs(b.updatedAt) - tsMs(a.updatedAt)) : (tsMs(b.updatedAt) - tsMs(a.updatedAt)));
     if (!compact) S.lastList = list.map(x => x.id);
     const AT = allTags(); if (AT.length && !compact) h += '<div class="tagrow">' + AT.map(o => '<button class="tagchip' + (tsel.includes(o.t.toLowerCase()) ? ' on' : '') + '" data-tag="' + esc(o.t) + '">#' + esc(o.t) + '<small>' + o.n + '</small></button>').join('') + (tsel.length > 1 ? '<button class="tagchip mode" data-tagany="1">Match ' + (S.tagAny ? 'any' : 'all') + '</button>' : '') + (tsel.length ? '<button class="tagchip clr" data-tag="">Clear</button>' : '') + '</div>';
     if ((tsel.length || tq !== null) && list.length && !compact) h += '<div class="tagact"><b>' + list.length + ' song' + (list.length === 1 ? '' : 's') + (tsel.length ? ' with ' + tsel.map(t => '#' + esc((AT.find(z => z.t.toLowerCase() === t) || { t }).t)).join(S.tagAny ? ' or ' : ' + ') : '') + '</b><span><button class="mini-btn" data-tg="addset">Add all to setlist</button><button class="mini-btn" data-tg="play">Practice back to back</button></span></div>';
     h += '<div class="card' + (S.libView === 'tiles' && !compact ? ' tiles' : '') + '"><h3>Songs' + (S.libLoading ? ' · loading' : '') + '</h3>';
     if (S.libErr) h += '<div class="err" style="margin:8px">' + esc(S.libErr) + '</div>';
-    const SORTS = [['recent', 'Recent'], ['title', 'Title A–Z'], ['artist', 'Artist A–Z'], ['key', 'Key'], ['tempo', 'Tempo'], ['mine', 'Mine first'], ['shared', 'Shared first'], ['oldest', 'Oldest first']];
+    const SORTS = [['recent', 'Recent'], ['title', 'Title A–Z'], ['artist', 'Artist A–Z'], ['key', 'Key'], ['tempo', 'Tempo'], ['mine', 'Mine first'], ['shared', 'Shared first'], ['oldest', 'Oldest first'], ['opened', 'Recently opened']];
     h += list.length ? list.map(x => '<div class="itemrow swp" data-swfull="1">' + (window.__fl.swBg ? window.__fl.swBg(x) : '<div class="swbg"><button data-lm="' + esc(x.id) + '"><i class="fas fa-ellipsis"></i> Options</button></div>') + '<div class="swfg"><button class="item' + (S.cur && S.cur.id === x.id ? ' cur' : '') + (window.__fl.rowCls ? window.__fl.rowCls(x) : '') + '" data-song="' + esc(x.id) + '">' + (window.__fl.rowArt ? window.__fl.rowArt(x) : '<span class="art">' + esc((x.title || '?')[0]) + '</span>') + '<span class="t"><b>' + esc(x.title || 'Untitled') + (x.ownerUid !== S.user.uid ? '<span class="badge">' + esc(myRole(x)) + '</span>' : '') + '</b><small>' + esc(x.artist || '') + (x.updatedAt ? ' · ' + ago(x.updatedAt) : '') + '</small>' + ((x.tags || []).length ? '<small class="tgs">' + x.tags.map(t => '#' + esc(t)).join(' ') + '</small>' : '') + '</span><span class="k">' + esc(x.key || '') + '</span></button><button class="more" data-lm="' + esc(x.id) + '" aria-label="Song options">⋯</button></div></div>').join('') : '<div class="list-empty">' + (S.libLoading ? 'Loading your songs…' : 'No songs yet. Tap New song to start.') + '</div>';
     h += '</div>';
     if (S.user) h += '<div class="card"><h3>This device</h3><div class="itemrow"><button class="item' + (S.cur && S.cur.mode === 'draft' ? ' cur' : '') + '" data-draft="1"><span class="art"><i class="fas fa-mobile-screen"></i></span><span class="t"><b>' + esc(loadDraftTitle() || 'Draft') + '</b><small>Draft saved on this device</small></span></button><button class="more" data-dm="1" aria-label="Draft options">⋯</button></div></div><div class="legend">Long-press or right-click a song for more options.</div>';
@@ -869,7 +875,9 @@
     if (k === 'ArrowLeft') { eat(); moveBar(-1); return; }
     if (k === 'ArrowDown') { eat(); moveLine(1); return; }
     if (k === 'ArrowUp') { eat(); moveLine(-1); return; }
-    if (k === 'Tab') { eat(); moveSlot(e.shiftKey ? -1 : 1); return; }
+    if (k === 'Tab') { eat(); let tm = 'slot'; try { tm = window.CCSSET.get().tabMode || 'slot'; } catch (x) {}
+      if (tm === 'note' && S.sel && canEdit()) { const sb = selBar(); if (sb) { const ord = [1, 2, 4, 8], cur = slotsOf(sb.bar).length, i = Math.max(0, ord.findIndex(v => v >= cur)); const nx = ord[(i + (e.shiftKey ? ord.length - 1 : 1)) % ord.length]; selOp('sub' + nx); return; } }
+      moveSlot(e.shiftKey ? -1 : 1); return; }
     if (!S.sel) { if (!/^[A-Ga-g]$/.test(k)) return; }
     if ((k === 'Backspace' || k === 'Delete') && S.sel && (S.anchor || S.selKind === 'lines') && rangeIds().length > 1) { eat(); selOp('clear'); return; }
     if (k === 'Backspace') { eat(); const sb = selBar(); if (!sb) return; const cur = slotsOf(sb.bar)[S.slot] || ''; backErase(false); return; }
@@ -1060,7 +1068,7 @@
     if (!S.preview && x) x.remove();
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.preview) setPreview(false); });
-  window.__fl = Object.assign(window.__fl || {}, { setPreview });
+  window.__fl = Object.assign(window.__fl || {}, { setPreview, openSaved });
   /* the one round + button: new song in Library, new setlist in Setlist, nowhere else */
   function fabSync() {
     const b = $('#fabNew'); if (!b) return; const v = S.view, on = (v === 'lib' || v === 'set') && !!S.user;
@@ -1207,11 +1215,11 @@
     if (d.libview) { S.libView = d.libview; try { localStorage.setItem('ccs_libview', S.libView); } catch (x) {} paintLists(); return; }
     if (d.newsong) { if (window.__fl.newSong) { window.__fl.newSong(); return; } try { const id = await createSong(C.getFreshSong()); openCloud(id); toast('New song created'); } catch (x) { toast(C.friendlyError(x)); } return; }
     if (d.draft) { openDraft(); return; }
-    if (d.song) { openCloud(d.song); return; }
+    if (d.song) { openSaved(d.song); return; }
     if (d.filter) { S.filter = d.filter; paintLists(); return; }
     if (d.accept) { acceptInvite(d.accept); return; }
     if (d.decline) { declineInvite(d.decline); return; }
-    if (d.lo) { const id = d.id; if (d.lo === 'open') { closeSheets(); openCloud(id); } else if (d.lo === 'del') ask('Delete this song for everyone?', async () => { try { await deleteSong(id); toast('Song deleted'); } catch (x) { toast(C.friendlyError(x)); } }); else if (d.lo === 'leave') ask('Leave this shared song?', async () => { try { await leaveSong(id); toast('You left the song'); } catch (x) { toast(C.friendlyError(x)); } }); else if (d.lo === 'yes') { const fn = confirmFn; confirmFn = null; closeSheets(); fn && fn(); } else closeSheets(); return; }
+    if (d.lo) { const id = d.id; if (d.lo === 'open') { closeSheets(); openSaved(id); } else if (d.lo === 'del') ask('Delete this song for everyone?', async () => { try { await deleteSong(id); toast('Song deleted'); } catch (x) { toast(C.friendlyError(x)); } }); else if (d.lo === 'leave') ask('Leave this shared song?', async () => { try { await leaveSong(id); toast('You left the song'); } catch (x) { toast(C.friendlyError(x)); } }); else if (d.lo === 'yes') { const fn = confirmFn; confirmFn = null; closeSheets(); fn && fn(); } else closeSheets(); return; }
   });
   document.addEventListener('submit', e => { if (e.target.id === 'authForm') submitAuth(e); });
   document.addEventListener('change', e => {

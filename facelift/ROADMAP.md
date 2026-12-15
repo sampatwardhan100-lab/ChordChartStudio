@@ -148,3 +148,6 @@ Drive: automatic quiet sign-in refresh, one-tap "Reconnect" bar when Google asks
 - Android APK wrapper for the facelift; decision on when the facelift replaces Classic; developer name.
 - Guitar Pro import (needs sample files); import assistant with scan to chords.
 - Roles beyond owner / editor / viewer (drummer, singer…), layered role notes, co-host permissions.
+
+## 8Z (shipped, from the Master Notes tracker)
+CCS-13 note values (Whole/Half/Quarter/Eighth in bar tools, optional Tab cycling); CCS-17 saved charts open in Preview by default (setting); CCS-19 Recently opened sort; CCS-04 file handler for .ccs and launchQueue (reinstall the app to register).

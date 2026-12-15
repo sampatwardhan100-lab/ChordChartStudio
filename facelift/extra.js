@@ -707,7 +707,7 @@
         case 'addto': { const sg = S.songs.find(x => x.id === d.sid); if (sg) { await slAdd(d.id, sg); closeSheets(); toast('Added to setlist'); } break; }
         case 'up': case 'down': await slEdit(d.id, items => { const i = items.findIndex(x => x.id === d.item), j = i + (d.sl === 'up' ? -1 : 1); if (i < 0 || j < 0 || j >= items.length) return items; const t = items[i]; items[i] = items[j]; items[j] = t; return items; }); break;
         case 'rm': { const rl = L.lists.find(z => z.id === d.id), ri = rl && (rl.items || []).find(z => z.id === d.item); if (rl && rl.smartTag && ri) markOut(rl.id, ri.songId, true); } await slEdit(d.id, items => items.filter(x => x.id !== d.item)); break;
-        case 'song': closeSheets(); F.openCloud(d.sid); break;
+        case 'song': closeSheets(); (F.openSaved || F.openCloud)(d.sid); break;
         case 'share': slShareSheet(d.id); break;
         case 'offline': await slOffline(d.id); break;
         case 'expccs': await slExport(d.id); break;
@@ -1134,6 +1134,8 @@
     return '<div class="card"><h3>Chart style</h3><div class="stylegrid">' + window.CCSSET.STYLES.map(s => '<button data-st="style:' + s[0] + '" class="stylecard' + (st.style === s[0] ? ' on' : '') + '">' + stylePreview(s[0]) + '<b>' + s[1] + '</b><small>' + s[2] + '</small></button>').join('') + '</div>' +
       '<div class="legend" style="padding:6px 12px 12px">Your chart, Gig mode thumbnails, PDF, picture and Print all follow this style.</div></div>' +
       '<div class="card"><h3>Appearance</h3><div class="kv"><span>App theme</span><span class="chiprow" style="margin:0">' + chip('theme', 'auto', 'Auto') + chip('theme', 'light', 'Light') + chip('theme', 'dark', 'Dark') + '</span></div>' + (F.themeUI ? F.themeUI() : '') + 
+      '<div class="kv"><span>Open saved charts in</span><span class="chiprow" style="margin:0">' + chip('openMode', 'preview', 'Preview') + chip('openMode', 'edit', 'Edit') + '</span></div>' +
+      '<div class="kv"><span>Tab key</span><span class="chiprow" style="margin:0">' + chip('tabMode', 'slot', 'Next chord') + chip('tabMode', 'note', 'Note value') + '</span></div>' +
       '<div class="kv"><span>On launch, open</span><span class="chiprow" style="margin:0">' + chip('launch', 'lib', 'Library') + chip('launch', 'set', 'Setlists') + chip('launch', 'chart', 'My chart') + '</span></div>' +
       '<div class="kv"><span>PDF scores in dark mode</span><span class="chiprow" style="margin:0">' + chip('scInvert', 'auto', 'Auto') + chip('scInvert', '1', 'Inverted') + chip('scInvert', '0', 'Normal') + '</span></div>' +
       '<div class="kv"><span>Sheet spacing</span><span class="chiprow" style="margin:0">' + chip('spacing', 'tight', 'Tight') + chip('spacing', 'normal', 'Normal') + chip('spacing', 'classic', 'Classic') + chip('spacing', 'roomy', 'Roomy') + '</span></div>' +
@@ -1236,7 +1238,7 @@
       const id = d.id;
       (async () => {
         try {
-          if (d.ls === 'open') { closeSheets(); F.openCloud(id); }
+          if (d.ls === 'open') { closeSheets(); (F.openSaved || F.openCloud)(id); }
           else if (d.ls === 'rename') renameSheet(id);
           else if (d.ls === 'rename-go') { await renameSong(id, ($('#rnTitle') || {}).value, ($('#rnArtist') || {}).value, ($('#rnKey') || {}).value, ($('#rnTempo') || {}).value); closeSheets(); toast('Saved'); }
           else if (d.ls === 'dup') { const nid = await duplicateSong(id); closeSheets(); toast('Copy created'); }
@@ -1346,4 +1348,13 @@
 
   Object.assign(F, { importSongs, makeThumb, addToSetlistSheet, libSheet, slEdit, slLists: () => L.lists, deleteSong, confirmSheet, mkSheet, addManySheet, gigClose, draftSheet, gigStart, libSheet, newSong: newSongSheet, lineSheet, barProps, onSetlistView: () => { paintSet(); }, gigOpen, youExtra, gigOn: false });
   if (S.user) { slSubscribe(); handleLink(); handleSetlistLink(); }
+})();
+
+/* open .ccs (and other chart) files handed to the installed app by the system */
+(function () {
+  if (!('launchQueue' in window)) return;
+  window.launchQueue.setConsumer(async p => {
+    if (!p || !p.files || !p.files.length) return;
+    try { const files = []; for (const h of p.files) files.push(await h.getFile()); let t = document.getElementById('ioFile'); if (!t) { t = document.createElement('input'); t.type = 'file'; t.id = 'ioFile'; t.hidden = true; t.multiple = true; document.body.appendChild(t); } const dt = new DataTransfer(); files.forEach(f => dt.items.add(f)); t.files = dt.files; t.dispatchEvent(new Event('change', { bubbles: true })); } catch (err) {}
+  });
 })();
