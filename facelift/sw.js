@@ -1,6 +1,6 @@
 // Chord Chart Studio (facelift) service worker: lets the app open without a connection.
 // Songs themselves still come from Firebase; offline you get the app, your on-device draft, and anything already loaded.
-const CACHE = 'ccsfl-v1';
+const CACHE = 'ccsfl-v2';
 const EXTRA = /^https:\/\/(cdnjs\.cloudflare\.com|www\.gstatic\.com)\//; // icon font + Firebase code, kept after first load
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
@@ -17,6 +17,7 @@ self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Pro
 self.addEventListener('fetch', e => {
   const req = e.request; if (req.method !== 'GET') return; const url = new URL(req.url);
   const same = url.origin === self.location.origin;
+  if (url.searchParams.has('nocache')) return; // version check goes straight to the network
   if (!same && !EXTRA.test(req.url)) return;
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then(res => { if (res.ok) { const cp = res.clone(); caches.open(CACHE).then(c => c.put('index.html', cp)); } return res; }).catch(() => caches.match('index.html')));

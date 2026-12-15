@@ -922,3 +922,6 @@ body.sp-roomy .row{margin-bottom:22px}body.sp-roomy .bar{min-height:82px;padding
 .tscustom button{height:44px;padding:0 18px;border-radius:12px;background:var(--accent);color:#fff;font-weight:800}
 #sheetKey .chiprow{flex-wrap:wrap}
 .mf.kf input{padding-right:18px}
+
+#updBar{position:fixed;left:12px;right:12px;top:calc(var(--sat) + 8px);z-index:80;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px 10px 16px;border-radius:14px;background:#0f172a;color:#fff;font-weight:700;font-size:14px;box-shadow:var(--shadow)}
+#updBar button{height:34px;padding:0 16px;border-radius:99px;background:var(--accent);color:#fff;font-weight:800}
