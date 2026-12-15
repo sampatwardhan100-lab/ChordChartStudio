@@ -1,4 +1,13 @@
-# Facelift 8B: phone check (about 15 taps)
+# Facelift 8Y: phone check (about 15 taps)
+New in 8X–8Y, check these first:
+- A. Settings → Cloud files → Connect Google Drive, then add a PDF. Open the app on a second device: the PDF should appear when you open the song.
+- B. PDF reader: Invert button, and Settings → PDF scores in dark mode.
+- C. Library → Import (first button in the row).
+- D. Score details → Share file with band; a bandmate opens the song and gets the file.
+- E. Leave the app for over an hour: a Reconnect bar should appear only if Google could not renew quietly.
+- F. Pencil: draw with the Apple Pencil on the chart, switch tabs; the screen must not go blank.
+
+## Older checks (8B)
 Open the facelift link on your iPhone (Safari). Note anything that looks or acts wrong.
 
 1. Open the app, then refresh twice. It should go straight to Library, no Chart flash.

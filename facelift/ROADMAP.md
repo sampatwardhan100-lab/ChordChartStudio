@@ -132,3 +132,19 @@ Next (8X): Google Drive storage for PDFs/JPGs, PDF annotations in Firestore.
 ## 8X (shipped)
 Google Drive storage for PDF/picture scores (own hidden app folder), score records + pencil marks in Firebase (ccs_scoremeta), "Share file with band" via link access stored on the song. Needs the ccs_scoremeta rule.
 Next: practice audio on the same provider, score delete, Picker for private sharing, Dropbox provider.
+
+## 8Xb–8Xf (shipped)
+Single round + button (Library = new song, Setlist = new setlist, hidden on Chart and Settings); four equal Key / Tempo (BPM) / Capo / Time boxes; typeable Key with scrollable picker; custom time signatures (1–32 over 1/2/4/8/16/32); Drive sign-in on the new client ID; "new version ready" bar and service worker cache v2.
+
+## 8Xg (shipped)
+Import button at the start of the Library button row with its own sheet (Open file, Paste text, PDF or picture); the Download sheet only downloads. PDF reader: page no longer hidden under the header, readable bottom buttons. Invert for scores (button + Settings: Auto / Inverted / Normal).
+
+## 8Y (shipped)
+Drive: automatic quiet sign-in refresh, one-tap "Reconnect" bar when Google asks again; Score details → "Remove this file" (frees the device and moves the Drive copy to the bin).
+
+## Still open
+- Practice audio files on Drive (links and local files already work); Picker for private sharing; Dropbox provider.
+- Real-device checks: Drive iPad → iPhone, Share with band, pencil (CCS-05) on iPad, band sync (Gig → Sync).
+- Android APK wrapper for the facelift; decision on when the facelift replaces Classic; developer name.
+- Guitar Pro import (needs sample files); import assistant with scan to chords.
+- Roles beyond owner / editor / viewer (drummer, singer…), layered role notes, co-host permissions.

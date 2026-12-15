@@ -194,5 +194,24 @@
   let tries = 0; const iv = setInterval(() => { if (ready()) { clearInterval(iv); setTimeout(() => syncAll(false), 1500); } else if (++tries > 40) clearInterval(iv); }, 1500);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ready() && Date.now() - D.last > 5 * 60000) syncAll(false); });
 
-  F.drive = { afterAdd, recChanged, annChanged, restore, noteShare, hint, shareHTML, shareFile, unshareFile, syncAll, connect, state: D, upload, fetchBlob, token };
+  /* keep the Google sign-in alive: refresh quietly before it runs out, and when that is not possible show a one-tap reconnect bar */
+  async function reconnect() {
+    try { await token(true); D.needs = false; D.warned = false; repaint(); toast('Google Drive reconnected'); syncAll(true); } catch (e) { toast('Could not reconnect: ' + (e && e.message || 'cancelled')); }
+  }
+  function drvBar() {
+    let el = document.getElementById('drvBar'); const show = !!(D.on && D.needs && uid());
+    if (!show) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'drvBar'; el.innerHTML = '<span>Google Drive paused, sign-in expired.</span><button type="button">Reconnect</button>'; el.querySelector('button').addEventListener('click', reconnect); document.body.appendChild(el); }
+  }
+  setInterval(() => {
+    drvBar();
+    if (document.visibilityState === 'visible' && ready() && !D.busy && D.tok && Date.now() > D.exp - 8 * 60000) token(false).catch(() => { D.needs = true; });
+  }, 20000);
+  /* delete a file's copy on Drive (to the Drive bin) and its sync records */
+  async function removeRemote(rec) {
+    if (!ready() || !rec || rec.fromShare) return;
+    try { if (rec.drive) await gfetch(API + '/' + rec.drive, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) }, true); } catch (e) { toast('Drive copy not removed: ' + (e && e.message || '')); }
+    try { const f = fb(); await f.deleteDoc(f.doc(f.db, MET, mid(rec.id))); await f.deleteDoc(f.doc(f.db, MET, aid(rec.id))); } catch (e) {}
+  }
+  F.drive = { removeRemote, reconnect, afterAdd, recChanged, annChanged, restore, noteShare, hint, shareHTML, shareFile, unshareFile, syncAll, connect, state: D, upload, fetchBlob, token };
 })();

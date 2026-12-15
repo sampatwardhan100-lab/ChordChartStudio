@@ -7,6 +7,7 @@
   const mk = (id, cls) => F.mkSheet(id, cls);
 
   const NEWS = [
+    ['8Y: Drive stays connected', ['Google Drive now renews its sign-in quietly in the background. If Google asks again, a Reconnect bar appears (one tap).','Score details has Remove this file: frees space on the device and moves the Drive copy to the Drive bin.']],
     ['8Xg: Import, PDF reader, Invert', ['Import now has its own button at the start of the Library button row (Import, Select, Duplicates, Folders). It opens a sheet with Open file, Paste text and PDF or picture. The Download sheet now only downloads.','PDF scores: the top of the page is no longer hidden under the title bar, and the bottom buttons are easier to read.','New Invert button in the score reader gives light text on a dark page. Settings → PDF scores in dark mode: Auto follows the app theme, Inverted always, Normal never. Pen marks stay in their own colours.']],
     ['8Xf: updates reach you', ['Google Drive sign-in works with the new client.','When a newer version of the app is online, a bar offers Reload so you are never stuck on an old copy.']],
     ['8Xd: key, BPM, time signatures', ['Key: type any key you like, or tap the ▾ in the Key box for a scrollable list of major and minor keys.','Tempo now says BPM.','Time signatures: besides the presets you can set your own, any number of beats from 1 to 32 over a note value of 1, 2, 4, 8, 16 or 32 (for example 7/8 or 13/16).']],
