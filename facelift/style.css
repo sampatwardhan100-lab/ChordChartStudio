@@ -44,7 +44,7 @@ nav.tabs button[aria-current=page]{color:var(--accent)}
 nav.tabs i{position:absolute;top:0;left:0;height:3px;width:25%;background:var(--accent);border-radius:0 0 3px 3px;transition:transform var(--dur) var(--ease)}
 
 /* ===== paper / chart ===== */
-.paper{background:#fff;color:#0f172a;border-radius:var(--r2);box-shadow:0 2px 10px rgba(15,23,42,.08);padding:18px 14px 8px;max-width:820px;margin:0 auto}
+.paper{background:#fff;color:#0f172a;border-radius:var(--r2);box-shadow:0 2px 10px rgba(15,23,42,.08);padding:18px 14px 8px 32px;max-width:820px;margin:0 auto}
 body.dark .paper{background:#000;color:#fff;box-shadow:none;border:1px solid #1e293b}
 .paper h1{margin:0;text-align:center;font-size:24px;letter-spacing:-.02em}
 .paper .meta{text-align:center;color:#64748b;font-size:12px;margin:2px 0 10px;font-weight:600;letter-spacing:.04em}
@@ -138,7 +138,7 @@ body.dark .bar.sel{background:var(--seld,#1e3a8a)}
   main{grid-template-columns:300px minmax(0,1fr) 320px}
   #left{display:block;border-right:1px solid var(--line);padding:12px}
   .view{padding:20px 24px 96px}
-  .paper{padding:28px 28px 14px}
+  .paper{padding:28px 28px 14px 36px}
   .paper h1{font-size:32px}
   .bar{min-height:64px;font-size:22px}
   .sec{font-size:17px}
