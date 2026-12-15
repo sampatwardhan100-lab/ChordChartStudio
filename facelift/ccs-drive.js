@@ -9,7 +9,7 @@
   const F = window.__fl; if (!F || !F.score || !F.score.DB) return;
   const { S, toast, esc } = F; const DB = F.score.DB;
   const CFG = {
-    clientId: '392215082817-mdtb55l8n8k6l6fvavln1avr2ffenam0.apps.googleusercontent.com',
+    clientId: '392215082817-n6j0i66mmm2u62ot95ve9tqkjlqoanjc.apps.googleusercontent.com',
     apiKey: 'AIzaSyAHFgLZJ6WWrH1Tw5-o7XegZSe991BQszI',
     scope: 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.appdata'
   };
