@@ -151,3 +151,6 @@ Drive: automatic quiet sign-in refresh, one-tap "Reconnect" bar when Google asks
 
 ## 8Z (shipped, from the Master Notes tracker)
 CCS-13 note values (Whole/Half/Quarter/Eighth in bar tools, optional Tab cycling); CCS-17 saved charts open in Preview by default (setting); CCS-19 Recently opened sort; CCS-04 file handler for .ccs and launchQueue (reinstall the app to register).
+
+## 8Zb (shipped)
+App Bin (songs: on-device copy; score files: bin_ records), 3-way file delete (free space / app+Bin / app+Drive), Tab splits the bar whole→half→quarter→eighth then next bar (regrid keeps beats), sixteenth and triplet divisions, Offline card with Save now.

@@ -74,7 +74,7 @@
   }
   function bulkDelete() {
     const sel = [...S.bulk].map(id => S.songs.find(x => x.id === id)).filter(Boolean); if (!sel.length || !sel.every(mine)) return;
-    F.confirmSheet('Delete ' + sel.length + ' song' + (sel.length === 1 ? '' : 's') + ' for good? This cannot be undone.', 'Delete', async () => {
+    F.confirmSheet('Delete ' + sel.length + ' song' + (sel.length === 1 ? '' : 's') + ' for everyone? A copy stays in your Bin on this device for 30 days.', 'Delete', async () => {
       let ok = 0, fail = 0; for (const x of sel) { try { await F.deleteSong(x.id); ok++; } catch (e) { fail++; } }
       S.bulk = new Set(); F.closeSheets(); toast('Deleted ' + ok + (fail ? ' · ' + fail + ' failed' : '')); F.paintLists(); bar();
     });
@@ -229,7 +229,7 @@
   F.swBg = x => { const l = actFor('L', x), r = actFor('R', x); return (r !== 'none' ? '<div class="swbgl">' + swBtn(r, x) + '</div>' : '') + (l !== 'none' ? '<div class="swbg">' + swBtn(l, x) + '</div>' : ''); };
   async function runSwipe(a, id) {
     const x = S.songs.find(s => s.id === id); if (!x) return;
-    if (a === 'delete') { if (!mine(x)) { F.libSheet(id); return; } F.confirmSheet('Delete “' + (x.title || 'Untitled') + '” for good? This cannot be undone.', 'Delete', async () => { try { await F.deleteSong(id); F.closeSheets(); toast('Deleted'); } catch (e) { toast('Could not delete: ' + (e.code || e.message || 'error')); } }); }
+    if (a === 'delete') { if (!mine(x)) { F.libSheet(id); return; } F.confirmSheet('Delete “' + (x.title || 'Untitled') + '” for everyone? A copy stays in your Bin on this device for 30 days.', 'Delete', async () => { try { await F.deleteSong(id); F.closeSheets(); toast('Deleted'); } catch (e) { toast('Could not delete: ' + (e.code || e.message || 'error')); } }); }
     else if (a === 'options') F.libSheet(id);
     else if (a === 'setlist') F.addToSetlistSheet(id);
     else if (a === 'tag') { if (!canEditSong(x)) { toast('You cannot edit this song'); return; } forced = [id]; tagSheet(); }

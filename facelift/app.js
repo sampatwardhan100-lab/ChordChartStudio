@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.8Z';
+  const VERSION = '12.0.0-alpha.8Zb';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -180,6 +180,13 @@
     return { kind, rows };
   }
   const clipText = c => { if (!c) return 'empty'; const n = c.rows.reduce((a, r) => a + r.length, 0); return c.kind === 'lines' ? c.rows.length + ' line' + (c.rows.length === 1 ? '' : 's') : n + ' bar' + (n === 1 ? '' : 's'); };
+  /* change how many equal positions a bar has, keeping every chord at the same moment in time where it can */
+  function regrid(old, n) {
+    const L = old.length, nw = Array.from({ length: n }, () => '');
+    if (n % L === 0) { old.forEach((c, i) => { nw[i * (n / L)] = c || ''; }); return nw; }
+    old.forEach((c, i) => { if (!c) return; let k = Math.min(n - 1, Math.floor(i * n / L)); while (k < n && nw[k]) k++; if (k >= n) k = nw.indexOf(''); if (k >= 0) nw[k] = c; });
+    return nw;
+  }
   function selOp(op, clipOv) {
     const c = S.cur; if (!c || !c.song || !S.sel) { toast('Tap a bar first.'); return false; }
     if (!canEdit()) { toast('View only: you can’t edit this song.'); return false; }
@@ -190,9 +197,9 @@
       if (op === 'copy') { paintTools(); paintKp(); return true; }
       op = 'delete';
     }
-    if (/^sub[1248]$/.test(op)) {
-      const n = +op.slice(3); mutate(s => { s.sections.forEach(sc => sc.lines.forEach(l => l.forEach(b => { if (!idset.has(b.bid)) return; const old = (b.slots && b.slots.length ? b.slots : ['']).slice(); const nw = Array.from({ length: n }, (_, i) => (i < old.length ? old[i] : '') || ''); const over = old.slice(n).filter(Boolean); over.forEach(ch => { const k = nw.indexOf(''); if (k >= 0) nw[k] = ch; }); b.slots = nw; }))); });
-      S.slot = 0; S.typing = false; toast(n === 1 ? 'One chord per bar' : n + ' chords per bar'); render(); return true;
+    if (/^sub(1|2|3|4|6|8|12|16)$/.test(op)) {
+      const n = +op.slice(3); mutate(s => { s.sections.forEach(sc => sc.lines.forEach(l => l.forEach(b => { if (!idset.has(b.bid)) return; b.slots = regrid(b.slots && b.slots.length ? b.slots : [''], n); }))); });
+      S.slot = 0; S.typing = false; toast(n === 1 ? 'One chord per bar' : n + ' positions per bar'); render(); return true;
     }
     if (op === 'dup') { clipOv = buildClip(c.song, idset, kind); op = 'paste-after'; }
     const clip = clipOv || S.clip;
@@ -318,7 +325,7 @@
     h += '<div class="actions ' + (o.cols === 3 ? 'c3' : '') + '">';
     if (!lines) h += B('copy', I('copy'), 'Copy') + B('cut', I('scissors'), 'Cut') + B('dup', I('clone'), 'Duplicate') + B('paste-after', I('paste'), 'Paste after', '', noClip) + B('paste-before', I('paste'), 'Paste before', '', noClip) + B('paste-replace', I('right-left'), 'Replace', '', noClip) +
       B('insert-before', I('plus'), 'Insert before') + B('insert-after', I('plus'), 'Insert after') + B('left', T('←'), 'Move left') + B('right', T('→'), 'Move right') + B('clear', I('eraser'), 'Clear chords') + B('delete', I('trash'), 'Delete', 'd') +
-      B('sub1', T('1'), 'Whole · 1 chord') + B('sub2', T('2'), 'Half · 2 chords') + B('sub4', T('4'), 'Quarter · 4 chords') + B('sub8', T('8'), 'Eighth · 8 chords') + B('rep-start', T('|:'), 'Repeat start') + B('rep-end', T(':|'), 'Repeat end') + B('dbl', T('‖'), 'Double bar') + B('plain', T('|'), 'Plain barlines') + B('split', I('scissors'), 'New section here') + B('note', I('comment-dots'), 'Notes') + B('props', I('sliders'), 'Bar options');
+      B('sub1', T('1'), 'Whole · 1 chord') + B('sub2', T('2'), 'Half · 2 chords') + B('sub4', T('4'), 'Quarter · 4 chords') + B('sub8', T('8'), 'Eighth · 8 chords') + B('sub16', T('16'), 'Sixteenth · 16') + B('sub3', T('3'), 'Triplet · 3') + B('sub6', T('6'), 'Triplet eighths · 6') + B('rep-start', T('|:'), 'Repeat start') + B('rep-end', T(':|'), 'Repeat end') + B('dbl', T('‖'), 'Double bar') + B('plain', T('|'), 'Plain barlines') + B('split', I('scissors'), 'New section here') + B('note', I('comment-dots'), 'Notes') + B('props', I('sliders'), 'Bar options');
     else h += B('copy', I('copy'), 'Copy') + B('cut', I('scissors'), 'Cut') + B('dup', I('clone'), 'Duplicate') + B('paste-after', I('paste'), 'Paste below', '', noClip) + B('paste-before', I('paste'), 'Paste above', '', noClip) + B('paste-replace', I('right-left'), 'Replace', '', noClip) +
       B('insert-before', I('arrow-up'), 'Line above') + B('insert-after', I('arrow-down'), 'Line below') + B('up', T('↑'), 'Move up') + B('down', T('↓'), 'Move down') + B('clear', I('eraser'), 'Clear chords') + B('delete', I('trash'), 'Delete', 'd') +
       B('lb+', T('+'), 'Add a bar') + B('lb-', T('−'), 'Remove a bar') + B('split', I('scissors'), 'New section here') + B('props', I('sliders'), 'Bar options');
@@ -583,7 +590,7 @@
   }
   async function declineInvite(id) { const f = fb(); try { await f.deleteDoc(f.doc(f.db, 'ccs_invites', id)); } catch (e) { toast(C.friendlyError(e)); } }
   async function deleteSong(id) {
-    const f = fb(); if (S.cur && S.cur.id === id) openDraft();
+    const f = fb(); try { if (window.__fl.bin) await window.__fl.bin.addSong(id); } catch (e) {} if (S.cur && S.cur.id === id) openDraft();
     for (const sub of ['comments', 'versions', 'presence', 'private']) { try { const snap = await f.getDocs(f.collection(f.db, C.SONGS, id, sub)); for (const d of snap.docs) { try { await f.deleteDoc(d.ref); } catch (e) {} } } catch (e) {} }
     await f.deleteDoc(f.doc(f.db, C.SONGS, id));
   }
@@ -875,8 +882,13 @@
     if (k === 'ArrowLeft') { eat(); moveBar(-1); return; }
     if (k === 'ArrowDown') { eat(); moveLine(1); return; }
     if (k === 'ArrowUp') { eat(); moveLine(-1); return; }
-    if (k === 'Tab') { eat(); let tm = 'slot'; try { tm = window.CCSSET.get().tabMode || 'slot'; } catch (x) {}
-      if (tm === 'note' && S.sel && canEdit()) { const sb = selBar(); if (sb) { const ord = [1, 2, 4, 8], cur = slotsOf(sb.bar).length, i = Math.max(0, ord.findIndex(v => v >= cur)); const nx = ord[(i + (e.shiftKey ? ord.length - 1 : 1)) % ord.length]; selOp('sub' + nx); return; } }
+    if (k === 'Tab') { eat(); let tm = 'note'; try { tm = window.CCSSET.get().tabMode || 'note'; } catch (x) {}
+      /* like Classic: Tab splits the bar whole → half → quarter → eighth, the cursor lands on the new free spot; at eighth it moves to the next bar */
+      if (tm === 'note' && !e.shiftKey && S.sel && canEdit()) {
+        const sb = selBar();
+        if (sb) { const L = slotsOf(sb.bar).length, n = [1, 2, 4, 8].find(v => v > L);
+          if (n) { const f = n / L; const cur = S.slot; mutate(s => { const q = locate(s, S.sel); const b = s.sections[q.si].lines[q.li][q.bi]; b.slots = regrid(b.slots && b.slots.length ? b.slots : [''], n); S.slot = Math.min(n - 1, Math.max(cur * f + 1, 1)); }); S.typing = false; render(); return; }
+          moveBar(1, true); return; } }
       moveSlot(e.shiftKey ? -1 : 1); return; }
     if (!S.sel) { if (!/^[A-Ga-g]$/.test(k)) return; }
     if ((k === 'Backspace' || k === 'Delete') && S.sel && (S.anchor || S.selKind === 'lines') && rangeIds().length > 1) { eat(); selOp('clear'); return; }
@@ -1219,7 +1231,7 @@
     if (d.filter) { S.filter = d.filter; paintLists(); return; }
     if (d.accept) { acceptInvite(d.accept); return; }
     if (d.decline) { declineInvite(d.decline); return; }
-    if (d.lo) { const id = d.id; if (d.lo === 'open') { closeSheets(); openSaved(id); } else if (d.lo === 'del') ask('Delete this song for everyone?', async () => { try { await deleteSong(id); toast('Song deleted'); } catch (x) { toast(C.friendlyError(x)); } }); else if (d.lo === 'leave') ask('Leave this shared song?', async () => { try { await leaveSong(id); toast('You left the song'); } catch (x) { toast(C.friendlyError(x)); } }); else if (d.lo === 'yes') { const fn = confirmFn; confirmFn = null; closeSheets(); fn && fn(); } else closeSheets(); return; }
+    if (d.lo) { const id = d.id; if (d.lo === 'open') { closeSheets(); openSaved(id); } else if (d.lo === 'del') ask('Delete this song for everyone? A copy stays in your Bin on this device for 30 days.', async () => { try { await deleteSong(id); toast('Song moved to the Bin (Settings → Bin and offline)'); } catch (x) { toast(C.friendlyError(x)); } }); else if (d.lo === 'leave') ask('Leave this shared song?', async () => { try { await leaveSong(id); toast('You left the song'); } catch (x) { toast(C.friendlyError(x)); } }); else if (d.lo === 'yes') { const fn = confirmFn; confirmFn = null; closeSheets(); fn && fn(); } else closeSheets(); return; }
   });
   document.addEventListener('submit', e => { if (e.target.id === 'authForm') submitAuth(e); });
   document.addEventListener('change', e => {

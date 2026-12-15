@@ -109,7 +109,7 @@
     try {
       await token(!!manual);
       const f = fb(), snap = await f.getDocs(f.query(f.collection(f.db, MET), f.where('ownerUid', '==', uid()))), remote = {}; snap.forEach(d => { remote[d.id] = d.data(); });
-      const local = ((await DB.run('files', 'readonly', o => o.getAll())) || []).filter(r => r && r.id && !r.fromShare);
+      const local = ((await DB.run('files', 'readonly', o => o.getAll())) || []).filter(r => r && r.id && !r.fromShare && !/^bin_/.test(r.id));
       for (const rec of local) {
         const m = remote[mid(rec.id)];
         if (!rec.drive || !m) { await pushFile(rec, !!manual); up++; }
@@ -213,5 +213,6 @@
     try { if (rec.drive) await gfetch(API + '/' + rec.drive, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) }, true); } catch (e) { toast('Drive copy not removed: ' + (e && e.message || '')); }
     try { const f = fb(); await f.deleteDoc(f.doc(f.db, MET, mid(rec.id))); await f.deleteDoc(f.doc(f.db, MET, aid(rec.id))); } catch (e) {}
   }
-  F.drive = { removeRemote, reconnect, afterAdd, recChanged, annChanged, restore, noteShare, hint, shareHTML, shareFile, unshareFile, syncAll, connect, state: D, upload, fetchBlob, token };
+  async function removeMeta(rec) { try { const f = fb(); await f.deleteDoc(f.doc(f.db, MET, mid(rec.id))); await f.deleteDoc(f.doc(f.db, MET, aid(rec.id))); } catch (e) {} }
+  F.drive = { removeMeta, removeRemote, reconnect, afterAdd, recChanged, annChanged, restore, noteShare, hint, shareHTML, shareFile, unshareFile, syncAll, connect, state: D, upload, fetchBlob, token };
 })();

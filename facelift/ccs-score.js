@@ -173,7 +173,7 @@
     const s = (S.cur && S.cur.song) || {}, ref = R.ref, ed = F.canEdit(), simple = !(Array.isArray(ref.order) && ref.order.length), f0 = ref.id, m = (R.recs[f0] && R.recs[f0].meta) || {}, n0 = R.docs[f0] ? R.docs[f0].n : (ref.pages || 1);
     panel('<div class="sc-ph"><b>Score details</b><button data-sc="pclose">Close</button></div><div class="sc-form"><label>Title<input id="scT" value="' + esc(s.title || m.title || '') + '"></label><label>Composer / artist<input id="scA" value="' + esc(s.artist || m.composer || '') + '"></label><label>Key<input id="scK" value="' + esc(s.key || m.key || '') + '"></label><label>Tags (comma separated)<input id="scG" value="' + esc((s.tags || []).join(', ')) + '" placeholder="Pop, Fest2026"></label>' +
       (simple ? '<label>Pages to use: from <input id="scF" inputmode="numeric" style="width:64px" value="' + (+ref.from || 1) + '"> to <input id="scTo" inputmode="numeric" style="width:64px" value="' + (+ref.to || ref.pages || n0) + '"> of ' + n0 + '</label>' : '<div class="legend" style="padding:6px 2px">This score uses a custom page order (' + R.pages.length + ' pages). Use “Arrange pages” to change it.' + (ed ? ' <button data-sc="arrreset" style="font-weight:800;color:var(--accent)">Back to the original file</button>' : '') + '</div>') + '<button class="btn" data-sc="detsave"' + (ed ? '' : ' disabled') + '>Save</button></div>');
-    { const fm = document.querySelector('#scPanel .sc-form'); if (fm && F.drive) fm.insertAdjacentHTML('beforeend', F.drive.shareHTML(ref)); if (fm && ed) fm.insertAdjacentHTML('beforeend', '<div class="legend" style="padding:10px 2px 2px"><b>Storage</b><br>Frees space on this device' + (F.drive && F.drive.state.on ? ' and moves the Google Drive copy to the Drive bin' : '') + '. The song stays in your library but loses its file. <button data-sc="rmfile" style="font-weight:800;color:#d92d20">Remove this file</button></div>'); }
+    { const fm = document.querySelector('#scPanel .sc-form'); if (fm && F.drive) fm.insertAdjacentHTML('beforeend', F.drive.shareHTML(ref)); if (fm && ed) fm.insertAdjacentHTML('beforeend', '<div class="legend" style="padding:10px 2px 2px"><b>Storage</b><br>The song stays in your library but loses its file. <button data-sc="rmfile" style="font-weight:800;color:#d92d20">Delete this file…</button></div>'); }
   }
   async function detSave() {
     const g = id => (($('#' + id) || {}).value || '').trim(); const simple = !!$('#scF'), n0 = R.docs[R.ref.id] ? R.docs[R.ref.id].n : (R.ref.pages || 1); const from = Math.max(1, Math.min(n0, parseInt(g('scF'), 10) || 1)), to = Math.max(from, Math.min(n0, parseInt(g('scTo'), 10) || n0));
@@ -190,10 +190,24 @@
     if (n >= R.pages.length) { if (R.nav && R.nav.next) { closeReader(); R.nav.next(); } else toast('Last page'); return; }
     R.at = n; paintReader();
   }
-  async function rmFile() {
-    const id = R.ref && R.ref.id; if (!id) return; if (!confirm('Remove this score file from this device' + (F.drive && F.drive.state.on ? ' and Google Drive' : '') + '? This cannot be undone.')) return;
-    try { const rec = await DB.get('files', id); if (F.drive && rec) await F.drive.removeRemote(rec); await DB.run('files', 'readwrite', o => o.delete(id)); await DB.run('blobs', 'readwrite', o => o.delete(id)); await DB.run('ann', 'readwrite', o => o.delete('fl_' + id)); delete docs[id]; delete R.docs[id]; } catch (e) { toast('Could not remove: ' + (e && e.message || '')); return; }
-    toast('File removed'); closeReader();
+  function rmAsk() {
+    const dr = F.drive && F.drive.state.on;
+    panel('<div class="sc-ph"><b>Delete this file</b><button data-sc="pclose">Cancel</button></div><div class="sc-form">' +
+      '<button class="btn alt" data-sc="rm1" style="width:100%;margin:6px 0">Free space on this device<br><small style="font-weight:500">' + (dr ? 'The copy on Google Drive stays and comes back when you open the song.' : 'Removes the file from this device.') + '</small></button>' +
+      '<button class="btn alt" data-sc="rm2" style="width:100%;margin:6px 0">Delete in the app (to Bin)<br><small style="font-weight:500">Goes to the Bin for 30 days' + (dr ? '; the Drive copy is kept until you empty it from the Bin.' : '.') + '</small></button>' +
+      (dr ? '<button class="btn alt" data-sc="rm3" style="width:100%;margin:6px 0;color:#d92d20">Delete in the app and on Drive<br><small style="font-weight:500">The Drive copy goes to the Drive bin now. The app keeps a copy in its Bin for 30 days.</small></button>' : '') + '</div>');
+  }
+  async function rmDo(mode) {
+    const id = R.ref && R.ref.id; if (!id) return;
+    try {
+      const rec = await DB.get('files', id);
+      if (mode !== 'free' && rec) {
+        if (!(F.bin && await F.bin.addScore(rec))) { toast('Could not move it to the Bin'); return; }
+        if (F.drive && F.drive.state.on) { if (mode === 'both') { await F.drive.removeRemote(rec); const b = await DB.get('files', 'bin_' + id); if (b) { delete b.drive; await DB.put('files', b); } } else await F.drive.removeMeta(rec); }
+      }
+      await DB.run('files', 'readwrite', o => o.delete(id)); await DB.run('blobs', 'readwrite', o => o.delete(id)); await DB.run('ann', 'readwrite', o => o.delete('fl_' + id)); delete docs[id]; delete R.docs[id];
+    } catch (e) { toast('Could not remove: ' + (e && e.message || '')); return; }
+    toast(mode === 'free' ? 'Removed from this device' : 'Moved to the Bin'); closeReader();
   }
   function closeReader() { R.on = false; R.pen = false; R.linkMode = false; R.tok++; const el = $('#score'); if (el) { el.className = 'score'; el.innerHTML = ''; } }
   document.addEventListener('click', e => {
@@ -212,7 +226,7 @@
       else if (k === 'arrup' || k === 'arrdn') { const i = +b.dataset.i, j = i + (k === 'arrup' ? -1 : 1); if (R.draft && R.draft[j]) { const t = R.draft[i]; R.draft[i] = R.draft[j]; R.draft[j] = t; arrPanel(); } }
       else if (k === 'arrrm') { if (R.draft && R.draft.length > 1) { R.draft.splice(+b.dataset.i, 1); arrPanel(); } }
       else if (k === 'arradd') arrAdd(b.dataset.id); else if (k === 'arrsave') arrSave();
-      else if (k === 'rmfile') { rmFile(); } else if (k === 'arrreset') { F.mutate(s => { if (s.pdfRef) delete s.pdfRef.order; }); const cs = S.cur && S.cur.song; if (cs) R.ref = cs.pdfRef; R.pages = entriesOf(R.ref).filter(en => R.docs[en.f] && en.p < R.docs[en.f].n); R.at = 0; R.hs = 0; panel(''); paintReader(); }
+      else if (k === 'rmfile') { rmAsk(); } else if (k === 'rm1') { rmDo('free'); } else if (k === 'rm2') { rmDo('app'); } else if (k === 'rm3') { rmDo('both'); } else if (k === 'arrreset') { F.mutate(s => { if (s.pdfRef) delete s.pdfRef.order; }); const cs = S.cur && S.cur.song; if (cs) R.ref = cs.pdfRef; R.pages = entriesOf(R.ref).filter(en => R.docs[en.f] && en.p < R.docs[en.f].n); R.at = 0; R.hs = 0; panel(''); paintReader(); }
       else if (k === 'half') { if (dual()) return; R.half = !R.half; if (R.half) R.hs = R.at * 2; else R.at = Math.floor(R.hs / 2); paintReader(); toast(R.half ? 'Half-page turn: the next page’s top appears while you finish this one' : 'Whole pages'); }
       else if (k === 'penon') { R.pen = true; $('#score').classList.add('pen'); scBar(); toast('Mark up: draw on the page. Turning pages is paused.'); }
       else if (k === 'penoff') { R.pen = false; $('#score').classList.remove('pen'); scBar(); }

@@ -49,7 +49,7 @@
     return F.createSong(song);
   }
   async function deleteSong(id) {
-    const f = fb(); if (S.cur && S.cur.id === id) F.openDraft();
+    const f = fb(); try { if (F.bin) await F.bin.addSong(id); } catch (x) {} if (S.cur && S.cur.id === id) F.openDraft();
     for (const sub of ['comments', 'versions', 'presence', 'private']) { try { const sn = await f.getDocs(f.collection(f.db, SONGS, id, sub)); for (const d of sn.docs) { try { await f.deleteDoc(d.ref); } catch (e) {} } } catch (e) {} }
     await f.deleteDoc(f.doc(f.db, SONGS, id));
   }
@@ -1135,7 +1135,7 @@
       '<div class="legend" style="padding:6px 12px 12px">Your chart, Gig mode thumbnails, PDF, picture and Print all follow this style.</div></div>' +
       '<div class="card"><h3>Appearance</h3><div class="kv"><span>App theme</span><span class="chiprow" style="margin:0">' + chip('theme', 'auto', 'Auto') + chip('theme', 'light', 'Light') + chip('theme', 'dark', 'Dark') + '</span></div>' + (F.themeUI ? F.themeUI() : '') + 
       '<div class="kv"><span>Open saved charts in</span><span class="chiprow" style="margin:0">' + chip('openMode', 'preview', 'Preview') + chip('openMode', 'edit', 'Edit') + '</span></div>' +
-      '<div class="kv"><span>Tab key</span><span class="chiprow" style="margin:0">' + chip('tabMode', 'slot', 'Next chord') + chip('tabMode', 'note', 'Note value') + '</span></div>' +
+      '<div class="kv"><span>Tab key</span><span class="chiprow" style="margin:0">' + chip('tabMode', 'note', 'Split bar (Classic)') + chip('tabMode', 'slot', 'Next chord') + '</span></div>' +
       '<div class="kv"><span>On launch, open</span><span class="chiprow" style="margin:0">' + chip('launch', 'lib', 'Library') + chip('launch', 'set', 'Setlists') + chip('launch', 'chart', 'My chart') + '</span></div>' +
       '<div class="kv"><span>PDF scores in dark mode</span><span class="chiprow" style="margin:0">' + chip('scInvert', 'auto', 'Auto') + chip('scInvert', '1', 'Inverted') + chip('scInvert', '0', 'Normal') + '</span></div>' +
       '<div class="kv"><span>Sheet spacing</span><span class="chiprow" style="margin:0">' + chip('spacing', 'tight', 'Tight') + chip('spacing', 'normal', 'Normal') + chip('spacing', 'classic', 'Classic') + chip('spacing', 'roomy', 'Roomy') + '</span></div>' +
@@ -1246,7 +1246,7 @@
           else if (d.ls === 'copy') { closeSheets(); putClip(await loadSongDoc(id)); }
           else if (d.ls === 'download') { closeSheets(); dlJSON(await loadSongDoc(id)); }
           else if (d.ls === 'addset') addToSetlistSheet(id);
-          else if (d.ls === 'del') confirmSheet('Delete this song for everyone?', 'Delete', async () => { try { await deleteSong(id); toast('Song deleted'); } catch (x) { err(x); } });
+          else if (d.ls === 'del') confirmSheet('Delete this song for everyone? A copy stays in your Bin on this device for 30 days.', 'Delete', async () => { try { await deleteSong(id); toast('Song moved to the Bin (Settings → Bin and offline)'); } catch (x) { err(x); } });
           else if (d.ls === 'leave') confirmSheet('Leave this shared song?', 'Leave', async () => { try { await leaveSong(id); toast('You left the song'); } catch (x) { err(x); } });
         } catch (x) { err(x); }
       })(); return true;
