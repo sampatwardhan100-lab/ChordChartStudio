@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.8Xc';
+  const VERSION = '12.0.0-alpha.8Xd';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -439,8 +439,8 @@
     if (ed) {
       const keys = ['C', 'C#', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B', 'Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'Bbm', 'Bm'];
       h += '<datalist id="keyList">' + keys.map(k => '<option value="' + k + '">').join('') + '</datalist><div class="metarow">' +
-        '<label class="mf">Key<input class="mi" data-fld="key" list="keyList" value="' + esc(s.key || '') + '" placeholder="C" autocomplete="off" autocapitalize="characters" aria-label="Key"></label>' +
-        '<label class="mf">Tempo<input class="mi" data-fld="tempo" value="' + esc(s.tempo || '') + '" placeholder="120" inputmode="numeric" autocomplete="off" aria-label="Tempo"></label>' +
+        '<label class="mf kf">Key<input class="mi" data-fld="key" value="' + esc(s.key || '') + '" placeholder="C" autocomplete="off" autocapitalize="characters" aria-label="Key"><button type="button" class="kpick" data-keypick="1" aria-label="Choose a key from the list">▾</button></label>' +
+        '<label class="mf"><span>Tempo <small class="bpm">BPM</small></span><input class="mi" data-fld="tempo" value="' + esc(s.tempo || '') + '" placeholder="120" inputmode="numeric" autocomplete="off" aria-label="Tempo"></label>' +
         '<label class="mf">Capo<select class="mi" data-fld="capo" aria-label="Capo">' + Array.from({ length: 12 }, (_, i) => '<option value="' + i + '"' + ((Number(s.capo) || 0) === i ? ' selected' : '') + '>' + (i || '–') + '</option>').join('') + '</select></label>' +
         '<label class="mf">Time<input class="mi" data-tsmain="1" readonly inputmode="none" value="' + esc(s.timeSignature || '4/4') + '" aria-label="Time signature" autocomplete="off"></label></div>' + capoLine(s);
     } else h += '<div class="meta">' + (s.key ? 'KEY ' + esc(s.key) + (viewTr() && window.CCSM ? ' → ' + esc(window.CCSM.ccsTransposeKey(s.key, viewTr())) : '') : 'KEY –') + ' · ♩ ' + esc(s.tempo || '–') + ' · ' + esc(s.timeSignature || '4/4') + (Number(s.capo) ? ' · CAPO ' + esc(s.capo) : '') + '</div>';

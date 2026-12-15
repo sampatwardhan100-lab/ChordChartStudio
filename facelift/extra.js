@@ -187,9 +187,30 @@
       '<div class="panel-h sm">Common</div><div class="chiprow">' + TS_PRE.map(t => chip('set', t, ent.ts)).join('') + '</div>' +
       '<div class="panel-h sm">Beats per bar</div><div class="chiprow">' + Array.from({ length: 12 }, (_, i) => chip('num', i + 1, nu)).join('') + '</div>' +
       '<div class="panel-h sm">Note value</div><div class="chiprow">' + [2, 4, 8, 16].map(v => chip('den', v, de)).join('') + '</div>' +
+      '<div class="panel-h sm">Your own (any beats, note value 1 to 32)</div><div class="tscustom"><input id="tsCn" type="number" inputmode="numeric" min="1" max="32" value="' + esc(nu) + '" aria-label="Beats per bar"><b>/</b><input id="tsCd" type="number" inputmode="numeric" min="1" max="32" value="' + esc(de) + '" aria-label="Note value"><button data-tsp="custom">Set</button></div>' +
       '<div class="actions tact" style="grid-template-columns:' + (first ? '1fr' : '1fr 1fr') + ';margin-top:10px">' + (first ? '' : '<button data-tsp="remove"><span>Remove this change</span></button>') + '<button class="p" data-tsp="done"><span>Done</span></button></div>';
     openSheet('#sheetTs');
   }
+  /* Key: a list you can scroll (a native dropdown list could not be scrolled on iPhone) plus typing any key you like */
+  const KEYS_MAJ = ['C', 'C#', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'], KEYS_MIN = ['Cm', 'C#m', 'Dm', 'D#m', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'Bbm', 'Bm'];
+  function keySheet() {
+    const s = F.S.cur && F.S.cur.song; if (!s || !F.canEdit()) return; const el = mkSheet('sheetKey'), cur = s.key || '';
+    const chip = k => '<button data-kp="set" data-v="' + k + '"' + (cur === k ? ' class="on"' : '') + '>' + k + '</button>';
+    el.innerHTML = '<div class="grab"></div><h2>Key</h2><div class="legend" style="padding:0 2px 8px">Pick a key, or type your own below (for example F#m7, Dorian, Bb).</div>' +
+      '<div class="panel-h sm">Major</div><div class="chiprow">' + KEYS_MAJ.map(chip).join('') + '</div>' +
+      '<div class="panel-h sm">Minor</div><div class="chiprow">' + KEYS_MIN.map(chip).join('') + '</div>' +
+      '<div class="panel-h sm">Your own</div><div class="tscustom"><input id="kpOwn" value="' + esc(cur) + '" placeholder="Type a key" autocomplete="off" autocapitalize="characters" aria-label="Type a key"><button data-kp="own">Set</button></div>' +
+      '<div class="actions tact" style="grid-template-columns:1fr 1fr;margin-top:10px"><button data-kp="none"><span>No key</span></button><button class="p" data-kp="done"><span>Done</span></button></div>';
+    openSheet('#sheetKey');
+  }
+  document.addEventListener('click', e => {
+    const o = e.target.closest && e.target.closest('[data-keypick]'); if (o) { e.stopPropagation(); e.preventDefault(); keySheet(); return; }
+    const t = e.target.closest && e.target.closest('[data-kp]'); if (!t) return; e.stopPropagation(); const k = t.dataset.kp;
+    if (k === 'done') { closeSheets(); return; }
+    let v = k === 'set' ? t.dataset.v : k === 'own' ? ((document.getElementById('kpOwn') || {}).value || '').trim().slice(0, 12) : '';
+    F.mutate(s => { if (v) s.key = v; else delete s.key; }); closeSheets();
+  }, true);
+  F.keySheet = keySheet;
   F.tsSheet = tsSheet; F.applyTs = applyTs;
   document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-tsopen]'); if (!t) return; e.stopPropagation(); const bid = F.S.sel; if (bid) { closeSheets(); setTimeout(() => tsSheet(bid), 200); } }, true);
   document.addEventListener('click', e => {
@@ -197,6 +218,7 @@
     if (k === 'done') { closeSheets(); return; }
     const ent = F.S.ts && F.S.ts.get(bid); if (!ent) return; let [nu, de] = String(ent.ts).split('/');
     if (k === 'remove') { applyTs(bid, ''); closeSheets(); return; }
+    if (k === 'custom') { const n = parseInt((document.getElementById('tsCn') || {}).value, 10), d = parseInt((document.getElementById('tsCd') || {}).value, 10); if (!(n >= 1 && n <= 32)) { F.toast('Beats per bar: 1 to 32'); return; } if (![1, 2, 4, 8, 16, 32].includes(d)) { F.toast('Note value must be 1, 2, 4, 8, 16 or 32'); return; } applyTs(bid, n + '/' + d); setTimeout(() => tsSheet(bid), 30); return; }
     if (k === 'set') applyTs(bid, v); else if (k === 'num') applyTs(bid, v + '/' + de); else if (k === 'den') applyTs(bid, nu + '/' + v);
     setTimeout(() => tsSheet(bid), 30);
   }, true);
