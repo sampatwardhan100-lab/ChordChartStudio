@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.8Xb';
+  const VERSION = '12.0.0-alpha.8Xc';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -441,7 +441,8 @@
       h += '<datalist id="keyList">' + keys.map(k => '<option value="' + k + '">').join('') + '</datalist><div class="metarow">' +
         '<label class="mf">Key<input class="mi" data-fld="key" list="keyList" value="' + esc(s.key || '') + '" placeholder="C" autocomplete="off" autocapitalize="characters" aria-label="Key"></label>' +
         '<label class="mf">Tempo<input class="mi" data-fld="tempo" value="' + esc(s.tempo || '') + '" placeholder="120" inputmode="numeric" autocomplete="off" aria-label="Tempo"></label>' +
-        '<label class="mf">Capo<select class="mi" data-fld="capo" aria-label="Capo">' + Array.from({ length: 12 }, (_, i) => '<option value="' + i + '"' + ((Number(s.capo) || 0) === i ? ' selected' : '') + '>' + (i || '–') + '</option>').join('') + '</select></label></div>' + capoLine(s);
+        '<label class="mf">Capo<select class="mi" data-fld="capo" aria-label="Capo">' + Array.from({ length: 12 }, (_, i) => '<option value="' + i + '"' + ((Number(s.capo) || 0) === i ? ' selected' : '') + '>' + (i || '–') + '</option>').join('') + '</select></label>' +
+        '<label class="mf">Time<input class="mi" data-tsmain="1" readonly inputmode="none" value="' + esc(s.timeSignature || '4/4') + '" aria-label="Time signature" autocomplete="off"></label></div>' + capoLine(s);
     } else h += '<div class="meta">' + (s.key ? 'KEY ' + esc(s.key) + (viewTr() && window.CCSM ? ' → ' + esc(window.CCSM.ccsTransposeKey(s.key, viewTr())) : '') : 'KEY –') + ' · ♩ ' + esc(s.tempo || '–') + ' · ' + esc(s.timeSignature || '4/4') + (Number(s.capo) ? ' · CAPO ' + esc(s.capo) : '') + '</div>';
     s.sections.forEach((sec, si) => {
       h += '<div class="sec">' + (ed ? '<input class="secin" data-secname="' + si + '" value="' + esc(sec.name) + '" aria-label="Section name" autocomplete="off"><button class="secmenu" data-sec="' + si + '" aria-label="Section options">⋯</button>' : '<b>' + esc(sec.name) + '</b>') + '</div>';
@@ -526,7 +527,7 @@
       return h;
     }
     let hasClip = false; try { hasClip = !!localStorage.getItem('ccs_song_clip'); } catch (e) {}
-    h += hasClip ? '<div class="saverow"><button class="btn" data-newsong="1"><i class="fas fa-plus"></i> New song</button><button class="btn alt" data-pastesong="1"><i class="fas fa-paste"></i> Paste song</button></div>' : '<button class="btn" data-newsong="1"><i class="fas fa-plus"></i> New song</button>';
+    h += compact ? (hasClip ? '<div class="saverow"><button class="btn" data-newsong="1"><i class="fas fa-plus"></i> New song</button><button class="btn alt" data-pastesong="1"><i class="fas fa-paste"></i> Paste song</button></div>' : '<button class="btn" data-newsong="1"><i class="fas fa-plus"></i> New song</button>') : (hasClip ? '<button class="btn alt" data-pastesong="1"><i class="fas fa-paste"></i> Paste song</button>' : '');
     if (S.invites.length) h += '<div class="card"><h3>Invitations</h3>' + S.invites.map(i => '<div class="item pend"><span class="art"><i class="fas fa-envelope"></i></span><span class="t"><b>' + esc(i.title || 'Song') + '</b><small>' + esc(i.inviterName || 'Someone') + ' invited you as ' + esc(i.role) + '</small></span><span class="acts"><button class="chip" data-accept="' + esc(i.id) + '">Accept</button><button class="chip" style="background:var(--bg);color:var(--ink2)" data-decline="' + esc(i.id) + '">Decline</button></span></div>').join('') + '</div>';
     if (!compact) h += '<div class="search"><i class="fas fa-search"></i><input placeholder="Search songs or artists" id="q" value="' + esc(S.query) + '"></div>' +
       '<div class="pill-row">' + '<select id="sortSel" aria-label="Sort songs">' + [['recent', 'Recent'], ['title', 'Title A–Z'], ['artist', 'Artist A–Z'], ['key', 'Key'], ['tempo', 'Tempo'], ['mine', 'Mine first'], ['shared', 'Shared first'], ['oldest', 'Oldest first']].map(o => '<option value="' + o[0] + '"' + (S.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select><button class="pill" data-libview="' + (S.libView === 'tiles' ? 'details' : 'tiles') + '" aria-label="Switch between details and tiles"><i class="fas fa-' + (S.libView === 'tiles' ? 'list' : 'table-cells-large') + '"></i> ' + (S.libView === 'tiles' ? 'Details' : 'Tiles') + '</button>' + [['all', 'All'], ['mine', 'Mine'], ['shared', 'Shared with me']].map(p => '<button class="pill' + (S.filter === p[0] ? ' on' : '') + '" data-filter="' + p[0] + '">' + p[1] + '</button>').join('') + (window.__fl.libPills ? window.__fl.libPills() : '') + '</div>' + (window.__fl.libFolders ? window.__fl.libFolders() : '');
@@ -645,7 +646,7 @@
   function onAuth(u) {
     const had = !!S.user; S.user = u || null; S.auth = u ? 'in' : 'out'; S.authForce = false;
     if (u) { S.guest = false; try { localStorage.removeItem('ccs_guest'); localStorage.setItem('ccs_wasin', '1'); } catch (e) {} } else if (had) { try { localStorage.removeItem('ccs_wasin'); } catch (e) {} }
-    paintAuth(); subscribeLibrary();
+    paintAuth(); subscribeLibrary(); fabSync();
     if (!u && !S.cur) openDraft();
     if (u && !had) { const first = S.songs.length === 0; if (S.cur && S.cur.mode === 'draft') { /* keep the draft open until the user picks a song */ } if (S.startedOn !== 'lib' && S.view === 'chart') { let lg = 'lib'; try { lg = window.CCSSET.get().launch || 'lib'; } catch (x) {} if (lg === 'set' || lg === 'lib') showView(lg); } }
     if (!u && had) { openDraft(); }
@@ -1060,9 +1061,16 @@
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.preview) setPreview(false); });
   window.__fl = Object.assign(window.__fl || {}, { setPreview });
+  /* the one round + button: new song in Library, new setlist in Setlist, nowhere else */
+  function fabSync() {
+    const b = $('#fabNew'); if (!b) return; const v = S.view, on = (v === 'lib' || v === 'set') && !!S.user;
+    b.style.display = on ? '' : 'none'; if (!on) return;
+    if (v === 'lib') { b.dataset.newsong = '1'; delete b.dataset.sl; b.setAttribute('aria-label', 'New song'); } else { b.dataset.sl = 'new'; delete b.dataset.newsong; b.setAttribute('aria-label', 'New setlist'); }
+  }
+  window.__fl = Object.assign(window.__fl || {}, { fabSync });
   function showView(v) {
     if (!['chart','library','setlists','you','gig'].includes(v) && !document.getElementById('v-' + v)) return;
-    const prevChart = S.view === 'chart'; S.view = v; document.body.dataset.view = v; { const was = document.body.classList.contains('wide'); rightApply(); const w = isWide(); if (was !== w) { document.body.classList.toggle('wide', w); if (v === 'chart' || prevChart) setTimeout(render, 0); } }
+    const prevChart = S.view === 'chart'; S.view = v; document.body.dataset.view = v; fabSync(); { const was = document.body.classList.contains('wide'); rightApply(); const w = isWide(); if (was !== w) { document.body.classList.toggle('wide', w); if (v === 'chart' || prevChart) setTimeout(render, 0); } }
     $$('.view').forEach(e => e.classList.toggle('on', e.id === 'v-' + v)); { const sbh = $('#selbarHost'); if (sbh) sbh.style.display = v === 'chart' ? '' : 'none'; }
     $$('#tabs button').forEach((b, i) => { const on = b.dataset.v === v; if (on) { b.setAttribute('aria-current', 'page'); $('#tabInd').style.transform = 'translateX(' + (i * 100) + '%)'; } else b.removeAttribute('aria-current'); });
     if (v === 'lib') $('#v-lib').innerHTML = libHTML(false);
@@ -1126,6 +1134,7 @@
     if (!e.target.closest('.linebar')) hideLineTools();
     if (!e.target.closest('.bartools')) $$('.bartools').forEach(x => x.remove());
     if (S.sel && !e.target.closest('.bar,button,input,select,textarea,a,label,.linebar,.bartools,.selbar,#dock,#kpWide,.sheet,.scrim,#gig,.sec') && e.target.closest('#v-chart')) { clearSel(); return; }
+    const tsMain = e.target.closest('[data-tsmain]'); if (tsMain && canEdit() && window.__fl.tsSheet) { e.stopPropagation(); try { tsMain.blur(); } catch (x) {} const sc0 = S.cur.song.sections[0], fb0 = (sc0 && sc0.lines[0] && sc0.lines[0][0]) || {}; if (fb0.bid) window.__fl.tsSheet(fb0.bid); return; }
     const tsEl = e.target.closest('#v-chart .bar .ts'); if (tsEl && canEdit() && window.__fl.tsSheet) { e.stopPropagation(); window.__fl.tsSheet(tsEl.closest('.bar').dataset.bid); return; }
     const t = e.target.closest('button,.bar,.scrim,a,[data-sec]'); if (!t) return;
     if (t.id === 'scrim') { closeSheets(); return; }

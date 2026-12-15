@@ -7,6 +7,7 @@
   const mk = (id, cls) => F.mkSheet(id, cls);
 
   const NEWS = [
+    ['8Xc: tidy-up', ['One round + button: new song in Library, new setlist in Setlist. It no longer appears on the chart, and the old wide buttons at the top are gone.','The song row is balanced again: Key, Tempo, Capo and Time. Tap Time to change the meter.','The 4/4 marker sits inside the page edge, and the page margins are even.','The red dot on Settings means a new version arrived; Settings now says so at the top.']],
     ['8X: scores on every device', ['Settings → Cloud files: connect your own Google Drive and your PDF and picture scores follow you to every device. The files live in a hidden folder on YOUR Drive. Pencil marks and bookmarks sync through your account.','Score details → Share file with band: bandmates who open that song get the file automatically, with no Google login for them. Stop sharing any time.','Needs one more Firebase rule (it is in facelift/firestore.rules.txt on GitHub). Without it, files still upload to Drive but other devices cannot find them.']],
     ['8W: Preview, tiles, spacing', ['Preview (More → Preview): the chart exactly as it reads, with no tools and nothing to tap by accident. Tap Edit or press Esc to leave.', 'Library: switch between Details and Tiles (with thumbnails) and sort by tempo, shared first or oldest as well.', 'Settings → Sheet spacing: Tight, Normal, Classic (like the old app) or Roomy.']],
     ['8V: time signatures, importing, pencil', ['Time signature: tap the small fraction on a bar to change it. It carries forward, so you only set it where it changes. The old top control is gone.', 'Importing chords asks where they go: add to the end, make a new song or replace this chart. Plain lines default to 1 chord per bar, and | marks bar lines.', 'More → Split bars: put 1–4 chords in each bar for the whole song or the selected bars. Press | to start a bar before the selected chord.', 'Typing box: Space skips to the next bar, Backspace on an empty box steps back, Alt+1…4 sets chords per bar.', 'Pencil: drag the bar by its grip, shrink it to a circle, switch Draw / Type (Draw stops iPad Scribble typing into boxes). Fixed: tapping a pencil size or colour could blank the screen.', 'PDF, picture and Print now include your pencil notes (light ink prints black). Switch them off in the Download sheet.', 'Round + buttons for new songs and new setlists, and Settings → On launch, open.']],
@@ -41,6 +42,7 @@
   ];
 
   const seen = () => LS.get('ccs_seen') === VER();
+  { const prevSet = F.settingsHTML; F.settingsHTML = function () { return (seen() ? '' : '<div class="card newcard"><button data-help="new">✨ This is why Settings has a red dot: the app was updated. Tap to see what’s new.</button></div>') + (prevSet ? prevSet() : ''); }; }
   function paintDot() { const on = !seen(); document.querySelectorAll('[data-v=you]').forEach(b => b.classList.toggle('hasnew', on)); document.querySelectorAll('[data-help=new]').forEach(b => b.classList.toggle('hasnew', on)); }
 
   function newsSheet() {
