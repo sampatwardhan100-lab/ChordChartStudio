@@ -951,7 +951,7 @@
   }
   S.dark = paperDark();
   let darkT = 0; const themeWatch = () => { clearTimeout(darkT); darkT = setTimeout(() => { const d = paperDark(); if (d !== S.dark) { S.dark = d; paintInk(); paintInkbar(); } }, 40); };
-  try { const mo = new MutationObserver(themeWatch); mo.observe(document.body, { attributes: true, attributeFilter: ['class'] }); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin', 'class', 'style'] }); } catch (e) {}
+  try { const mo = new MutationObserver(themeWatch); mo.observe(document.body, { attributes: true, attributeFilter: ['class'] }); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin', 'class'] }); } catch (e) {}
   /* Apple Pencil: width follows pressure. Builds a filled outline around the centre line. */
   const hasP = pts => pts.length > 2 && pts.some(q => q.p != null);
   function varPath(pts, size) {
@@ -1072,6 +1072,15 @@
     const c = S.cur; if (!c || !c.song || !canEdit()) return false; const before = JSON.stringify(c.song); const next = JSON.parse(before); next.strokes = fn(next) || []; if (!next.strokes.length) delete next.strokes;
     S.hist.push(before); if (S.hist.length > 80) S.hist.shift(); S.fut = []; c.song = next; edited(); paintInk(); return true;
   }
+  /* fewer points, same line: drops points that lie within a fraction of a pixel of the path (keeps pressure changes). Smaller saves, faster redraws. */
+  function simplifyPts(pts, eps) {
+    const n = pts.length; if (n < 4) return pts; const keep = new Uint8Array(n); keep[0] = keep[n - 1] = 1; const st = [[0, n - 1]];
+    while (st.length) { const [a, b] = st.pop(); let md = 0, mi = -1; const A = pts[a], B = pts[b], dx = B.x - A.x, dy = B.y - A.y, l2 = dx * dx + dy * dy;
+      for (let i = a + 1; i < b; i++) { const P = pts[i]; let t = l2 ? ((P.x - A.x) * dx + (P.y - A.y) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t)); const d = Math.hypot(P.x - (A.x + t * dx), P.y - (A.y + t * dy)); if (d > md) { md = d; mi = i; } }
+      if (md > eps && mi > 0) { keep[mi] = 1; st.push([a, mi], [mi, b]); } }
+    const out = []; let lp = null; for (let i = 0; i < n; i++) { const q = pts[i]; if (keep[i] || (q.p != null && lp != null && Math.abs(q.p - lp) > 0.12)) { out.push(q); if (q.p != null) lp = q.p; } else if (q.p != null && lp == null) lp = q.p; } return out;
+  }
+  const segDist = (pts, q) => { let m = 1e9; if (pts.length === 1) return Math.hypot(pts[0].x - q.x, pts[0].y - q.y); for (let i = 1; i < pts.length; i++) { const A = pts[i - 1], B = pts[i], dx = B.x - A.x, dy = B.y - A.y, l2 = dx * dx + dy * dy; let t = l2 ? ((q.x - A.x) * dx + (q.y - A.y) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t)); const d = Math.hypot(q.x - (A.x + t * dx), q.y - (A.y + t * dy)); if (d < m) m = d; } return m; };
   function inkCancel() { if (!ink) return; const g = ink; ink = null; clearTimeout(g.holdT); cancelAnimationFrame(inkRaf); inkRaf = 0; if (g.el) g.el.remove(); if (g.erase && g.erased) paintInk(); }
   function inkDown(e) {
     const pen = e.pointerType === 'pen', touch = e.pointerType === 'touch'; if (pen) penAt = Date.now();
@@ -1095,7 +1104,7 @@
   }
   function inkAdd(e) {
     const q = pPoint(e, ink);
-    if (ink.erase) { const R = 14; const n = ink.keep.length; ink.keep = ink.keep.filter(st => { const a = ink.ab.get(st); return !(a && a.points.some(pt => Math.hypot(pt.x - q.x, pt.y - q.y) < R)); }); if (ink.keep.length !== n) { ink.erased = true; ink.svg.innerHTML = ink.keep.map(st => { const a = ink.ab.get(st); return a ? strokeSVG(a) : ''; }).join(''); } return; }
+    if (ink.erase) { const R = 14; const n = ink.keep.length; ink.keep = ink.keep.filter(st => { const a = ink.ab.get(st); return !(a && segDist(a.points, q) < R); }); if (ink.keep.length !== n) { ink.erased = true; ink.svg.innerHTML = ink.keep.map(st => { const a = ink.ab.get(st); return a ? strokeSVG(a) : ''; }).join(''); } return; }
     if (ink.snap) { ink.pts[1] = q; return; } const last = ink.pts[ink.pts.length - 1]; if (Math.hypot(q.x - last.x, q.y - last.y) < 1.4) return; ink.pts.push(q);
   }
   function inkMove(e) {
@@ -1121,6 +1130,7 @@
     }
     if (g.erase) { if (g.erased) commitStrokes(() => g.keep); return; }
     if (g.pts.length < 2) g.pts.push({ x: g.pts[0].x + 0.1, y: g.pts[0].y });
+    if (g.pts.length > 3) g.pts = simplifyPts(g.pts, 0.45);
     let st = { points: g.pts, size: S.ink.size, color: S.ink.color }; if (g.pts.length === 2) st.points = g.pts.map(q => ({ x: q.x, y: q.y }));
     try { const pp = g.p.isConnected ? g.p : $('#v-chart .paper'); const an = pp && anchorize(st, inkGeom(pp)); if (an) st = an; } catch (x) {}
     commitStrokes(s => (s.strokes || []).concat([st]));
