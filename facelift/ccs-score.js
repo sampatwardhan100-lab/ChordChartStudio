@@ -67,7 +67,7 @@
   const countOf = ref => entriesOf(ref).length;
   const ek = e => e.f + ':' + e.p;
   /* ---- reader overlay ---- */
-  const R = { on: false, ref: null, docs: {}, recs: {}, pages: [], at: 0, crop: true, ui: true, tok: 0, title: '', nav: null, half: false, hs: 0, pen: false, tool: 'pen', col: '#111111', ann: {}, annDirty: {}, views: [], linkMode: false, draft: null, pend: null };
+  const R = { on: false, ref: null, docs: {}, recs: {}, pages: [], at: 0, crop: true, ui: true, tok: 0, title: '', nav: null, half: false, hs: 0, pen: false, tool: 'pen', col: 'auto', ann: {}, annDirty: {}, views: [], linkMode: false, draft: null, pend: null };
   const dual = () => window.innerWidth >= 900 && window.innerWidth > window.innerHeight;
   function readerEl() { let el = $('#score'); if (!el) { el = document.createElement('div'); el.id = 'score'; document.body.appendChild(el); } return el; }
   async function loadFiles(entries) {
@@ -108,7 +108,7 @@
     (annOf(v)[v.p] || []).forEach(s => strokePath(g, v, s, cw, ch));
   }
   function strokePath(g, v, s, cw, ch) {
-    const pts = s.pts; if (!pts || pts.length < 2) return; g.save(); g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = s.c; g.globalAlpha = s.a || 1; g.lineWidth = Math.max(1, s.w * v.ov.width); g.beginPath();
+    const pts = s.pts; if (!pts || pts.length < 2) return; g.save(); g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = (!s.c || s.c === 'auto' || s.c === '#111111') ? (invOn() ? '#ffffff' : '#111111') : s.c; g.globalAlpha = s.a || 1; g.lineWidth = Math.max(1, s.w * v.ov.width); g.beginPath();
     for (let i = 0; i < pts.length; i += 2) { const x = (pts[i] - v.crop.x0) / cw * v.ov.width, y = (pts[i + 1] - v.crop.y0) / ch * v.ov.height; if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
     if (pts.length === 2) g.lineTo((pts[0] - v.crop.x0) / cw * v.ov.width + 0.1, (pts[1] - v.crop.y0) / ch * v.ov.height); g.stroke(); g.restore();
   }
@@ -117,7 +117,7 @@
   let drawing = null;
   document.addEventListener('pointerdown', e => {
     if (!R.on || !R.pen) return; const ov = e.target.closest && e.target.closest('.sc-ov'); if (!ov) return; const v = R.views.find(x => x && x.ov === ov); if (!v) return; if (e.pointerType === 'touch' && R.penSeen) return; if (e.pointerType === 'pen') R.penSeen = true;
-    e.preventDefault(); ov.setPointerCapture && ov.setPointerCapture(e.pointerId); const t = TOOLS[R.tool] || TOOLS.pen; drawing = { v, s: { c: R.tool === 'hi' ? (R.col === '#111111' ? '#ffd400' : R.col) : R.col, w: t.w * (e.pressure > 0 && e.pointerType === 'pen' ? 0.6 + e.pressure : 1), a: t.a, pts: [] } }; addPt(e);
+    e.preventDefault(); ov.setPointerCapture && ov.setPointerCapture(e.pointerId); const t = TOOLS[R.tool] || TOOLS.pen; drawing = { v, s: { c: R.tool === 'hi' ? ((R.col === 'auto' || R.col === '#111111') ? '#ffd400' : R.col) : R.col, w: t.w * (e.pressure > 0 && e.pointerType === 'pen' ? 0.6 + e.pressure : 1), a: t.a, pts: [] } }; addPt(e);
   }, true);
   function addPt(e) { const d = drawing; if (!d) return; const r = d.v.ov.getBoundingClientRect(), cw = d.v.crop.x1 - d.v.crop.x0, ch = d.v.crop.y1 - d.v.crop.y0; const nx = d.v.crop.x0 + Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * cw, ny = d.v.crop.y0 + Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) * ch; d.s.pts.push(+nx.toFixed(4), +ny.toFixed(4)); const g = d.v.ov.getContext('2d'); drawAnn(d.v); strokePath(g, d.v, d.s, cw, ch); }
   document.addEventListener('pointermove', e => { if (drawing) { e.preventDefault(); addPt(e); } }, { passive: false });
@@ -136,7 +136,7 @@
   function goEntry(f, p) { const ix = R.pages.findIndex(e => e.f === f && e.p === p); if (ix < 0) { toast('That page is not in this score'); return false; } R.at = ix; R.hs = ix * 2; paintReader(); return true; }
   function scBar() {
     const b = $('#scBar'); if (!b) return; const e = entryNow(); const bm = e && (R.recs[e.f].bookmarks || []).some(x => x.page === e.p + 1);
-    if (R.pen) { const C2 = ['#111111', '#d92d20', '#1d4ed8', '#16a34a']; b.innerHTML = '<button data-sc="pen"' + (R.tool === 'pen' ? ' class="on"' : '') + '>Pen</button><button data-sc="hi"' + (R.tool === 'hi' ? ' class="on"' : '') + '>Highlight</button>' + C2.map(c => '<button data-sc="col" data-c="' + c + '" class="dot' + (R.col === c ? ' on' : '') + '" style="--c:' + c + '" aria-label="Colour"></button>').join('') + '<button data-sc="undo">Undo</button><button data-sc="clr">Clear page</button><button data-sc="penoff" class="on">Done</button>'; return; }
+    if (R.pen) { const C2 = ['auto', '#d92d20', '#1d4ed8', '#16a34a']; b.innerHTML = '<button data-sc="pen"' + (R.tool === 'pen' ? ' class="on"' : '') + '>Pen</button><button data-sc="hi"' + (R.tool === 'hi' ? ' class="on"' : '') + '>Highlight</button>' + C2.map(c => '<button data-sc="col" data-c="' + c + '" class="dot' + (R.col === c ? ' on' : '') + '" style="--c:' + (c === 'auto' ? (invOn() ? '#ffffff' : '#111111') : c) + '" aria-label="' + (c === 'auto' ? 'Ink: black on light pages, white on inverted pages' : 'Colour') + '"></button>').join('') + '<button data-sc="undo">Undo</button><button data-sc="clr">Clear page</button><button data-sc="penoff" class="on">Done</button>'; return; }
     if (R.linkMode) { b.innerHTML = '<span class="sc-tip">Tap the spot on the page where the link should sit</span><button data-sc="linkoff" class="on">Cancel</button>'; return; }
     b.innerHTML = '<button data-sc="bm" class="' + (bm ? 'on' : '') + '">' + (bm ? '★ Marked' : '☆ Mark page') + '</button><button data-sc="marks">Bookmarks</button><button data-sc="penon">Mark up</button><button data-sc="linkon">Add link</button><button data-sc="half" class="' + (R.half ? 'on' : '') + '"' + (dual() ? ' disabled' : '') + '>Half-page turn</button><button data-sc="arr">Arrange pages</button><button data-sc="det">Details</button><button data-sc="inv"' + (invOn() ? ' class="on"' : '') + ' title="Light text on a dark page">Invert</button>';
   }
@@ -211,7 +211,7 @@
   }
   function closeReader() { R.on = false; R.pen = false; R.linkMode = false; R.tok++; const el = $('#score'); if (el) { el.className = 'score'; el.innerHTML = ''; } }
   document.addEventListener('click', e => {
-    const b = e.target.closest && e.target.closest('[data-sc]'); if (b) { const k = b.dataset.sc; if (k === 'close') closeReader(); else if (k === 'inv') { window.CCSSET.set('scInvert', invOn() ? '0' : '1'); applyInv(); scBar(); } else if (k === 'crop') { R.crop = !R.crop; paintReader(); } else if (k === 'open') { const s = S.cur && S.cur.song; if (s) openReader(s); }
+    const b = e.target.closest && e.target.closest('[data-sc]'); if (b) { const k = b.dataset.sc; if (k === 'close') closeReader(); else if (k === 'inv') { window.CCSSET.set('scInvert', invOn() ? '0' : '1'); applyInv(); scBar(); (R.views || []).forEach(v => { try { drawAnn(v); } catch (x) {} }); } else if (k === 'crop') { R.crop = !R.crop; paintReader(); } else if (k === 'open') { const s = S.cur && S.cur.song; if (s) openReader(s); }
       else if (!R.on) return;
       else if (k === 'link') { const l = linksOf(b.dataset.f)[+b.dataset.i]; if (l) goEntry(l.to.f, l.to.p); }
       else if (k === 'bm') { const en = entryNow(), rec = R.recs[en.f], a = rec.bookmarks = rec.bookmarks || [], i = a.findIndex(x => x.page === en.p + 1); if (i >= 0) a.splice(i, 1); else a.push({ page: en.p + 1, label: 'Page ' + (R.pages.indexOf(en) + 1) }); saveRec(en.f); scBar(); toast(i >= 0 ? 'Bookmark removed' : 'Page marked'); }

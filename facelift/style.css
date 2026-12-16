@@ -883,7 +883,8 @@ details.cdrop[open]>summary::after{transform:rotate(-90deg)}
 #inkbar .grip{width:24px;font-size:16px;cursor:grab;touch-action:none;opacity:.8}
 #inkbar .modebtn{width:auto;padding:0 9px;font-size:12px;font-weight:800;letter-spacing:.02em}
 #inkbar .modebtn.on{background:#7c3aed;box-shadow:none}
-#inkbar.moved{transform:none!important}
+#inkbar.moved{transform:none;will-change:transform}
+#inkbar.drag{transition:none!important}
 #inkbar.circ{width:50px;height:50px;padding:0;border-radius:50%;justify-content:center;background:var(--accent)}
 #inkbar.circ .circbtn{width:50px;height:50px;border-radius:50%;font-size:18px;touch-action:none}
 
@@ -945,3 +946,16 @@ body.sp-roomy .row{margin-bottom:22px}body.sp-roomy .bar{min-height:82px;padding
 .card.custom .itemrow{position:relative}
 .itemrow.dragging{opacity:.85;box-shadow:0 8px 24px rgba(0,0,0,.25);position:relative}
 .itemrow.dropat{outline:2px dashed var(--accent);outline-offset:-2px}
+
+#inkbar{gap:3px;padding:5px 6px;background:rgba(15,23,42,.94);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(148,163,184,.25);touch-action:none}
+#inkbar button{width:38px;height:38px;border-radius:11px}
+#inkbar button i.sw{width:18px;height:18px;border-radius:50%;box-shadow:0 0 0 2px rgba(148,163,184,.55)}
+#inkbar button.on i.sw{box-shadow:0 0 0 2px #fff}
+#inkbar.circ{width:52px;height:52px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+#inkbar .circbtn{width:52px;height:52px;border-radius:50%;touch-action:none;color:#fff}
+#inkbar .grip{touch-action:none;width:26px}
+.ink path,.ink polyline{vector-effect:none}
+.paper .ink{touch-action:none}
+#inkbar{flex-wrap:wrap;justify-content:center;max-width:calc(100% - 12px);width:max-content;row-gap:2px}
+#inkbar.circ{flex-wrap:nowrap;width:52px}
+@media (max-width:520px){#inkbar button{width:34px;height:34px}#inkbar .sep{display:none}#inkbar .modebtn{width:auto}}

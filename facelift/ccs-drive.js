@@ -36,7 +36,7 @@
     return new Promise((res, rej) => {
       const tc = window.google.accounts.oauth2.initTokenClient({
         client_id: CFG.clientId, scope: CFG.scope,
-        callback: r => { if (r && r.access_token) { D.tok = r.access_token; D.exp = Date.now() + (r.expires_in || 3600) * 1000; D.needs = false; res(D.tok); } else { D.needs = true; rej(new Error((r && (r.error_description || r.error)) || 'Google said no')); } },
+        callback: r => { if (r && r.access_token) { D.tok = r.access_token; D.exp = Date.now() + (r.expires_in || 3600) * 1000; D.needs = false; D.warned = false; D.silentFail = 0; { const x = document.getElementById('drvBar'); if (x) x.remove(); } res(D.tok); } else { D.needs = true; rej(new Error((r && (r.error_description || r.error)) || 'Google said no')); } },
         error_callback: e => { D.needs = true; rej(new Error((e && (e.message || e.type)) || 'Google sign-in was closed')); }
       });
       tc.requestAccessToken({ prompt: interactive ? '' : 'none' });
@@ -199,13 +199,13 @@
     try { await token(true); D.needs = false; D.warned = false; repaint(); toast('Google Drive reconnected'); syncAll(true); } catch (e) { toast('Could not reconnect: ' + (e && e.message || 'cancelled')); }
   }
   function drvBar() {
-    let el = document.getElementById('drvBar'); const show = !!(D.on && D.needs && uid());
+    let el = document.getElementById('drvBar'); const live = !!D.tok && Date.now() < D.exp - 30000; if (live) D.needs = false; const show = !!(D.on && D.needs && !live && uid());
     if (!show) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'drvBar'; el.innerHTML = '<span>Google Drive paused, sign-in expired.</span><button type="button">Reconnect</button>'; el.querySelector('button').addEventListener('click', reconnect); document.body.appendChild(el); }
   }
   setInterval(() => {
     drvBar();
-    if (document.visibilityState === 'visible' && ready() && !D.busy && D.tok && Date.now() > D.exp - 8 * 60000) token(false).catch(() => { D.needs = true; });
+    if (document.visibilityState === 'visible' && ready() && !D.busy && D.tok && Date.now() > D.exp - 8 * 60000 && Date.now() - (D.silentAt || 0) > 120000) { D.silentAt = Date.now(); token(false).catch(() => { if (Date.now() >= D.exp - 30000) D.needs = true; }); }
   }, 20000);
   /* delete a file's copy on Drive (to the Drive bin) and its sync records */
   async function removeRemote(rec) {

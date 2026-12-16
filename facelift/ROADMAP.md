@@ -157,3 +157,6 @@ App Bin (songs: on-device copy; score files: bin_ records), 3-way file delete (f
 
 ## 8Zc (shipped)
 Print/PDF time-signature markers; Library Size sort and drag "My order"; typing-box shortcut row; keypad panel hidden when a keyboard is detected (setting Auto/Always/On request); Settings groups reordered with a Files & storage group.
+
+## 8Zd (shipped)
+Pencil engine: path smoothing, coalesced events, rAF drawing, strokes saved without a full re-render, transform-based palette drag, Undo, closes on tab change; adaptive ink colour (white on dark skins, black on light, black in exports); score reader pen uses the same adaptive ink; Drive reconnect bar only when the sign-in has really expired.
