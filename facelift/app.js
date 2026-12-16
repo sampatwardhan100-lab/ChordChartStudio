@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.8Zd';
+  const VERSION = '12.0.0-alpha.8Ze';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -943,11 +943,23 @@
   const ADAPT = ['auto', '#000', '#000000', '#111827', '#111111', '#fff', '#ffffff', '#e5e7eb'];
   const inkCol = c => (!c || ADAPT.includes(String(c).toLowerCase())) ? (S.dark ? '#ffffff' : '#000000') : c;
   const INK_DARK = inkCol;
+  /* Apple Pencil: width follows pressure. Builds a filled outline around the centre line. */
+  const hasP = pts => pts.length > 2 && pts.some(q => q.p != null);
+  function varPath(pts, size) {
+    const n = pts.length; let r = pts.map(q => (size / 2) * (0.3 + 1.4 * (q.p == null ? 0.5 : q.p)));
+    for (let k = 0; k < 2; k++) r = r.map((v, i) => (r[Math.max(0, i - 1)] + 2 * v + r[Math.min(n - 1, i + 1)]) / 4);
+    const L = [], Rr = [];
+    for (let i = 0; i < n; i++) { const a0 = pts[Math.max(0, i - 1)], b0 = pts[Math.min(n - 1, i + 1)]; let dx = b0.x - a0.x, dy = b0.y - a0.y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; const nx = -dy, ny = dx; L.push({ x: pts[i].x + nx * r[i], y: pts[i].y + ny * r[i] }); Rr.push({ x: pts[i].x - nx * r[i], y: pts[i].y - ny * r[i] }); }
+    const side = (s, first) => { let d = ''; for (let i = 1; i < s.length - 1; i++) { const mx = (s[i].x + s[i + 1].x) / 2, my = (s[i].y + s[i + 1].y) / 2; d += 'Q' + s[i].x.toFixed(1) + ' ' + s[i].y.toFixed(1) + ' ' + mx.toFixed(1) + ' ' + my.toFixed(1); } return d + 'L' + s[s.length - 1].x.toFixed(1) + ' ' + s[s.length - 1].y.toFixed(1); };
+    const rr = Rr.slice().reverse(); let d = 'M' + L[0].x.toFixed(1) + ' ' + L[0].y.toFixed(1) + side(L) + 'A' + r[n - 1].toFixed(1) + ' ' + r[n - 1].toFixed(1) + ' 0 0 1 ' + rr[0].x.toFixed(1) + ' ' + rr[0].y.toFixed(1) + side(rr) + 'A' + r[0].toFixed(1) + ' ' + r[0].toFixed(1) + ' 0 0 1 ' + L[0].x.toFixed(1) + ' ' + L[0].y.toFixed(1) + 'Z';
+    return d;
+  }
   /* smooth curve through the points (midpoint quadratic) */
   const smoothD = pts => { if (!pts.length) return ''; let d = 'M' + pts[0].x + ' ' + pts[0].y; for (let i = 1; i < pts.length - 1; i++) { const mx = (pts[i].x + pts[i + 1].x) / 2, my = (pts[i].y + pts[i + 1].y) / 2; d += 'Q' + pts[i].x + ' ' + pts[i].y + ' ' + mx.toFixed(1) + ' ' + my.toFixed(1); } const l = pts[pts.length - 1]; return d + 'L' + l.x + ' ' + l.y; };
   function strokeSVG(st) {
     const col = inkCol(st.color); const pts = st.points || [];
     if (pts.length === 1) return '<circle cx="' + pts[0].x + '" cy="' + pts[0].y + '" r="' + ((st.size || 3) / 2) + '" fill="' + col + '"/>';
+    if (hasP(pts)) return '<path d="' + varPath(pts, st.size || 3) + '" fill="' + col + '" stroke="none"/>';
     return '<path d="' + smoothD(pts) + '" fill="none" stroke="' + col + '" stroke-width="' + (st.size || 3) + '" stroke-linecap="round" stroke-linejoin="round"/>';
   }
   function paintInk() {
@@ -966,7 +978,7 @@
     b.innerHTML = '<button class="grip" data-ink="grip" aria-label="Drag to move the pencil tools"><svg width="14" height="20" viewBox="0 0 14 20" aria-hidden="true"><g fill="currentColor"><circle cx="4" cy="4" r="1.6"/><circle cx="10" cy="4" r="1.6"/><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="4" cy="16" r="1.6"/><circle cx="10" cy="16" r="1.6"/></g></svg></button><button class="modebtn' + (S.ink.mode === 'type' ? ' on' : '') + '" data-ink="mode" aria-label="Pencil mode: ' + (S.ink.mode === 'type' ? 'Write to type' : 'Draw') + '" title="Draw: the pencil draws on the page. Type: the pencil writes into text boxes.">' + (S.ink.mode === 'type' ? 'Type' : 'Draw') + '</button><span class="sep"></span>' +
       [[2, 4], [4, 8], [8, 13]].map(z => '<button data-ink="size" data-iv="' + z[0] + '" class="' + (S.ink.size === z[0] ? 'on' : '') + '" aria-label="Pen size ' + z[0] + '"><i style="width:' + z[1] + 'px;height:' + z[1] + 'px"></i></button>').join('') + '<span class="sep"></span>' +
       C2.map(c => '<button data-ink="color" data-iv="' + c + '" class="' + (S.ink.color === c && !S.ink.erase ? 'on' : '') + '" aria-label="' + (c === 'auto' ? 'Ink (white on dark, black on light)' : 'Colour') + '"><i class="sw' + (c === 'auto' ? ' auto' : '') + '" style="background:' + inkCol(c) + '"></i></button>').join('') + '<span class="sep"></span>' +
-      '<button data-ink="erase" class="' + (S.ink.erase ? 'on' : '') + '" aria-label="Eraser">' + ico('<path d="M20 20H9l-5-5a2 2 0 0 1 0-3l8-8a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3L11 20"/><path d="M7 12l6 6"/>') + '</button><button data-ink="undo" aria-label="Undo last mark">' + ico('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>') + '</button><button data-ink="clear" aria-label="Clear all marks">' + ico('<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>') + '</button><button data-ink="finger" class="' + (S.ink.on ? 'on' : '') + '" aria-label="Draw with finger or mouse" title="Draw with finger or mouse">' + ico('<path d="M9 11V5a2 2 0 0 1 4 0v6"/><path d="M13 10a2 2 0 0 1 4 0v3a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-3l-2-4a2 2 0 0 1 3-2l1 1"/>') + '</button><button data-ink="min" aria-label="Shrink to a dot">–</button><button data-ink="hide" aria-label="Turn the pencil off">✕</button>';
+      '<button data-ink="erase" class="' + (S.ink.erase ? 'on' : '') + '" aria-label="Eraser">' + ico('<path d="M20 20H9l-5-5a2 2 0 0 1 0-3l8-8a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3L11 20"/><path d="M7 12l6 6"/>') + '</button><button data-ink="undo" aria-label="Undo">' + ico('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>') + '</button><button data-ink="redo" aria-label="Redo">' + ico('<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>') + '</button><button data-ink="clear" aria-label="Clear all marks">' + ico('<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>') + '</button><button data-ink="finger" class="' + (S.ink.on ? 'on' : '') + '" aria-label="Draw with finger or mouse" title="Draw with finger or mouse">' + ico('<path d="M9 11V5a2 2 0 0 1 4 0v6"/><path d="M13 10a2 2 0 0 1 4 0v3a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-3l-2-4a2 2 0 0 1 3-2l1 1"/>') + '</button><button data-ink="min" aria-label="Shrink to a dot">–</button><button data-ink="hide" aria-label="Turn the pencil off">✕</button>';
     applyInkPos();
   }
   /* movable palette: position kept as fractions of the work area */
@@ -997,7 +1009,7 @@
   document.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') { clearTimeout(scribT); lockFields(false); } }, true);
   let ink = null, penTapAt = 0, inkRaf = 0;
   const inPaper = e => { const p = e.target.closest && e.target.closest('.paper'); return p && !(e.target.closest('button')); };
-  const pPoint = (e, g) => ({ x: +((e.clientX - g.r.left) / g.r.width * 800).toFixed(1), y: +((e.clientY - g.r.top) / g.r.width * 800).toFixed(1) });
+  const pPoint = (e, g) => { const q = { x: +((e.clientX - g.r.left) / g.r.width * 800).toFixed(1), y: +((e.clientY - g.r.top) / g.r.width * 800).toFixed(1) }; if (g.pen && e.pressure > 0) q.p = +e.pressure.toFixed(2); return q; };
   /* save strokes without redrawing the whole chart: only the ink layer is repainted */
   function commitStrokes(fn) {
     const c = S.cur; if (!c || !c.song || !canEdit()) return false; const before = JSON.stringify(c.song); const next = JSON.parse(before); next.strokes = fn(next) || []; if (!next.strokes.length) delete next.strokes;
@@ -1010,23 +1022,24 @@
     const erase = S.ink.erase || (pen && (e.buttons & 32)); if (pen && !S.ink.seen) { S.ink.seen = true; paintInkbar(); }
     ink = { p, svg, r: p.getBoundingClientRect(), pts: [], erase, x0: e.clientX, y0: e.clientY, moved: 0, pen, id: e.pointerId, erased: false, el: null, started: false, keep: null };
     ink.pts.push(pPoint(e, ink));
-    if (!erase) { const el = document.createElementNS('http://www.w3.org/2000/svg', 'path'); el.setAttribute('fill', 'none'); el.setAttribute('stroke', inkCol(S.ink.color)); el.setAttribute('stroke-width', S.ink.size); el.setAttribute('stroke-linecap', 'round'); el.setAttribute('stroke-linejoin', 'round'); svg.appendChild(el); ink.el = el; }
+    if (!erase) { const el = document.createElementNS('http://www.w3.org/2000/svg', 'path'); el.setAttribute('fill', 'none'); el.setAttribute('stroke', inkCol(S.ink.color)); el.setAttribute('stroke-width', S.ink.size); el.setAttribute('stroke-linecap', 'round'); el.setAttribute('stroke-linejoin', 'round'); if (pen) { el.setAttribute('fill', inkCol(S.ink.color)); el.setAttribute('stroke', 'none'); } svg.appendChild(el); ink.el = el; }
     else ink.keep = (S.cur.song.strokes || []).slice();
   }
   function inkAdd(e) {
     const q = pPoint(e, ink);
     if (ink.erase) { const R = 14; const n = ink.keep.length; ink.keep = ink.keep.filter(st => !(st.points || []).some(pt => Math.hypot(pt.x - q.x, pt.y - q.y) < R)); if (ink.keep.length !== n) { ink.erased = true; ink.svg.innerHTML = ink.keep.map(strokeSVG).join(''); } return; }
-    const last = ink.pts[ink.pts.length - 1]; if (Math.hypot(q.x - last.x, q.y - last.y) < 1.4) return; ink.pts.push(q);
+    if (ink.snap) { ink.pts[1] = q; return; } const last = ink.pts[ink.pts.length - 1]; if (Math.hypot(q.x - last.x, q.y - last.y) < 1.4) return; ink.pts.push(q);
   }
   function inkMove(e) {
     if (!ink || e.pointerId !== ink.id) return;
     ink.moved = Math.max(ink.moved, Math.hypot(e.clientX - ink.x0, e.clientY - ink.y0)); if (ink.moved < 3) return;
+    clearTimeout(ink.holdT); ink.holdT = (ink.erase || ink.snap) ? 0 : setTimeout(() => { if (!ink || ink.erase || ink.pts.length < 3) return; const a0 = ink.pts[0], b0 = ink.pts[ink.pts.length - 1]; if (Math.hypot(b0.x - a0.x, b0.y - a0.y) < 30) return; ink.snap = true; ink.pts = [a0, b0]; ink.el.setAttribute('d', 'M' + a0.x + ' ' + a0.y + 'L' + b0.x + ' ' + b0.y); ink.el.setAttribute('fill', 'none'); ink.el.setAttribute('stroke', inkCol(S.ink.color)); ink.el.setAttribute('stroke-width', S.ink.size); ink.pen = false; try { navigator.vibrate && navigator.vibrate(8); } catch (x) {} }, 550);
     const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : null; (evs && evs.length ? evs : [e]).forEach(ev => inkAdd(ev));
-    if (ink.el && !inkRaf) inkRaf = requestAnimationFrame(() => { inkRaf = 0; if (ink && ink.el) ink.el.setAttribute('d', smoothD(ink.pts)); });
+    if (ink.el && !inkRaf) inkRaf = requestAnimationFrame(() => { inkRaf = 0; if (ink && ink.el) ink.el.setAttribute('d', ink.pen && ink.pts.length > 2 ? varPath(ink.pts, S.ink.size) : smoothD(ink.pts)); });
     e.cancelable && e.preventDefault();
   }
   function inkUp(e) {
-    if (!ink || e.pointerId !== ink.id) return; const g = ink; ink = null; cancelAnimationFrame(inkRaf); inkRaf = 0;
+    if (!ink || e.pointerId !== ink.id) return; const g = ink; clearTimeout(g.holdT); ink = null; cancelAnimationFrame(inkRaf); inkRaf = 0;
     if (g.moved < 3) {
       if (g.el) g.el.remove();
       if (g.pen) { penTapAt = Date.now(); const under = document.elementFromPoint(e.clientX, e.clientY); const bar = under && under.closest('.bar'); if (bar) { const sl = under.closest('.slot'); setSel(bar.dataset.bid, sl ? +sl.dataset.slot : 0); } }
@@ -1034,7 +1047,7 @@
     }
     if (g.erase) { if (g.erased) commitStrokes(() => g.keep); return; }
     if (g.pts.length < 2) g.pts.push({ x: g.pts[0].x + 0.1, y: g.pts[0].y });
-    const st = { points: g.pts, size: S.ink.size, color: S.ink.color };
+    const st = { points: g.pts, size: S.ink.size, color: S.ink.color }; if (g.pts.length === 2) st.points = g.pts.map(q => ({ x: q.x, y: q.y }));
     commitStrokes(s => (s.strokes || []).concat([st]));
   }
   function bindInk() {
@@ -1222,7 +1235,7 @@
       else if (d.ink === 'size') S.ink.size = +d.iv; else if (d.ink === 'color') { S.ink.color = d.iv; S.ink.erase = false; } else if (d.ink === 'erase') S.ink.erase = !S.ink.erase;
       else if (d.ink === 'clear') { if ((S.cur && S.cur.song && S.cur.song.strokes || []).length && confirm('Clear all pencil marks on this chart?')) commitStrokes(() => []); }
       else if (d.ink === 'finger') { S.ink.on = !S.ink.on; render(); toast(S.ink.on ? 'Drawing with finger or mouse on' : 'Finger drawing off'); }
-      else if (d.ink === 'undo') { const c = S.cur; if (c && c.song && (c.song.strokes || []).length) { commitStrokes(s => s.strokes.slice(0, -1)); } }
+      else if (d.ink === 'undo') { undo(); } else if (d.ink === 'redo') { redo(); }
       else if (d.ink === 'hide') { S.ink.on = false; S.ink.seen = false; render(); }
       paintInkbar(); return;
     }

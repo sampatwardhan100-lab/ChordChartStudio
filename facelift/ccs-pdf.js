@@ -164,9 +164,11 @@
     const span = ext.map(m => Math.max(1, m - MT)), tot = span.reduce((a, b) => a + b, 0); let maxY = 0; strokes.forEach(s => s.points.forEach(q => { if (q.y > maxY) maxY = q.y; })); const H = Math.max(paperH || 0, maxY + 20, 100);
     const k = PW / 800;
     strokes.forEach(s => {
-      let cur = null, curPage = -1; const col = darken(s.color), w = Math.max(0.6, (s.size || 3) * k);
+      let cur = null, curPage = -1; const col = darken(s.color), w = Math.max(0.6, (s.size || 3) * k), vary = s.points.some(q => q.p != null) && s.points.length > 2; let prev = null, prevP = -1;
       s.points.forEach(q => { let d = Math.max(0, Math.min(1, q.y / H)) * tot, pi = 0; while (pi < pages.length - 1 && d > span[pi]) { d -= span[pi]; pi++; }
-        const pt = { x: q.x * k, y: MT + d }; if (pi !== curPage) { cur = { t: 'stroke', pts: [], w, col }; pages[pi].push(cur); curPage = pi; } cur.pts.push(pt); });
+        const pt = { x: q.x * k, y: MT + d };
+        if (vary) { /* pressure: short segments with their own width */ const f = 0.3 + 1.4 * (q.p == null ? 0.5 : q.p); if (prev && prevP === pi) pages[pi].push({ t: 'stroke', pts: [prev.pt, pt], w: Math.max(0.5, w * (prev.f + f) / 2), col }); prev = { pt, f }; prevP = pi; return; }
+        if (pi !== curPage) { cur = { t: 'stroke', pts: [], w, col }; pages[pi].push(cur); curPage = pi; } cur.pts.push(pt); });
     });
     return pages;
   }
