@@ -830,6 +830,7 @@
     const stage = $('#gstage'); const pg = G.pages[G.page] || []; G.startBlock = pg[0] || 0;
     stage.innerHTML = G.err ? '<div class="gerr">' + esc(G.err) + '</div>' : pg.map(i => '<div class="gb">' + G.blocks[i] + '</div>').join('');
     if (G.song && G.song.pdfRef && F.score && !G.err) paintGigScore(stage, G.song);
+    else if (G.song && !G.err) setTimeout(() => { try { if (F.inkOverlay && $('#gstage') === stage) F.inkOverlay(stage, G.song, G.theme === 'dark'); } catch (x) {} }, 90);
     const s = G.song; const total = G.pages.length || 1; const sl = G.sl;
     $('#gtitle').textContent = s ? (s.title || 'Untitled') : (sl && sl.items[G.idx] ? sl.items[G.idx].title : '');
     $('#gpage').textContent = (G.page + 1) + ' / ' + total;
@@ -1013,9 +1014,11 @@
   /* pencil notes in PDF / JPG / print: on by default, can be left out */
   const inkOn = () => { try { return localStorage.getItem('ccs_exink') !== '0'; } catch (e) { return true; } };
   function withInk(pages, song) {
-    if (!inkOn() || !song || !(song.strokes || []).length || !window.CCSPDF.addInk) return pages;
+    /* strokes tied to bars are placed by the layout itself; only notes saved by older versions (plain screen positions) are stretched over the pages here */
+    const old = (song && song.strokes || []).filter(s => s && !s.a);
+    if (!inkOn() || !old.length || !window.CCSPDF.addInk) return pages;
     let H = 0; try { const p = document.querySelector('#v-chart .paper'); if (p && F.S.cur && F.S.cur.song && (F.S.cur.song.strokes || []).length === (song.strokes || []).length) { const r = p.getBoundingClientRect(); if (r.width) H = r.height / r.width * 800; } } catch (e) {}
-    return window.CCSPDF.addInk(pages, song.strokes, H);
+    return window.CCSPDF.addInk(pages, old, H);
   }
   F.withInk = withInk; F.exInkOn = inkOn;
   async function ioAct(k) {
@@ -1108,7 +1111,7 @@
     else { saveBlob(file.name, file, file.type); toast('Saved ' + file.name); }
   }
   // what exports, print and thumbnails use: the chosen chart style, paper size, bar numbers and the View options in effect
-  F.pdfOpts = () => { const st = window.CCSSET.get(); let note = ''; try { const m = /<span>Showing: ([^<]*)<\/span>/.exec(F.vwNote ? F.vwNote() : ''); if (m) note = 'Showing: ' + m[1].replace(/&middot;|&amp;/g, ' ').trim(); } catch (e) {} return { getChord: F.vwChord, style: st.style, paper: st.paper, barNums: st.barNums, notes: note ? [note] : [] }; };
+  F.pdfOpts = () => { const st = window.CCSSET.get(); let note = ''; try { const m = /<span>Showing: ([^<]*)<\/span>/.exec(F.vwNote ? F.vwNote() : ''); if (m) note = 'Showing: ' + m[1].replace(/&middot;|&amp;/g, ' ').trim(); } catch (e) {} return { getChord: F.vwChord, style: st.style, paper: st.paper, barNums: st.barNums, notes: note ? [note] : [], ink: inkOn() }; };
 
   /* ------------------------------------------------- settings page (You tab) */
   function stylePreview(k) {

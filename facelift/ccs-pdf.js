@@ -11,34 +11,53 @@
     let b = String(raw || ''), mods = ''; MODS.forEach(m => { if (b.indexOf(m) >= 0) { b = b.replace(m, ''); mods += m; } }); if (b.indexOf('.') >= 0) { b = b.replace('.', ''); mods += '.'; }
     return { base: b, mods };
   }
+  /* one handwritten stroke as drawing ops; strokes recorded with Apple Pencil pressure become short segments of varying width */
+  function pushInk(ops, st, map, wpx) {
+    const src = st.points, pts = src.map(map), col = darken(st.color), vary = src.length > 2 && src.some(q => q.p != null);
+    if (vary) { const f = q => 0.3 + 1.4 * (q.p == null ? 0.5 : q.p); for (let i = 1; i < pts.length; i++) ops.push({ t: 'stroke', pts: [pts[i - 1], pts[i]], w: Math.max(0.5, wpx * (f(src[i - 1]) + f(src[i])) / 2), col }); }
+    else ops.push({ t: 'stroke', pts, w: Math.max(0.6, wpx), col });
+  }
   // opts: { getChord(raw) -> display string, meta: string[] }
   function layout(song, opts) {
     opts = opts || {}; const gc = opts.getChord || (x => x); const pages = []; let ops, y; const style = opts.style || 'open', letter = opts.paper === 'letter', PW = 595 + (letter ? 17 : 0), PH = letter ? 792 : 842; pages.pw = PW; pages.ph = PH; let barNo = 0;
-    let tieCarry = false; const newPage = () => { ops = []; pages.push(ops); y = MT; tieCarry = false; };
+    let tieCarry = false; let lastBot = MT - 20; const newPage = () => { ops = []; pages.push(ops); y = MT; tieCarry = false; lastBot = MT - 20; };
     const T = (x, yy, s, sz, o) => ops.push(Object.assign({ t: 'text', x, y: yy, s: String(s), sz }, o || {}));
     const L = (x1, y1, x2, y2, w) => ops.push({ t: 'line', x1, y1, x2, y2, w: w || 1 });
     const D = (x, yy, r) => ops.push({ t: 'dot', x, y: yy, r: r || 1.6 });
     const RR = (x, yy, w, h, r, fill) => ops.push({ t: 'rrect', x, y: yy, w, h, r, fill });
     const W = PW - 2 * MX;
+    /* handwriting that is tied to a bar or a line (see the pencil in app.js): drawn here so it follows the music on every page size */
+    const anch = opts.ink === false ? [] : (song.strokes || []).filter(s => s && s.a && s.points && s.points.length), byBar = new Map(), byLine = new Map();
+    if (anch.length) { const barLine = new Map(); (song.sections || []).forEach(sc => (sc.lines || []).forEach(l => l.forEach(b => barLine.set(b.bid, l)))); const add = (m, k, s) => { if (!m.has(k)) m.set(k, []); m.get(k).push(s); }; anch.forEach(s => { if (s.a.k === 'b') { if (barLine.has(s.a.b)) add(byBar, s.a.b, s); } else { const l = barLine.get(s.a.b); if (l) add(byLine, l, s); } }); }
+    const MAXHH = (PH - MB - MT) / 2 - 30;
+    const inkLine = (line, bw) => {
+      const r = { hh: ROW / 2 - 6, upN: 0, dnN: 0, bars: [], free: [] }; if (!anch.length) return r; let mn = 0, mx = 0;
+      line.forEach((b, i) => (byBar.get(b.bid) || []).forEach(s => { r.bars.push({ s, i }); const hw = (s.size || 3) * bw / s.a.w / 2; s.points.forEach(q => { mn = Math.min(mn, q.y * bw - hw); mx = Math.max(mx, q.y * bw + hw); }); }));
+      r.hh = Math.min(MAXHH, Math.max(r.hh, -mn + 2, mx + 2));
+      (byLine.get(line) || []).forEach(s => { r.free.push(s); const hw = (s.size || 3) * W / s.a.w / 2; s.points.forEach(q => { const yy = q.y * W; if (s.a.e === 't') r.upN = Math.max(r.upN, hw - yy); else r.dnN = Math.max(r.dnN, yy + hw); }); });
+      r.dnN = Math.min(r.dnN, MAXHH);
+      return r;
+    };
     newPage();
     T(PW / 2, y + 18, String(song.title || 'Untitled'), 22, { bold: 1, align: 'c' }); y += 30;
     if (song.artist) { T(PW / 2, y + 10, String(song.artist), 12, { align: 'c', gray: 1 }); y += 18; }
     const meta = [song.key && ('Key ' + song.key), song.tempo && (song.tempo + ' BPM'), song.timeSignature, Number(song.capo) ? 'Capo ' + song.capo : ''].filter(Boolean).join('   ·   ');
     if (meta) { T(PW / 2, y + 10, meta, 10, { align: 'c', gray: 1 }); y += 16; }
     (opts.notes || []).forEach(n => { T(PW / 2, y + 9, n, 9, { align: 'c', gray: 1, ital: 1 }); y += 13; });
-    y += 14;
+    y += 14; lastBot = y - 10;
     const bpl = Math.max(2, Math.min(8, Number(song.barsPerLine) || 4));
     /* time signature markers: shown on the first bar and wherever the meter changes (same rule as the screen) */
     const tsShow = new Map(); { let cur = String(song.timeSignature || '4/4'), first = true; (song.sections || []).forEach(sc => (sc.lines || []).forEach(l => l.forEach(b => { let show = false; if (b.timeSignature && b.timeSignature !== cur) { cur = String(b.timeSignature); show = true; } if (first) { show = true; first = false; } if (show) tsShow.set(b, cur); }))); }
     (song.sections || []).forEach(sec => {
       const sb = sec.lines && sec.lines[0] && sec.lines[0][0] && sec.lines[0][0].pageBreak;
       if ((sb && y > MT + 20) || y + 16 + ROW > PH - MB) newPage();
-      T(MX, y + 11, String(sec.name || 'Section').toUpperCase(), 10, { bold: 1 }); y += 20;
+      T(MX, y + 11, String(sec.name || 'Section').toUpperCase(), 10, { bold: 1 }); y += 20; lastBot = y - 7;
       (sec.lines || []).forEach((line, li) => {
         if (!line.length) return;
         const brk = li > 0 && line[0] && line[0].pageBreak;
-        if ((brk && y > MT + 20) || y + ROW > PH - MB) { newPage(); if (li > 0 || brk) { T(MX, y + 9, String(sec.name || '').toUpperCase() + ' (cont.)', 8, { gray: 1 }); y += 14; } }
-        const n = Math.max(line.length, bpl), bw = W / n, top = y + 6, bot = y + ROW - 6; let tie = null; const arc = (x1, x2, yy) => { const d = Math.max(3, Math.min(7, (x2 - x1) / 5)); let px = x1, py = yy; for (let s = 1; s <= 12; s++) { const t = s / 12, nx2 = x1 + (x2 - x1) * t, ny = yy + d * Math.sin(Math.PI * t); L(px, py, nx2, ny, 0.9); px = nx2; py = ny; } };
+        const n = Math.max(line.length, bpl), bw = W / n, ik = inkLine(line, bw), rowH = 2 * ik.hh + 12; let up = Math.max(0, lastBot + ik.upN - (y + 6)), dn = Math.max(0, ik.dnN - 12);
+        if ((brk && y > MT + 20) || y + up + rowH + dn > PH - MB) { newPage(); up = Math.max(0, lastBot + ik.upN - (y + 6)); if (li > 0 || brk) { T(MX, y + 9, String(sec.name || '').toUpperCase() + ' (cont.)', 8, { gray: 1 }); y += 14; lastBot = y - 4; up = Math.max(0, lastBot + ik.upN - (y + 6)); } }
+        y += up; const top = y + 6, bot = y + rowH - 6; let tie = null; const arc = (x1, x2, yy) => { const d = Math.max(3, Math.min(7, (x2 - x1) / 5)); let px = x1, py = yy; for (let s = 1; s <= 12; s++) { const t = s / 12, nx2 = x1 + (x2 - x1) * t, ny = yy + d * Math.sin(Math.PI * t); L(px, py, nx2, ny, 0.9); px = nx2; py = ny; } };
         if (style === 'table') { L(MX, top, MX + bw * line.length, top, 1.4); L(MX, bot, MX + bw * line.length, bot, 1.4); }
         if (style === 'cards') line.forEach((bar, i) => RR(MX + i * bw + 1.5, top, bw - 3, bot - top, 7, 0.945));
         line.forEach((bar, i) => {
@@ -72,7 +91,9 @@
           });
         });
         if (tie) { arc(tie.x, tie.x + 22, tie.y); tieCarry = true; } else tieCarry = false;
-        y += ROW;
+        ik.bars.forEach(o => { const bx = MX + o.i * bw, my = (top + bot) / 2; pushInk(ops, o.s, q => ({ x: bx + q.x * bw, y: my + q.y * bw }), (o.s.size || 3) * bw / o.s.a.w); });
+        ik.free.forEach(s => { const ey = s.a.e === 't' ? top : bot; pushInk(ops, s, q => ({ x: MX + q.x * W, y: ey + q.y * W }), (s.size || 3) * W / s.a.w); });
+        y += rowH + dn; lastBot = y - 6;
       });
       y += 10;
     });

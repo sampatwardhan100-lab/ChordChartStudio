@@ -163,3 +163,9 @@ Pencil engine: path smoothing, coalesced events, rAF drawing, strokes saved with
 
 ## 8Ze (shipped)
 Pressure-sensitive strokes (filled outline on screen, segmented widths in exports), hold-to-straighten, Redo button.
+
+## 8Zf (shipped)
+- Ink colour was always black on real devices because the app never worked out the page was dark: it now reads the real paper colour (skins included) and watches theme changes. Black, white and "auto" ink are one adaptive ink; coloured ink stays as chosen. Exports print everything dark.
+- Notes are anchored: bar-tied strokes (bar id, position as fractions of the bar) and free notes (nearest line, top or bottom edge). Screen, Gig mode, PDF, JPG and print use the same anchors; the PDF layout makes rows taller and reserves space so handwriting never collides. Strokes from older versions are tied to their bars automatically once the page settles; exports still place un-migrated ones proportionally.
+- Palm and thumb protection: taps while the pencil is on are swallowed, a palm touching soon after the Apple Pencil is ignored, two fingers scroll, controls still work, the keypad and selection are closed when drawing starts.
+- Blank space below the chart while the pencil is on, for handwritten notes.

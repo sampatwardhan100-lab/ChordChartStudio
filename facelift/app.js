@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.8Ze';
+  const VERSION = '12.0.0-alpha.8Zf';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -943,6 +943,15 @@
   const ADAPT = ['auto', '#000', '#000000', '#111827', '#111111', '#fff', '#ffffff', '#e5e7eb'];
   const inkCol = c => (!c || ADAPT.includes(String(c).toLowerCase())) ? (S.dark ? '#ffffff' : '#000000') : c;
   const INK_DARK = inkCol;
+  /* Skins can make the page dark or light whatever the "theme" says, so ink looks at the real paper colour. */
+  function paperDark() {
+    let d = document.body.classList.contains('dark');
+    try { const p = document.querySelector('#v-chart .paper'); const m = p && /rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s\/]+([\d.]+))?/.exec(getComputedStyle(p).backgroundColor); if (m && (m[4] == null || +m[4] > 0.5)) d = (0.299 * m[1] + 0.587 * m[2] + 0.114 * m[3]) / 255 < 0.5; } catch (e) {}
+    return d;
+  }
+  S.dark = paperDark();
+  let darkT = 0; const themeWatch = () => { clearTimeout(darkT); darkT = setTimeout(() => { const d = paperDark(); if (d !== S.dark) { S.dark = d; paintInk(); paintInkbar(); } }, 40); };
+  try { const mo = new MutationObserver(themeWatch); mo.observe(document.body, { attributes: true, attributeFilter: ['class'] }); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin', 'class', 'style'] }); } catch (e) {}
   /* Apple Pencil: width follows pressure. Builds a filled outline around the centre line. */
   const hasP = pts => pts.length > 2 && pts.some(q => q.p != null);
   function varPath(pts, size) {
@@ -962,14 +971,60 @@
     if (hasP(pts)) return '<path d="' + varPath(pts, st.size || 3) + '" fill="' + col + '" stroke="none"/>';
     return '<path d="' + smoothD(pts) + '" fill="none" stroke="' + col + '" stroke-width="' + (st.size || 3) + '" stroke-linecap="round" stroke-linejoin="round"/>';
   }
+  /* ---- notes follow the music, not the screen ----
+     Every stroke is saved relative to the bar it was drawn in (or, for a free note in the margin, relative to the nearest line),
+     so it lands in the same place on any screen size, in Gig mode and in the PDF / JPG / print, which lay the page out differently. */
+  const r4 = v => Math.round(v * 10000) / 10000;
+  function inkGeom(p) {
+    const pr = p.getBoundingClientRect(), u = 800 / (pr.width || 800);
+    const U = r => ({ l: (r.left - pr.left) * u, t: (r.top - pr.top) * u, w: r.width * u, h: r.height * u });
+    const bars = {}, rowOf = {}, rows = [];
+    p.querySelectorAll('.row').forEach(row => { const g = U(row.getBoundingClientRect()); g.r = g.l + g.w; g.b = g.t + g.h; g.bars = []; row.querySelectorAll(':scope > .bar').forEach(b => { const q = U(b.getBoundingClientRect()); q.r = q.l + q.w; q.b = q.t + q.h; q.bid = b.dataset.bid; bars[q.bid] = q; rowOf[q.bid] = g; g.bars.push(q); }); if (g.bars.length) rows.push(g); });
+    const c = rows.length ? { l: Math.min.apply(null, rows.map(r => r.l)), w: Math.max.apply(null, rows.map(r => r.w)) } : { l: 0, w: 800 };
+    return { pr, u, bars, rowOf, rows, c };
+  }
+  function anchorize(st, g) {
+    const pts = st.points || []; if (!pts.length || !g.rows.length) return null;
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; pts.forEach(q => { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); });
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; let bar = null;
+    for (const r of g.rows) for (const b of r.bars) if (cx >= b.l && cx < b.r && cy >= b.t && cy < b.b) bar = b;
+    const o = { size: st.size, color: st.color }, mk = (q, nx, ny) => { const n = { x: r4(nx), y: r4(ny) }; if (q.p != null) n.p = q.p; return n; };
+    if (bar) { o.a = { k: 'b', b: bar.bid, w: r4(bar.w) }; o.points = pts.map(q => mk(q, (q.x - bar.l) / bar.w, (q.y - bar.t - bar.h / 2) / bar.w)); return o; }
+    let row = null, bd = 1e9; for (const r of g.rows) { const d = cy < r.t ? r.t - cy : cy > r.b ? cy - r.b : 0; if (d < bd) { bd = d; row = r; } }
+    if (!row) return null;
+    let nb = row.bars[0], nd = 1e9; row.bars.forEach(b => { const d = cx < b.l ? b.l - cx : cx > b.r ? cx - b.r : 0; if (d < nd) { nd = d; nb = b; } });
+    const e = cy < row.t + row.h / 2 ? 't' : 'b', ey = e === 't' ? row.t : row.b;
+    o.a = { k: 'f', b: nb.bid, e, w: r4(g.c.w) }; o.points = pts.map(q => mk(q, (q.x - g.c.l) / g.c.w, (q.y - ey) / g.c.w)); return o;
+  }
+  function resolveStroke(st, g) {
+    const a = st.a; if (!a) return st; const pts = st.points || [], sz = st.size || 3;
+    if (a.k === 'b') { const b = g.bars[a.b]; if (!b) return null; const sc = b.w / (a.w || b.w), cy = b.t + b.h / 2; return { size: sz * sc, color: st.color, points: pts.map(q => ({ x: b.l + q.x * b.w, y: cy + q.y * b.w, p: q.p })) }; }
+    const r = g.rowOf[a.b]; if (!r) return null; const sc = g.c.w / (a.w || g.c.w), ey = a.e === 't' ? r.t : r.b;
+    return { size: sz * sc, color: st.color, points: pts.map(q => ({ x: g.c.l + q.x * g.c.w, y: ey + q.y * g.c.w, p: q.p })) };
+  }
+  /* strokes from older versions were saved as screen positions: once the page has settled they are tied to their bars */
+  let inkMigT = 0, inkRO = null, inkROel = null, inkROraf = 0;
+  function inkMigrate(song, p) {
+    const w0 = p.getBoundingClientRect().width; clearTimeout(inkMigT);
+    inkMigT = setTimeout(() => {
+      if (S.view !== 'chart' || !S.cur || S.cur.song !== song || ink) return; const p2 = $('#v-chart .paper'); if (!p2 || Math.abs(p2.getBoundingClientRect().width - w0) > 1) return;
+      const g = inkGeom(p2); if (!g.rows.length) return; const list = song.strokes || []; if (!list.some(s => !s.a)) return; let ch = false;
+      const out = list.map(s => { if (s.a) return s; const n = anchorize(s, g); if (n) { ch = true; return n; } return s; });
+      if (ch) { song.strokes = out; if (canEdit()) edited(); paintInk(); }
+    }, 700);
+  }
   function paintInk() {
     const p = $('#v-chart .paper'), svg = p && $('.ink', p); if (!svg) return; const r = p.getBoundingClientRect(); if (!r.width) return;
+    S.dark = paperDark();
+    if (window.ResizeObserver && inkROel !== p) { try { if (!inkRO) inkRO = new ResizeObserver(() => { cancelAnimationFrame(inkROraf); inkROraf = requestAnimationFrame(() => { if (!ink) paintInk(); }); }); else inkRO.disconnect(); inkRO.observe(p); inkROel = p; } catch (e) {} }
     svg.setAttribute('viewBox', '0 0 800 ' + (r.height / r.width * 800).toFixed(1));
-    const strokes = (S.cur && S.cur.song && S.cur.song.strokes) || []; svg.innerHTML = strokes.map(strokeSVG).join('');
+    const song = S.cur && S.cur.song, strokes = (song && song.strokes) || []; if (!strokes.length) { svg.innerHTML = ''; return; }
+    const g = inkGeom(p); svg.innerHTML = strokes.map(st => { const q = resolveStroke(st, g); return q ? strokeSVG(q) : ''; }).join('');
+    if (strokes.some(s => !s.a)) inkMigrate(song, p);
   }
   function paintInkbar() {
     const ib = document.querySelector('header [data-slot=ink]'); if (ib) { ib.classList.toggle('inkon', !!S.ink.on); ib.setAttribute('aria-pressed', S.ink.on ? 'true' : 'false'); }
-    const b = $('#inkbar'); const show = (S.ink.on || S.ink.seen) && S.view === 'chart' && canEdit(); b.classList.toggle('on', !!show); if (!show) return;
+    const b = $('#inkbar'); const show = (S.ink.on || S.ink.seen) && S.view === 'chart' && canEdit(); b.classList.toggle('on', !!show); { const pp = $('#v-chart .paper'); if (pp) { pp.classList.toggle('inkpad', !!show); pp.classList.toggle('inking', !!(show && S.ink.on)); } } if (!show) return;
     const C2 = ['auto', '#dc2626', '#2563eb', '#16a34a', '#f59e0b'];
     b.classList.toggle('circ', !!S.ink.min);
     const PENSVG = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
@@ -977,7 +1032,7 @@
     const ico = (p) => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
     b.innerHTML = '<button class="grip" data-ink="grip" aria-label="Drag to move the pencil tools"><svg width="14" height="20" viewBox="0 0 14 20" aria-hidden="true"><g fill="currentColor"><circle cx="4" cy="4" r="1.6"/><circle cx="10" cy="4" r="1.6"/><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="4" cy="16" r="1.6"/><circle cx="10" cy="16" r="1.6"/></g></svg></button><button class="modebtn' + (S.ink.mode === 'type' ? ' on' : '') + '" data-ink="mode" aria-label="Pencil mode: ' + (S.ink.mode === 'type' ? 'Write to type' : 'Draw') + '" title="Draw: the pencil draws on the page. Type: the pencil writes into text boxes.">' + (S.ink.mode === 'type' ? 'Type' : 'Draw') + '</button><span class="sep"></span>' +
       [[2, 4], [4, 8], [8, 13]].map(z => '<button data-ink="size" data-iv="' + z[0] + '" class="' + (S.ink.size === z[0] ? 'on' : '') + '" aria-label="Pen size ' + z[0] + '"><i style="width:' + z[1] + 'px;height:' + z[1] + 'px"></i></button>').join('') + '<span class="sep"></span>' +
-      C2.map(c => '<button data-ink="color" data-iv="' + c + '" class="' + (S.ink.color === c && !S.ink.erase ? 'on' : '') + '" aria-label="' + (c === 'auto' ? 'Ink (white on dark, black on light)' : 'Colour') + '"><i class="sw' + (c === 'auto' ? ' auto' : '') + '" style="background:' + inkCol(c) + '"></i></button>').join('') + '<span class="sep"></span>' +
+      C2.map(c => '<button data-ink="color" data-iv="' + c + '" class="' + (S.ink.color === c && !S.ink.erase ? 'on' : '') + '" aria-label="' + (c === 'auto' ? 'Ink: white on dark pages, black on light pages and in print' : 'Colour (prints dark if it is light)') + '" title="' + (c === 'auto' ? 'Ink: white on dark pages, black on light pages and in print' : 'Colour') + '"><i class="sw' + (c === 'auto' ? ' auto' : '') + '"' + (c === 'auto' ? '' : ' style="background:' + c + '"') + '></i></button>').join('') + '<span class="sep"></span>' +
       '<button data-ink="erase" class="' + (S.ink.erase ? 'on' : '') + '" aria-label="Eraser">' + ico('<path d="M20 20H9l-5-5a2 2 0 0 1 0-3l8-8a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3L11 20"/><path d="M7 12l6 6"/>') + '</button><button data-ink="undo" aria-label="Undo">' + ico('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>') + '</button><button data-ink="redo" aria-label="Redo">' + ico('<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>') + '</button><button data-ink="clear" aria-label="Clear all marks">' + ico('<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>') + '</button><button data-ink="finger" class="' + (S.ink.on ? 'on' : '') + '" aria-label="Draw with finger or mouse" title="Draw with finger or mouse">' + ico('<path d="M9 11V5a2 2 0 0 1 4 0v6"/><path d="M13 10a2 2 0 0 1 4 0v3a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-3l-2-4a2 2 0 0 1 3-2l1 1"/>') + '</button><button data-ink="min" aria-label="Shrink to a dot">–</button><button data-ink="hide" aria-label="Turn the pencil off">✕</button>';
     applyInkPos();
   }
@@ -1007,56 +1062,94 @@
   function lockFields(on) { document.querySelectorAll('#v-chart .paper input, #v-chart .paper textarea').forEach(i => { if (on) { if (!i.readOnly) { i.readOnly = true; i.dataset.rolock = '1'; } } else if (i.dataset.rolock) { i.readOnly = false; delete i.dataset.rolock; } }); }
   document.addEventListener('pointerover', e => { if (e.pointerType !== 'pen' || S.ink.mode !== 'free' || S.view !== 'chart') return; lockFields(true); clearTimeout(scribT); scribT = setTimeout(() => lockFields(false), 2500); }, true);
   document.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') { clearTimeout(scribT); lockFields(false); } }, true);
-  let ink = null, penTapAt = 0, inkRaf = 0;
-  const inPaper = e => { const p = e.target.closest && e.target.closest('.paper'); return p && !(e.target.closest('button')); };
+  let ink = null, penTapAt = 0, inkRaf = 0, penAt = 0, inkSupp = 0, inkScroll = null;
+  const tch = new Map(), CTL = 'button,a,select,label,[data-sec],.kpick,.addline,.addsec';
+  const inPaper = e => { const t = e.target; return !!(t && t.closest && t.closest('.paper') && !t.closest(CTL)); };
+  const tAvg = () => { let x = 0, y = 0; tch.forEach(q => { x += q.x; y += q.y; }); const n = tch.size || 1; return { x: x / n, y: y / n }; };
   const pPoint = (e, g) => { const q = { x: +((e.clientX - g.r.left) / g.r.width * 800).toFixed(1), y: +((e.clientY - g.r.top) / g.r.width * 800).toFixed(1) }; if (g.pen && e.pressure > 0) q.p = +e.pressure.toFixed(2); return q; };
   /* save strokes without redrawing the whole chart: only the ink layer is repainted */
   function commitStrokes(fn) {
     const c = S.cur; if (!c || !c.song || !canEdit()) return false; const before = JSON.stringify(c.song); const next = JSON.parse(before); next.strokes = fn(next) || []; if (!next.strokes.length) delete next.strokes;
     S.hist.push(before); if (S.hist.length > 80) S.hist.shift(); S.fut = []; c.song = next; edited(); paintInk(); return true;
   }
+  function inkCancel() { if (!ink) return; const g = ink; ink = null; clearTimeout(g.holdT); cancelAnimationFrame(inkRaf); inkRaf = 0; if (g.el) g.el.remove(); if (g.erase && g.erased) paintInk(); }
   function inkDown(e) {
-    if (S.view !== 'chart' || !canEdit() || !inPaper(e) || S.ink.mode === 'type') return; const pen = e.pointerType === 'pen';
-    if (!pen && !S.ink.on) return; if (e.pointerType === 'mouse' && e.button !== 0) return;
-    const p = $('#v-chart .paper'); const svg = $('.ink', p); if (!svg) return; clearTimeout(lp); lp = null;
+    const pen = e.pointerType === 'pen', touch = e.pointerType === 'touch'; if (pen) penAt = Date.now();
+    if (S.view !== 'chart' || !canEdit()) return;
+    /* a palm resting beside the Apple Pencil must not select bars, open the keypad or pop up menus */
+    if (touch && (S.ink.on || S.ink.seen) && Date.now() - penAt < 800 && e.target.closest && e.target.closest('#v-chart .paper')) { e.stopImmediatePropagation(); return; }
+    if (S.ink.mode === 'type') return; if (!pen && !S.ink.on) return; if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (touch && S.ink.on && e.target.closest && e.target.closest('#v-chart')) {   /* a second finger turns drawing into scrolling */
+      const now = Date.now(); tch.forEach((q, k) => { if (now - q.t > 4000) tch.delete(k); }); tch.set(e.pointerId, { x: e.clientX, y: e.clientY, t: now });
+      if (tch.size > 1) { inkCancel(); const c = tAvg(); inkScroll = { v: $('#v-chart'), x: c.x, y: c.y }; inkSupp = now + 800; e.stopImmediatePropagation(); e.cancelable && e.preventDefault(); return; }
+    }
+    if (!inPaper(e)) return; const onFld = !pen && !!e.target.closest('input,textarea');   /* on a text box a tap still edits it; dragging from it draws */
+    if (touch && Math.max(e.width || 0, e.height || 0) > 56) { e.stopImmediatePropagation(); return; }
+    const p = $('#v-chart .paper'); const svg = $('.ink', p); if (!svg) return;
+    if (!pen && !onFld) { e.stopImmediatePropagation(); inkSupp = Date.now() + 800; }   /* drawing, not tapping: no selection, no long-press menu, no keypad */
     const erase = S.ink.erase || (pen && (e.buttons & 32)); if (pen && !S.ink.seen) { S.ink.seen = true; paintInkbar(); }
-    ink = { p, svg, r: p.getBoundingClientRect(), pts: [], erase, x0: e.clientX, y0: e.clientY, moved: 0, pen, id: e.pointerId, erased: false, el: null, started: false, keep: null };
+    ink = { p, svg, r: p.getBoundingClientRect(), pts: [], erase, x0: e.clientX, y0: e.clientY, moved: 0, pen, id: e.pointerId, erased: false, el: null, started: false, keep: null, fld: onFld, fldGo: false };
     ink.pts.push(pPoint(e, ink));
     if (!erase) { const el = document.createElementNS('http://www.w3.org/2000/svg', 'path'); el.setAttribute('fill', 'none'); el.setAttribute('stroke', inkCol(S.ink.color)); el.setAttribute('stroke-width', S.ink.size); el.setAttribute('stroke-linecap', 'round'); el.setAttribute('stroke-linejoin', 'round'); if (pen) { el.setAttribute('fill', inkCol(S.ink.color)); el.setAttribute('stroke', 'none'); } svg.appendChild(el); ink.el = el; }
-    else ink.keep = (S.cur.song.strokes || []).slice();
+    else { const g = inkGeom(p), list = (S.cur.song.strokes || []).slice(); ink.keep = list; ink.ab = new Map(list.map(st => [st, resolveStroke(st, g)])); }
   }
   function inkAdd(e) {
     const q = pPoint(e, ink);
-    if (ink.erase) { const R = 14; const n = ink.keep.length; ink.keep = ink.keep.filter(st => !(st.points || []).some(pt => Math.hypot(pt.x - q.x, pt.y - q.y) < R)); if (ink.keep.length !== n) { ink.erased = true; ink.svg.innerHTML = ink.keep.map(strokeSVG).join(''); } return; }
+    if (ink.erase) { const R = 14; const n = ink.keep.length; ink.keep = ink.keep.filter(st => { const a = ink.ab.get(st); return !(a && a.points.some(pt => Math.hypot(pt.x - q.x, pt.y - q.y) < R)); }); if (ink.keep.length !== n) { ink.erased = true; ink.svg.innerHTML = ink.keep.map(st => { const a = ink.ab.get(st); return a ? strokeSVG(a) : ''; }).join(''); } return; }
     if (ink.snap) { ink.pts[1] = q; return; } const last = ink.pts[ink.pts.length - 1]; if (Math.hypot(q.x - last.x, q.y - last.y) < 1.4) return; ink.pts.push(q);
   }
   function inkMove(e) {
+    if (e.pointerType === 'pen') penAt = Date.now();
+    if (e.pointerType === 'touch' && tch.has(e.pointerId)) { tch.set(e.pointerId, { x: e.clientX, y: e.clientY, t: Date.now() }); if (inkScroll && tch.size > 1) { const c = tAvg(); if (inkScroll.v) { inkScroll.v.scrollTop -= c.y - inkScroll.y; inkScroll.v.scrollLeft -= c.x - inkScroll.x; } inkScroll.x = c.x; inkScroll.y = c.y; e.cancelable && e.preventDefault(); return; } }
     if (!ink || e.pointerId !== ink.id) return;
     ink.moved = Math.max(ink.moved, Math.hypot(e.clientX - ink.x0, e.clientY - ink.y0)); if (ink.moved < 3) return;
+    if (ink.fld && !ink.fldGo && ink.moved >= 7) { ink.fldGo = true; inkSupp = Date.now() + 800; try { document.activeElement && document.activeElement.blur && document.activeElement.blur(); } catch (x) {} }
     clearTimeout(ink.holdT); ink.holdT = (ink.erase || ink.snap) ? 0 : setTimeout(() => { if (!ink || ink.erase || ink.pts.length < 3) return; const a0 = ink.pts[0], b0 = ink.pts[ink.pts.length - 1]; if (Math.hypot(b0.x - a0.x, b0.y - a0.y) < 30) return; ink.snap = true; ink.pts = [a0, b0]; ink.el.setAttribute('d', 'M' + a0.x + ' ' + a0.y + 'L' + b0.x + ' ' + b0.y); ink.el.setAttribute('fill', 'none'); ink.el.setAttribute('stroke', inkCol(S.ink.color)); ink.el.setAttribute('stroke-width', S.ink.size); ink.pen = false; try { navigator.vibrate && navigator.vibrate(8); } catch (x) {} }, 550);
     const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : null; (evs && evs.length ? evs : [e]).forEach(ev => inkAdd(ev));
     if (ink.el && !inkRaf) inkRaf = requestAnimationFrame(() => { inkRaf = 0; if (ink && ink.el) ink.el.setAttribute('d', ink.pen && ink.pts.length > 2 ? varPath(ink.pts, S.ink.size) : smoothD(ink.pts)); });
     e.cancelable && e.preventDefault();
   }
   function inkUp(e) {
+    if (e.pointerType === 'touch') { tch.delete(e.pointerId); if (tch.size < 2) inkScroll = null; }
     if (!ink || e.pointerId !== ink.id) return; const g = ink; clearTimeout(g.holdT); ink = null; cancelAnimationFrame(inkRaf); inkRaf = 0;
-    if (g.moved < 3) {
+    const tapOnFld = g.fld && !g.fldGo;
+    if (!tapOnFld && (!g.pen || g.moved >= 3)) inkSupp = Date.now() + 600;
+    if (g.moved < 3 || tapOnFld) {
       if (g.el) g.el.remove();
       if (g.pen) { penTapAt = Date.now(); const under = document.elementFromPoint(e.clientX, e.clientY); const bar = under && under.closest('.bar'); if (bar) { const sl = under.closest('.slot'); setSel(bar.dataset.bid, sl ? +sl.dataset.slot : 0); } }
       return;
     }
     if (g.erase) { if (g.erased) commitStrokes(() => g.keep); return; }
     if (g.pts.length < 2) g.pts.push({ x: g.pts[0].x + 0.1, y: g.pts[0].y });
-    const st = { points: g.pts, size: S.ink.size, color: S.ink.color }; if (g.pts.length === 2) st.points = g.pts.map(q => ({ x: q.x, y: q.y }));
+    let st = { points: g.pts, size: S.ink.size, color: S.ink.color }; if (g.pts.length === 2) st.points = g.pts.map(q => ({ x: q.x, y: q.y }));
+    try { const an = anchorize(st, inkGeom(g.p)); if (an) st = an; } catch (x) {}
     commitStrokes(s => (s.strokes || []).concat([st]));
   }
   function bindInk() {
     document.addEventListener('pointerdown', inkDown, true); document.addEventListener('pointermove', inkMove, { passive: false }); document.addEventListener('pointerup', inkUp); document.addEventListener('pointercancel', inkUp);
+    document.addEventListener('pointerover', e => { if (e.pointerType === 'pen') penAt = Date.now(); }, true);
+    /* taps that belong to drawing or to a resting palm never reach the chart (no bar selection, no keypad) */
+    document.addEventListener('click', e => {
+      const t = e.target; if (S.view !== 'chart' || !t || !t.closest || !t.closest('#v-chart')) return; const now = Date.now(), inPap = t.closest('.paper'), ctl = t.closest(CTL);
+      const palm = e.pointerType === 'touch' && (S.ink.on || S.ink.seen) && now - penAt < 800;
+      const drawing = S.ink.on && S.ink.mode !== 'type' && inPap && !ctl && !t.closest('input,textarea');
+      const after = now < inkSupp && inPap && !ctl && !t.closest('input,textarea');
+      if (palm || drawing || after) { e.stopImmediatePropagation(); e.preventDefault(); }
+    }, true);
     document.addEventListener('touchstart', e => { const t = e.touches[0]; if (t && t.touchType === 'stylus' && e.target.closest && e.target.closest('.paper') && !e.target.closest('button')) e.preventDefault(); }, { passive: false });
     document.addEventListener('pointerover', e => { if (e.pointerType === 'pen' && e.target.closest && e.target.closest('#v-chart')) $('#v-chart').classList.add('penhover'); });
     document.addEventListener('pointerout', e => { if (e.pointerType === 'pen' && !e.relatedTarget) $('#v-chart').classList.remove('penhover'); });
     window.addEventListener('resize', () => { applyWide(); });
   }
+
+  /* Gig mode: the same notes, laid over the performance pages. Colour follows the gig theme (white on dark, black on light). */
+  window.__fl = Object.assign(window.__fl || {}, { inkOverlay(host, song, dark) {
+    if (!host) return; const old = host.querySelector(':scope > svg.ink'); if (old) old.remove();
+    const list = ((song && song.strokes) || []).filter(x => x && x.a); const r = host.getBoundingClientRect(); if (!list.length || !r.width) return;
+    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+    const g = inkGeom(host), was = S.dark; S.dark = !!dark;
+    try { const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'ink'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('viewBox', '0 0 800 ' + (r.height / r.width * 800).toFixed(1)); svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4'; svg.innerHTML = list.map(x => { const q = resolveStroke(x, g); return q ? strokeSVG(q) : ''; }).join(''); host.appendChild(svg); } finally { S.dark = was; }
+  } });
 
   /* ---- save / save as ---- */
   async function saveNow() {
@@ -1110,7 +1203,7 @@
     else if (a === 'preview') { closeSheets(); setPreview(true); }
     else if (a === 'gig') { closeSheets(); if (window.__fl.gigStart) window.__fl.gigStart(); else if (window.__fl.gigOpen) window.__fl.gigOpen(); else toast('Gig mode is loading…'); }
     else if (a === 'props') { closeSheets(); if (!S.sel) { toast('Tap a bar first.'); return; } if (window.__fl.barProps) window.__fl.barProps(); }
-    else if (a === 'ink') { if (!canEdit()) { toast('You can only view this song.'); return; } const was = S.ink.on || S.ink.seen; S.ink.on = !was; S.ink.seen = !was; if (was) S.ink.erase = false; closeSheets(); render(); paintInkbar(); toast(!was ? 'Pencil on: draw with finger, mouse or Apple Pencil.' : 'Pencil off'); }
+    else if (a === 'ink') { if (!canEdit()) { toast('You can only view this song.'); return; } const was = S.ink.on || S.ink.seen; S.ink.on = !was; S.ink.seen = !was; if (was) S.ink.erase = false; else { if (S.dock) closeDock(); S.sel = null; S.anchor = null; S.typing = false; try { document.activeElement && document.activeElement.blur && document.activeElement.blur(); } catch (x) {} } closeSheets(); render(); paintInkbar(); toast(!was ? 'Pencil on: draw with finger, mouse or Apple Pencil.' : 'Pencil off'); }
     else if (a === 'midi') { closeSheets(); await midiSet(!S.midi.on); }
   }
 
@@ -1234,7 +1327,7 @@
       else if (d.ink === 'mode') { S.ink.mode = S.ink.mode === 'type' ? 'free' : 'type'; lsSet('ccs_inkmode', S.ink.mode); toast(S.ink.mode === 'type' ? 'Type: the pencil writes into text boxes' : 'Draw: the pencil draws on the page'); }
       else if (d.ink === 'size') S.ink.size = +d.iv; else if (d.ink === 'color') { S.ink.color = d.iv; S.ink.erase = false; } else if (d.ink === 'erase') S.ink.erase = !S.ink.erase;
       else if (d.ink === 'clear') { if ((S.cur && S.cur.song && S.cur.song.strokes || []).length && confirm('Clear all pencil marks on this chart?')) commitStrokes(() => []); }
-      else if (d.ink === 'finger') { S.ink.on = !S.ink.on; render(); toast(S.ink.on ? 'Drawing with finger or mouse on' : 'Finger drawing off'); }
+      else if (d.ink === 'finger') { S.ink.on = !S.ink.on; if (S.ink.on) { if (S.dock) closeDock(); S.sel = null; S.anchor = null; S.typing = false; } render(); toast(S.ink.on ? 'Drawing with finger or mouse on' : 'Finger drawing off'); }
       else if (d.ink === 'undo') { undo(); } else if (d.ink === 'redo') { redo(); }
       else if (d.ink === 'hide') { S.ink.on = false; S.ink.seen = false; render(); }
       paintInkbar(); return;

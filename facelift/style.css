@@ -961,3 +961,7 @@ body.sp-roomy .row{margin-bottom:22px}body.sp-roomy .bar{min-height:82px;padding
 @media (max-width:520px){#inkbar button{width:34px;height:34px}#inkbar .sep{display:none}#inkbar .modebtn{width:auto}}
 
 .paper.inking .ink,.paper.inking{touch-action:none}
+
+/* 8Zf: pencil notes */
+#inkbar button i.sw.auto{background:linear-gradient(135deg,#000 50%,#fff 50%)}
+.paper.inkpad{padding-bottom:96px}
