@@ -984,10 +984,10 @@
     return { pr, u, bars, rowOf, rows, c };
   }
   function anchorize(st, g) {
-    const pts = st.points || []; if (!pts.length || !g.rows.length) return null;
+    const pts = st.points || []; if (!pts.length || !g.rows.length || !(g.c.w > 0) || pts.some(q => !isFinite(q.x) || !isFinite(q.y))) return null;
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; pts.forEach(q => { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); });
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; let bar = null;
-    for (const r of g.rows) for (const b of r.bars) if (cx >= b.l && cx < b.r && cy >= b.t && cy < b.b) bar = b;
+    for (const r of g.rows) for (const b of r.bars) if (b.w > 0 && b.h > 0 && cx >= b.l && cx < b.r && cy >= b.t && cy < b.b) bar = b;
     const o = { size: st.size, color: st.color }, mk = (q, nx, ny) => { const n = { x: r4(nx), y: r4(ny) }; if (q.p != null) n.p = q.p; return n; };
     if (bar) { o.a = { k: 'b', b: bar.bid, w: r4(bar.w) }; o.points = pts.map(q => mk(q, (q.x - bar.l) / bar.w, (q.y - bar.t - bar.h / 2) / bar.w)); return o; }
     let row = null, bd = 1e9; for (const r of g.rows) { const d = cy < r.t ? r.t - cy : cy > r.b ? cy - r.b : 0; if (d < bd) { bd = d; row = r; } }
@@ -1122,7 +1122,7 @@
     if (g.erase) { if (g.erased) commitStrokes(() => g.keep); return; }
     if (g.pts.length < 2) g.pts.push({ x: g.pts[0].x + 0.1, y: g.pts[0].y });
     let st = { points: g.pts, size: S.ink.size, color: S.ink.color }; if (g.pts.length === 2) st.points = g.pts.map(q => ({ x: q.x, y: q.y }));
-    try { const an = anchorize(st, inkGeom(g.p)); if (an) st = an; } catch (x) {}
+    try { const pp = g.p.isConnected ? g.p : $('#v-chart .paper'); const an = pp && anchorize(st, inkGeom(pp)); if (an) st = an; } catch (x) {}
     commitStrokes(s => (s.strokes || []).concat([st]));
   }
   function bindInk() {
