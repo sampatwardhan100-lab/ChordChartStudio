@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.8Zf';
+  const VERSION = '12.0.0-alpha.8Zg';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -392,7 +392,12 @@
     let rest = m[3] || '', slash = '';
     const si = rest.indexOf('/'); if (si >= 0) { slash = rest.slice(si); rest = rest.slice(0, si); }
     const sl = slash ? '<small>/</small>' + fmtBase(slash.slice(1)) : '';
-    return esc(m[1] + acc) + (rest ? '<small>' + esc(rest) + '</small>' : '') + sl;
+    return esc(m[1] + acc) + (rest ? '<small class="tx">' + tensionHTML(rest) + '</small>' : '') + sl;
+  }
+  // chord tensions: letters (m, sus, add, dim, aug…) and numbers get their own spans, so Settings > Chord text can size them (Even / Classic)
+  function tensionHTML(rest) {
+    const toks = String(rest).match(/(?:[#♯♭+\-]|b(?=\d))?\d+|[^\d]+/g) || [String(rest)];
+    return toks.map(t => /\d/.test(t) ? '<span class="tn">' + esc(t.replace(/^#/, '♯').replace(/^b/, '♭')) + '</span>' : '<span class="tq">' + esc(t) + '</span>').join('');
   }
   function parseChord(ch) { const { base, mods } = splitMods(ch); const m = /^([A-G][#b]?)([^/]*)(?:\/([A-G][#b]?))?$/.exec(base || ''); return m ? { root: m[1], q: m[2] || '', bass: m[3] || '', mods } : { root: '', q: '', bass: '', mods: '' }; }
   const SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];

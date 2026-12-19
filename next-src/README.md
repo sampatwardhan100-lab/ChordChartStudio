@@ -16,6 +16,7 @@ Live: https://sampatwardhan100-lab.github.io/ChordChartStudio/next/
 
 **Chord look** (Tools > Chord style / Appearance)
 - New chord styles: `C△7 Cm7 Cø7` (default in this build) and `C△7 C−7` (Real Book).
+- Chord text: **Even** (default) draws m, maj, sus, add, dim, aug and the numbers one size, raised after the root; **Classic** keeps the old look (small letters on the line, bigger raised numbers).
 - Chord size −/+ (70–150%), bar numbers (start of line / every bar / off), section colours (verse, chorus, bridge…).
 
 **Bar menu** (tap a bar, then the blue ••• button; or double-click, right-click, long-press)

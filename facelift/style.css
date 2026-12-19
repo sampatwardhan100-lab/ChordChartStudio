@@ -965,3 +965,10 @@ body.sp-roomy .row{margin-bottom:22px}body.sp-roomy .bar{min-height:82px;padding
 /* 8Zf: pencil notes */
 #inkbar button i.sw.auto{background:linear-gradient(135deg,#000 50%,#fff 50%)}
 .paper.inkpad{padding-bottom:96px}
+
+/* chord text (Settings > Chord text). Even: one size, raised. Classic: small letters on the line, bigger raised numbers */
+small.tx{white-space:nowrap}
+html:not([data-tstyle=classic]) small.tx{vertical-align:.5em;line-height:1;font-weight:800}
+html[data-tstyle=classic] small.tx{vertical-align:baseline}
+html[data-tstyle=classic] small.tx .tq{font-size:.78em;font-weight:600}
+html[data-tstyle=classic] small.tx .tn{font-size:1em;font-weight:800;vertical-align:.45em;line-height:1}

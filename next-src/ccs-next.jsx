@@ -4283,6 +4283,8 @@
       const [capo, setCapo] = useState(0);
       const [displayMode, setDisplayMode] = useState('standard'); const [instr, setInstrS] = useState(() => { try { const v = localStorage.getItem('ccs_instr'); return CCS_INSTR[v] ? v : 'C'; } catch (e) { return 'C'; } }); const setInstr = v => { setInstrS(v); try { localStorage.setItem('ccs_instr', v); } catch (e) {} }; const [chordStyle, setChordStyleS] = useState(() => { try { const v = localStorage.getItem('ccs_cstyle'); return v === 'jazz' || v === 'words' || v === 'clean' || v === 'book' || v === 'std' ? v : 'clean'; } catch (e) { return 'clean'; } }); const setChordStyle = v => { setChordStyleS(v); try { localStorage.setItem('ccs_cstyle', v); } catch (e) {} }; 
       // next: appearance options (per device)
+      const [tensionStyle, setTensionStyleS] = useState(() => { try { return localStorage.getItem('ccs_tstyle') === 'classic' ? 'classic' : 'even'; } catch (e) { return 'even'; } });
+      const setTensionStyle = v => { setTensionStyleS(v); try { localStorage.setItem('ccs_tstyle', v); } catch (e) {} };
       const [barNums, setBarNumsS] = useState(() => { try { const v = localStorage.getItem('ccs_barnums'); return v === 'all' || v === 'off' ? v : 'line'; } catch (e) { return 'line'; } });
       const setBarNums = v => { setBarNumsS(v); try { localStorage.setItem('ccs_barnums', v); } catch (e) {} };
       const [secCol, setSecColS] = useState(() => { try { return localStorage.getItem('ccs_seccol') === '1'; } catch (e) { return false; } });
@@ -5882,7 +5884,7 @@
               <span className="inline-flex items-baseline">
                 <span className={`${rSize} font-black`}>{root}</span>
                 <span className="flex items-baseline ml-[1px]">
-                  {tokens.map((token, i) => {
+                  {tensionStyle === 'even' ? <span className={`${nSize} font-bold align-text-top -translate-y-1 mx-[1px] inline-flex items-baseline`} data-ts="even">{tokens.map((token, i) => <span key={i} className="mx-[0.5px]">{/^[a-zA-Z]+$/.test(token) ? token.toLowerCase() : token}</span>)}</span> : tokens.map((token, i) => {
                     if (/^\d+$/.test(token) || /^[♯♭+-]\d+$/.test(token)) return <span key={i} className={`${nSize} font-bold align-text-top -translate-y-1 mx-[1px]`}>{token}</span>;
                     else return <span key={i} className={`${eSize} font-semibold align-baseline mx-[1px]`}>{token.toLowerCase()}</span>;
                   })}
@@ -7591,6 +7593,10 @@
                             <button data-testid="csize-minus" onClick={() => setChordSize(chordSize - 0.1)} className="px-2 py-0.5 hover:bg-gray-100" aria-label="Smaller chords">−</button>
                             <span data-testid="csize-val" className="px-1.5 text-[11px] font-black tabular-nums">{Math.round(chordSize * 100)}%</span>
                             <button data-testid="csize-plus" onClick={() => setChordSize(chordSize + 0.1)} className="px-2 py-0.5 hover:bg-gray-100" aria-label="Bigger chords">+</button>
+                          </span></div>
+                        <div className="flex items-center justify-between w-full gap-2 text-xs font-bold text-gray-700"><span>Chord text <span className="font-normal text-[10px] text-gray-500">(m, sus, add, dim, aug)</span></span>
+                          <span className="inline-flex border rounded bg-white overflow-hidden">
+                            {[['even', 'Even'], ['classic', 'Classic']].map(([v, l]) => <button key={v} data-testid={'tstyle-' + v} onClick={() => setTensionStyle(v)} className={'px-2 py-0.5 text-[11px] font-black ' + (tensionStyle === v ? 'bg-amber-500 text-white' : 'hover:bg-gray-100')}>{l}</button>)}
                           </span></div>
                         <div className="flex items-center justify-between w-full gap-2 text-xs font-bold text-gray-700"><span>Bar numbers</span>
                           <select data-testid="barnums-select" value={barNums} onChange={e => setBarNums(e.target.value)} className="bg-white border rounded px-1.5 py-0.5 text-xs font-black">
