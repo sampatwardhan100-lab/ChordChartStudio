@@ -102,7 +102,7 @@ Run the **Build Android APK** workflow (GitHub -> Actions). It builds `android-a
 
 
 ## Faster, offline-ready version (`next/`)
-The folder `next/` holds a pre-built copy of the app (same features, version 11.1.1) that starts faster and opens offline after
+The folder `next/` holds a pre-built test copy of the app (version 11.2.0-next, with the ChordCharter-inspired changes listed in `next-src/README.md`) that starts faster and opens offline after
 the first visit. Try it at https://sampatwardhan100-lab.github.io/ChordChartStudio/next/ on your phone. If it works for you,
 ask Claude to "promote next to the main site"; then run PWABuilder on the main address.
 Libraries (React, jsPDF, html2canvas, Firebase, icons) are still downloaded from public CDNs the first time, then saved on the device.
