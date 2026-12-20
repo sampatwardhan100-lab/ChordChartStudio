@@ -4283,8 +4283,9 @@
       const [capo, setCapo] = useState(0);
       const [displayMode, setDisplayMode] = useState('standard'); const [instr, setInstrS] = useState(() => { try { const v = localStorage.getItem('ccs_instr'); return CCS_INSTR[v] ? v : 'C'; } catch (e) { return 'C'; } }); const setInstr = v => { setInstrS(v); try { localStorage.setItem('ccs_instr', v); } catch (e) {} }; const [chordStyle, setChordStyleS] = useState(() => { try { const v = localStorage.getItem('ccs_cstyle'); return v === 'jazz' || v === 'words' || v === 'clean' || v === 'book' || v === 'std' ? v : 'clean'; } catch (e) { return 'clean'; } }); const setChordStyle = v => { setChordStyleS(v); try { localStorage.setItem('ccs_cstyle', v); } catch (e) {} }; 
       // next: appearance options (per device)
-      const [tensionStyle, setTensionStyleS] = useState(() => { try { return localStorage.getItem('ccs_tstyle') === 'classic' ? 'classic' : 'even'; } catch (e) { return 'even'; } });
-      const setTensionStyle = v => { setTensionStyleS(v); try { localStorage.setItem('ccs_tstyle', v); } catch (e) {} };
+      const [sheetLook, setSheetLookS] = useState(() => { try { return localStorage.getItem('ccs_look') === 'book' ? 'book' : 'standard'; } catch (e) { return 'standard'; } });
+      const setSheetLook = v => { setSheetLookS(v); try { localStorage.setItem('ccs_look', v); } catch (e) {} if (v === 'book' && document.fonts && document.fonts.load) document.fonts.load('40px "Petaluma Script"').catch(() => {}); };
+      useEffect(() => { if (sheetLook === 'book' && document.fonts && document.fonts.load) document.fonts.load('40px "Petaluma Script"').catch(() => {}); }, []);
       const [barNums, setBarNumsS] = useState(() => { try { const v = localStorage.getItem('ccs_barnums'); return v === 'all' || v === 'off' ? v : 'line'; } catch (e) { return 'line'; } });
       const setBarNums = v => { setBarNumsS(v); try { localStorage.setItem('ccs_barnums', v); } catch (e) {} };
       const [secCol, setSecColS] = useState(() => { try { return localStorage.getItem('ccs_seccol') === '1'; } catch (e) { return false; } });
@@ -5876,6 +5877,13 @@
             const eSize = isBass ? (slotCount >= 4 ? 'text-[8px]' : 'text-[9px]') : extSize;
 
             if (!match) return <span className={`${rSize} font-bold`}>{displayPart}</span>;
+            if (sheetLook === 'book') {
+              // next: Real Book look. Big root, small raised flat/sharp, small low chord type (m7, sus4, △7…)
+              const r0 = match[1], acc = (!isNumber && !isWord && /[♯♭]$/.test(r0)) ? r0.slice(-1) : '', base = acc ? r0.slice(0, -1) : r0;
+              const rest2 = match[2].replace(/-(?=\d|$)/g, '\u2212');
+              const segs = rest2.split(/([\u25B3Δ°])/).filter(Boolean);
+              return <span className={`cb-chord ${rSize}`}><span className="cb-root">{(isNumber || isWord) ? base : base.toUpperCase()}</span>{acc && <span className="cb-acc">{acc}</span>}{rest2 && <span className="cb-q">{segs.map((g, i) => g === '\u25B3' || g === 'Δ' ? <svg key={i} className="cb-tri" viewBox="0 0 22 20" aria-label="major"><path d="M11 2.5 L20 18 L2 18.4 Z" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" /></svg> : g === '°' ? <svg key={i} className="cb-dim" viewBox="0 0 20 20" aria-label="diminished"><ellipse cx="10" cy="10" rx="7" ry="7.5" fill="none" stroke="currentColor" strokeWidth="3" /></svg> : <span key={i}>{g}</span>)}</span>}</span>;
+            }
             const root = (isNumber || isWord) ? match[1] : match[1].charAt(0).toUpperCase() + match[1].slice(1).toLowerCase();
             const rest = match[2];
             const tokens = rest.match(/([a-zA-Z]+|\d+|[♯♭+\-\u2212]\d+|[♯♭+\-\u2212]|[Δ°ø\u25B3])/g) || [];
@@ -5884,7 +5892,7 @@
               <span className="inline-flex items-baseline">
                 <span className={`${rSize} font-black`}>{root}</span>
                 <span className="flex items-baseline ml-[1px]">
-                  {tensionStyle === 'even' ? <span className={`${nSize} font-bold align-text-top -translate-y-1 mx-[1px] inline-flex items-baseline`} data-ts="even">{tokens.map((token, i) => <span key={i} className="mx-[0.5px]">{/^[a-zA-Z]+$/.test(token) ? token.toLowerCase() : token}</span>)}</span> : tokens.map((token, i) => {
+                  {tokens.map((token, i) => {
                     if (/^\d+$/.test(token) || /^[♯♭+-]\d+$/.test(token)) return <span key={i} className={`${nSize} font-bold align-text-top -translate-y-1 mx-[1px]`}>{token}</span>;
                     else return <span key={i} className={`${eSize} font-semibold align-baseline mx-[1px]`}>{token.toLowerCase()}</span>;
                   })}
@@ -5902,7 +5910,8 @@
               {isTie && <div className={`absolute -bottom-3 right-[50%] ${tieWidthClass} h-3 z-0 pointer-events-none`}><svg viewBox="0 0 100 50" preserveAspectRatio="none" className="w-full h-full stroke-black stroke-[3px] fill-transparent overflow-visible"><path d="M 0 10 Q 50 50 100 10" strokeLinecap="round" /></svg></div>}
               <div className="inline-flex items-baseline relative z-10 w-full justify-start">
                 {formatPart(slashParts[0])}
-                {slashParts[1] && <span className="inline-flex items-baseline ml-0.5"><span className={`${slashSize} font-light mx-0.5 opacity-60`}>/</span><span className="inline-flex items-baseline relative top-1.5">{formatPart(slashParts[1], true)}</span></span>}
+                {slashParts[1] && sheetLook === 'book' && <span className={`cb-slash ${slashSize}`}><span className="cb-sl">/</span><span className="cb-bass">{formatPart(slashParts[1], true)}</span></span>}
+                {slashParts[1] && sheetLook !== 'book' && <span className="inline-flex items-baseline ml-0.5"><span className={`${slashSize} font-light mx-0.5 opacity-60`}>/</span><span className="inline-flex items-baseline relative top-1.5">{formatPart(slashParts[1], true)}</span></span>}
                 {isDotted && <span className={`${rootSize} font-black ml-[1px] leading-none`}>.</span>}
               </div>
             </div>
@@ -6166,7 +6175,7 @@
                   {bar.rightBar === ':|' && <div className="absolute right-1.5 top-1/2 -translate-y-1/2 font-serif text-2xl font-black z-10 pointer-events-none">:</div>}
                   
                   {bar.timeSignature && <div onClick={(e) => { if(!isGigMode){ e.stopPropagation(); setEditingBarProps({ secId: section.id, lineIdx, barIdx, data: bar }); } }} className={`absolute -left-6 md:-left-8 top-1/2 -translate-y-1/2 flex flex-col items-center justify-center z-20 font-serif font-black text-xl md:text-2xl leading-[0.8] cursor-pointer hover:scale-110 transition-transform select-none ${isGigMode ? (gigTheme === 'dark' ? 'text-white bg-black' : 'text-black bg-white') : 'text-black bg-white'} px-0.5 rounded shadow-sm hover:shadow-md`}><span>{bar.timeSignature.split('/')[0] || ''}</span><span>{bar.timeSignature.split('/')[1] || ''}</span></div>}
-                  {startingBarNumber && (barNums === 'all' || (barNums === 'line' && barIdx === 0)) && <div data-testid="bar-num" className={`absolute -bottom-4 left-0 text-[10px] font-bold ${isGigMode ? (gigTheme === 'dark' ? 'text-gray-600' : 'text-gray-400') : 'text-gray-400'} z-10 pointer-events-none select-none ${(stylusMode && !freehandMode) ? 'ml-2' : ''}`}>{startingBarNumber + barIdx}</div>}
+                  {startingBarNumber && sheetLook !== 'book' && (barNums === 'all' || (barNums === 'line' && barIdx === 0)) && <div data-testid="bar-num" className={`absolute -bottom-4 left-0 text-[10px] font-bold ${isGigMode ? (gigTheme === 'dark' ? 'text-gray-600' : 'text-gray-400') : 'text-gray-400'} z-10 pointer-events-none select-none ${(stylusMode && !freehandMode) ? 'ml-2' : ''}`}>{startingBarNumber + barIdx}</div>}
                   
                   {/* Floating Action Bar for Active Bar */}
                   {isBarActive && !isGigMode && (!stylusMode || !freehandMode) && (
@@ -6865,7 +6874,7 @@
                 <div className="absolute top-0 left-0" style={{ width: '800px', transform: isExporting ? 'none' : `scale(${scale})`, transformOrigin: 'top left' }}>
                   <div className="flex flex-col" style={{ gap: `${PAGE_GAP}px` }}>
                     {pagesArray.map((page, pageIndex) => (
-                      <div key={pageIndex} className="a4-page-export shadow-2xl relative shrink-0 border border-gray-300" style={{ width: '800px', height: `${PAGE_HEIGHT}px`, backgroundColor: isGigMode ? (gigTheme === 'dark' ? '#000000' : '#ffffff') : '#ffffff' }}>
+                      <div key={pageIndex} className={`a4-page-export ${sheetLook === 'book' ? 'ccs-book' : ''} shadow-2xl relative shrink-0 border border-gray-300`} style={{ width: '800px', height: `${PAGE_HEIGHT}px`, backgroundColor: isGigMode ? (gigTheme === 'dark' ? '#000000' : '#ffffff') : '#ffffff' }}>
                         
                         <svg className="absolute inset-0 w-full h-full pointer-events-none z-[45]" viewBox={`0 0 800 ${PAGE_HEIGHT}`}>
                             <g transform={`translate(0, -${pageIndex * (PAGE_HEIGHT + PAGE_GAP)})`}>
@@ -6884,7 +6893,7 @@
                         <div className="w-full h-full p-10 pb-16 flex flex-col relative z-10">
                           {page.items.map((item, itemIdx) => {
                             if (item.type === 'header') return (
-                                <div key={itemIdx} className={`mb-6 border-b-4 ${isGigMode ? (gigTheme === 'dark' ? 'border-gray-500' : 'border-black') : 'border-black'} pb-4 flex flex-col items-center justify-center w-full shrink-0 relative z-10`}>
+                                <div key={itemIdx} data-cb="head" className={`mb-6 border-b-4 ${isGigMode ? (gigTheme === 'dark' ? 'border-gray-500' : 'border-black') : 'border-black'} pb-4 flex flex-col items-center justify-center w-full shrink-0 relative z-10`}>
                                   <input type="text" value={song.title} onChange={(e) => setSong(p=>({...p, title: e.target.value}))} style={{ fontSize: `${song.titleSize || 52}px`, lineHeight: 1.1 }} className={`w-full text-center font-black tracking-tighter outline-none mb-2 bg-transparent export-hide ${isGigMode && gigTheme === 'dark' ? 'text-white placeholder-gray-600' : 'text-black placeholder-gray-300'}`} placeholder="SONG TITLE" readOnly={isGigMode || isReadOnly}/>
                                   <div style={{ fontSize: `${song.titleSize || 52}px`, lineHeight: 1.1 }} className={`w-full text-center font-black tracking-tighter hidden export-show mb-2 ${isGigMode && gigTheme === 'dark' ? 'text-white' : 'text-black'}`}>{song.title || 'SONG TITLE'}</div>
                                   <input type="text" value={song.artist} onChange={(e) => setSong(p=>({...p, artist: e.target.value}))} style={{ fontSize: `${song.artistSize || 18}px`, lineHeight: 1.1 }} className={`w-full text-center font-bold outline-none tracking-widest bg-transparent export-hide ${isGigMode && gigTheme === 'dark' ? 'text-gray-300 placeholder-gray-500' : 'text-gray-700 placeholder-gray-400'}`} placeholder="ARTIST NAME" readOnly={isGigMode || isReadOnly}/>
@@ -6917,9 +6926,9 @@
                                 </div>
                             );
                             if (item.type === 'section-header') return (
-                                <div key={itemIdx} className="relative w-full shrink-0 z-10 mt-1 mb-1 flex items-center justify-between group/header">
+                                <div key={itemIdx} data-cb="sec" className="relative w-full shrink-0 z-10 mt-1 mb-1 flex items-center justify-between group/header">
                                     <div className="flex items-center gap-2 w-full pr-4" style={secCol ? { borderLeft: '6px solid ' + ccsSecColor(item.section.name), paddingLeft: 8, color: ccsSecColor(item.section.name) } : undefined}>
-                                        <input type="text" value={item.section.name} onChange={(e) => setSong(p=>({...p, sections: p.sections.map(s => s.id===item.section.id ? {...s, name: e.target.value} : s)}))} className={`font-black outline-none border-b-2 border-transparent focus:border-black transition-colors w-auto bg-transparent ${secCol ? 'placeholder-gray-500' : isGigMode && gigTheme === 'dark' ? 'text-white placeholder-gray-500' : 'text-black placeholder-gray-500'}`} style={{ fontSize: `${song.sectionTitleSize || 30}px`, color: secCol ? 'inherit' : undefined }} placeholder="SECTION NAME" readOnly={isGigMode || isReadOnly}/>
+                                        <input type="text" size={sheetLook === "book" ? Math.max(1, (item.section.name || "").length) : undefined} value={item.section.name} onChange={(e) => setSong(p=>({...p, sections: p.sections.map(s => s.id===item.section.id ? {...s, name: e.target.value} : s)}))} className={`font-black outline-none border-b-2 border-transparent focus:border-black transition-colors w-auto bg-transparent ${secCol ? 'placeholder-gray-500' : isGigMode && gigTheme === 'dark' ? 'text-white placeholder-gray-500' : 'text-black placeholder-gray-500'}`} style={{ fontSize: `${song.sectionTitleSize || 30}px`, color: secCol ? 'inherit' : undefined }} placeholder="SECTION NAME" readOnly={isGigMode || isReadOnly}/>
                                     </div>
                                     {!isGigMode && !isReadOnly && (
                                         <div className="flex items-center gap-1 opacity-0 group-hover/header:opacity-100 flex-shrink-0">
@@ -7594,9 +7603,9 @@
                             <span data-testid="csize-val" className="px-1.5 text-[11px] font-black tabular-nums">{Math.round(chordSize * 100)}%</span>
                             <button data-testid="csize-plus" onClick={() => setChordSize(chordSize + 0.1)} className="px-2 py-0.5 hover:bg-gray-100" aria-label="Bigger chords">+</button>
                           </span></div>
-                        <div className="flex items-center justify-between w-full gap-2 text-xs font-bold text-gray-700"><span>Chord text <span className="font-normal text-[10px] text-gray-500">(m, sus, add, dim, aug)</span></span>
+                        <div className="flex items-center justify-between w-full gap-2 text-xs font-bold text-gray-700"><span>Sheet look</span>
                           <span className="inline-flex border rounded bg-white overflow-hidden">
-                            {[['even', 'Even'], ['classic', 'Classic']].map(([v, l]) => <button key={v} data-testid={'tstyle-' + v} onClick={() => setTensionStyle(v)} className={'px-2 py-0.5 text-[11px] font-black ' + (tensionStyle === v ? 'bg-amber-500 text-white' : 'hover:bg-gray-100')}>{l}</button>)}
+                            {[['standard', 'Standard'], ['book', 'Real Book']].map(([v, l]) => <button key={v} data-testid={'look-' + v} onClick={() => setSheetLook(v)} className={'px-2 py-0.5 text-[11px] font-black ' + (sheetLook === v ? 'bg-amber-500 text-white' : 'hover:bg-gray-100')} style={v === 'book' ? { fontFamily: '"Petaluma Script", cursive', fontWeight: 400, fontSize: 13 } : undefined}>{l}</button>)}
                           </span></div>
                         <div className="flex items-center justify-between w-full gap-2 text-xs font-bold text-gray-700"><span>Bar numbers</span>
                           <select data-testid="barnums-select" value={barNums} onChange={e => setBarNums(e.target.value)} className="bg-white border rounded px-1.5 py-0.5 text-xs font-black">

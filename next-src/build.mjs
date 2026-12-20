@@ -13,6 +13,8 @@ const lines = html.split('\n');
 const styleStart = lines.findIndex(l => l.trim() === '<style>');
 const styleEnd = lines.findIndex((l, i) => i > styleStart && l.trim() === '</style>');
 const css = lines.slice(styleStart + 1, styleEnd).join('\n');
+const extraCssPath = path.join(path.dirname(new URL(import.meta.url).pathname), 'extra.css');
+const cssAll = css + (fs.existsSync(extraCssPath) ? '\n' + fs.readFileSync(extraCssPath, 'utf8') : '');
 
 const modStart = lines.findIndex(l => l.trim() === '<script type="module">');
 const modEnd = lines.findIndex((l, i) => i > modStart && l.trim() === '</script>');
@@ -34,7 +36,7 @@ fs.writeFileSync(path.join(out, 'firebase.js'), fbJs);
 // Tailwind: scan the compiled app for class names, add the app's own CSS.
 const tmp = fs.mkdtempSync('/tmp/ccsb-');
 fs.writeFileSync(path.join(tmp, 'scan.js'), compiled);
-fs.writeFileSync(path.join(tmp, 'in.css'), '@tailwind base;\n@tailwind components;\n@tailwind utilities;\n' + css + '\n.shadow-xs{box-shadow:0 1px 2px 0 rgb(0 0 0/.05)}.shadow-2xs{box-shadow:0 1px rgb(0 0 0/.05)}.backdrop-blur-xs{-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}.ease-in-out{transition-timing-function:cubic-bezier(.4,0,.2,1)}\n');
+fs.writeFileSync(path.join(tmp, 'in.css'), '@tailwind base;\n@tailwind components;\n@tailwind utilities;\n' + cssAll + '\n.shadow-xs{box-shadow:0 1px 2px 0 rgb(0 0 0/.05)}.shadow-2xs{box-shadow:0 1px rgb(0 0 0/.05)}.backdrop-blur-xs{-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}.ease-in-out{transition-timing-function:cubic-bezier(.4,0,.2,1)}\n');
 fs.writeFileSync(path.join(tmp, 'tailwind.config.cjs'), `module.exports={content:[${JSON.stringify(path.join(tmp, 'scan.js'))}],theme:{extend:{}},plugins:[]};`);
 execFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), 'node_modules/.bin/tailwindcss'), ['-c', path.join(tmp, 'tailwind.config.cjs'), '-i', path.join(tmp, 'in.css'), '-o', path.join(out, 'app.css'), '--minify'], { stdio: 'inherit' });
 

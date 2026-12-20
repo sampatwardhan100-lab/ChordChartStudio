@@ -4,7 +4,9 @@
   'use strict';
   const MX = 40, MT = 44, MB = 46, ROW = 38;
   const mctx = (() => { const c = document.createElement('canvas'); return c.getContext('2d'); })();
-  const fontCss = (sz, bold, ital) => (ital ? 'italic ' : '') + (bold ? 'bold ' : '') + sz + 'px Helvetica, Arial, sans-serif';
+  /* Real Book style draws with Petaluma Script (one weight, so no bold) */
+  const FAM0 = 'Helvetica, Arial, sans-serif', FAMB = '"Petaluma Script", Helvetica, Arial, sans-serif'; let BOOK = false;
+  const fontCss = (sz, bold, ital) => BOOK ? sz + 'px ' + FAMB : (ital ? 'italic ' : '') + (bold ? 'bold ' : '') + sz + 'px ' + FAM0;
   const mw = (s, sz, bold, ital) => { mctx.font = fontCss(sz, bold, ital); return mctx.measureText(String(s)).width; };
   const MODS = ['_H', '_S', '_T'];
   function splitChord(raw) {
@@ -19,7 +21,7 @@
   }
   // opts: { getChord(raw) -> display string, meta: string[] }
   function layout(song, opts) {
-    opts = opts || {}; const gc = opts.getChord || (x => x); const pages = []; let ops, y; const style = opts.style || 'open', letter = opts.paper === 'letter', PW = 595 + (letter ? 17 : 0), PH = letter ? 792 : 842; pages.pw = PW; pages.ph = PH; let barNo = 0;
+    opts = opts || {}; const gc = opts.getChord || (x => x); const pages = []; let ops, y; const style = opts.style || 'open'; BOOK = style === 'book'; const letter = opts.paper === 'letter', PW = 595 + (letter ? 17 : 0), PH = letter ? 792 : 842; pages.pw = PW; pages.ph = PH; pages.book = BOOK; let barNo = 0;
     let tieCarry = false; let lastBot = MT - 20; const newPage = () => { ops = []; pages.push(ops); y = MT; tieCarry = false; lastBot = MT - 20; };
     const T = (x, yy, s, sz, o) => ops.push(Object.assign({ t: 'text', x, y: yy, s: String(s), sz }, o || {}));
     const L = (x1, y1, x2, y2, w) => ops.push({ t: 'line', x1, y1, x2, y2, w: w || 1 });
@@ -51,7 +53,8 @@
     (song.sections || []).forEach(sec => {
       const sb = sec.lines && sec.lines[0] && sec.lines[0][0] && sec.lines[0][0].pageBreak;
       if ((sb && y > MT + 20) || y + 16 + ROW > PH - MB) newPage();
-      T(MX, y + 11, String(sec.name || 'Section').toUpperCase(), 10, { bold: 1 }); y += 20; lastBot = y - 7;
+      if (BOOK) { const nm = String(sec.name || 'Section'), w = mw(nm, 15) + 10; T(MX + 5, y + 13, nm, 15); L(MX, y - 1, MX + w, y - 1, 1.6); L(MX, y + 18, MX + w, y + 18, 1.6); L(MX, y - 1, MX, y + 18, 1.6); L(MX + w, y - 1, MX + w, y + 18, 1.6); y += 26; lastBot = y - 7; }
+      else { T(MX, y + 11, String(sec.name || 'Section').toUpperCase(), 10, { bold: 1 }); y += 20; lastBot = y - 7; }
       (sec.lines || []).forEach((line, li) => {
         if (!line.length) return;
         const brk = li > 0 && line[0] && line[0].pageBreak;
@@ -81,7 +84,7 @@
           slots.forEach((raw, k) => {
             if (!raw) return; const pv = bar.pos && bar.pos[k], nb = (parseInt(bar.timeSignature || song.timeSignature, 10) > 0 && parseInt(bar.timeSignature || song.timeSignature, 10) <= 16) ? parseInt(bar.timeSignature || song.timeSignature, 10) : 4; const fr = pv != null ? Math.max(0, Math.min(0.97, pv / nb)) : k / slots.length; const sx = x0 + PADX + (bw - PADX * 2) * fr, { base, mods } = splitChord(raw);
             const disp = gc(base), m = /^([A-G])([#b♯♭]?)(.*)$/.exec(disp); const parts = [];
-            if (m) { parts.push([m[1], 15, 0]); if (m[2]) parts.push([m[2] === '#' ? '♯' : m[2] === 'b' ? '♭' : m[2], 10, -5]); if (m[3]) parts.push([m[3], 10, -5]); } else parts.push([disp, 15, 0]);
+            if (m) { parts.push([m[1], BOOK ? 18 : 15, 0]); if (m[2]) parts.push([m[2] === '#' ? '♯' : m[2] === 'b' ? '♭' : m[2], BOOK ? 11 : 10, BOOK ? -8 : -5]); if (m[3]) parts.push([m[3], BOOK ? 11 : 10, BOOK ? 1 : -5]); } else parts.push([disp, BOOK ? 18 : 15, 0]);
             let tot = parts.reduce((a, p) => a + mw(p[0], p[1], 1), 0); const nxt = slots.reduce((m, r2, k2) => { if (!r2 || k2 === k) return m; const pv2 = bar.pos && bar.pos[k2], f2 = pv2 != null ? Math.max(0, Math.min(0.97, pv2 / nb)) : k2 / slots.length; return f2 > fr ? Math.min(m, f2) : m; }, 1.0); const room = (bw - PADX * 2) * (nxt - fr); const fit = slots.length > 1 && tot > room - 3 ? Math.max(0.6, (room - 3) / tot) : 1; if (fit < 1) { parts.forEach(p => { p[1] = Math.round(p[1] * fit * 10) / 10; }); tot = parts.reduce((a, p) => a + mw(p[0], p[1], 1), 0); } let x = sx; const base0 = (top + bot) / 2 + 5;
             if (mods.indexOf('_H') >= 0 || mods.indexOf('_S') >= 0) { T(x - 1, base0 - 11, mods.indexOf('_H') >= 0 ? 'H' : 'S', 7, { bold: 1, align: 'r' }); }
             if (tie) { arc(tie.x, Math.max(tie.x + 8, sx - 1), tie.y); tie = null; } else if (tieCarry) { arc(Math.max(MX, sx - 18), sx - 1, base0 + 3); } tieCarry = false;
@@ -122,7 +125,7 @@
         text(ops, PW - 48, y, String(startAt[r.i]), 11, { align: 'r' }); y += sub ? 26 : 18;
       });
     }
-    bodies.forEach(b => b.forEach(pg => out.push(pg)));
+    out.book = BOOK; bodies.forEach(b => b.forEach(pg => out.push(pg)));
     const N = out.length; out.forEach((ops, i) => text(ops, PW / 2, PH - 22, (opts.title ? opts.title + '  ·  ' : '') + (i + 1) + ' / ' + N, 7, { align: 'c', gray: 1 }));
     return out;
   }
@@ -130,6 +133,7 @@
   const WIN = { '♯': '#', '♭': 'b', '⌒': '~', '’': "'", '‘': "'", '“': '"', '”': '"', '–': '-', '—': '-', '·': '\xB7', '°': '\xB0', 'ø': '\xF8', '…': '...' };
   const enc = s => { let o = ''; for (const ch of String(s)) { const c = WIN[ch] !== undefined ? WIN[ch] : ch; for (const cc of c) { const k = cc.charCodeAt(0); o += (k < 256 ? cc : '?'); } } return o.replace(/([\\()])/g, '\\$1'); };
   function toPDF(pages) {
+    if (pages.book) return toPDFImages(pages);
     const PW = pages.pw || 595, PH = pages.ph || 842;
     const f2 = n => (Math.round(n * 100) / 100).toString();
     const objs = []; const add = s => { objs.push(s); return objs.length; };
@@ -158,9 +162,24 @@
     const xr = out.length; out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xr + '\n%%EOF';
     const u = new Uint8Array(out.length); for (let i = 0; i < out.length; i++) u[i] = out.charCodeAt(i) & 255; return u;
   }
+  function toPDFImages(pages) {
+    const PW = pages.pw || 595, PH = pages.ph || 842; const objs = []; const add = s => { objs.push(s); return objs.length; };
+    add('<< /Type /Catalog /Pages 2 0 R >>'); add(''); const kids = [];
+    pages.forEach(ops => {
+      const one = [ops]; one.pw = PW; one.ph = PH; one.book = true; const cv = toCanvas(one, 2.5);
+      const bin = atob(cv.toDataURL('image/jpeg', 0.9).split(',')[1]);
+      const img = add('<< /Type /XObject /Subtype /Image /Width ' + cv.width + ' /Height ' + cv.height + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + bin.length + ' >>\nstream\n' + bin + '\nendstream');
+      const c = 'q ' + PW + ' 0 0 ' + PH + ' 0 0 cm /Im0 Do Q\n'; const cid = add('<< /Length ' + c.length + ' >>\nstream\n' + c + 'endstream');
+      kids.push(add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /XObject << /Im0 ' + img + ' 0 R >> >> /Contents ' + cid + ' 0 R >>'));
+    });
+    objs[1] = '<< /Type /Pages /Count ' + kids.length + ' /Kids [' + kids.map(k => k + ' 0 R').join(' ') + '] >>';
+    let out = '%PDF-1.4\n', offs = []; objs.forEach((o, i) => { offs.push(out.length); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
+    const xr = out.length; out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xr + '\n%%EOF';
+    const u = new Uint8Array(out.length); for (let i = 0; i < out.length; i++) u[i] = out.charCodeAt(i) & 255; return u;
+  }
   /* ---------- canvas backend (JPG) ---------- */
   function toCanvas(pages, scale) {
-    const PW = pages.pw || 595, PH = pages.ph || 842; scale = scale || 2; const cv = document.createElement('canvas'); cv.width = PW * scale; cv.height = PH * scale * pages.length; const g = cv.getContext('2d');
+    BOOK = !!pages.book; const PW = pages.pw || 595, PH = pages.ph || 842; scale = scale || 2; const cv = document.createElement('canvas'); cv.width = PW * scale; cv.height = PH * scale * pages.length; const g = cv.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.scale(scale, scale);
     pages.forEach((ops, pi) => {
       g.save(); g.translate(0, PH * pi);

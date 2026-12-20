@@ -14,9 +14,9 @@ Live: https://sampatwardhan100-lab.github.io/ChordChartStudio/next/
 - Keyboard: **Space** adds another chord to the bar (up to 4), **Tab** goes to the next bar, Shift+Tab goes back, Enter goes to the next chord.
 - Auto jump is now off by default (the Auto button on the keypad turns it on; the setting is remembered).
 
-**Chord look** (Tools > Chord style / Appearance)
+**Chord look** (Tools > Chord style / Appearance). The Even chord text option was removed; chord text keeps the Classic look.
 - New chord styles: `C△7 Cm7 Cø7` (default in this build) and `C△7 C−7` (Real Book).
-- Chord text: **Even** (default) draws m, maj, sus, add, dim, aug and the numbers one size, raised after the root; **Classic** keeps the old look (small letters on the line, bigger raised numbers).
+- **Sheet look: Real Book** (Tools > Appearance): handwritten jazz chart look with the free Petaluma Script font (Steinberg, SIL Open Font License, see next/fonts/OFL.txt). Big root, small raised ♭/♯, small low chord types, pen-drawn △ and °, slash bass below, boxed section names, no bar numbers. Gig mode, PDF and JPG follow it. Pairs well with the C△7 chord style.
 - Chord size −/+ (70–150%), bar numbers (start of line / every bar / off), section colours (verse, chorus, bridge…).
 
 **Bar menu** (tap a bar, then the blue ••• button; or double-click, right-click, long-press)

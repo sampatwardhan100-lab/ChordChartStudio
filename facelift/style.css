@@ -966,9 +966,29 @@ body.sp-roomy .row{margin-bottom:22px}body.sp-roomy .bar{min-height:82px;padding
 #inkbar button i.sw.auto{background:linear-gradient(135deg,#000 50%,#fff 50%)}
 .paper.inkpad{padding-bottom:96px}
 
-/* chord text (Settings > Chord text). Even: one size, raised. Classic: small letters on the line, bigger raised numbers */
+/* chord tensions: small letters on the line, bigger raised numbers (all styles except Real Book) */
 small.tx{white-space:nowrap}
-html:not([data-tstyle=classic]) small.tx{vertical-align:.5em;line-height:1;font-weight:800}
-html[data-tstyle=classic] small.tx{vertical-align:baseline}
-html[data-tstyle=classic] small.tx .tq{font-size:.78em;font-weight:600}
-html[data-tstyle=classic] small.tx .tn{font-size:1em;font-weight:800;vertical-align:.45em;line-height:1}
+small.tx .tq{font-size:.78em;font-weight:600}
+small.tx .tn{font-size:1em;font-weight:800;vertical-align:.45em;line-height:1}
+.tri-p,.dim-p{display:none}
+/* Real Book style. Font: Petaluma Script by Steinberg, SIL Open Font License (fonts/OFL.txt) */
+@font-face{font-family:"Petaluma Script";src:url(fonts/PetalumaScript.woff2) format("woff2");font-display:swap}
+html[data-cstyle=book] .bar,html[data-cstyle=book] .sec,html[data-cstyle=book] .secin,html[data-cstyle=book] .h1in,html[data-cstyle=book] .artin,html[data-cstyle=book] #v-chart h1,html[data-cstyle=book] .kprow .now{font-family:"Petaluma Script","Marker Felt","Comic Sans MS",cursive}
+html[data-cstyle=book] .row{border-top:0;border-bottom:0;margin-bottom:12px}
+html[data-cstyle=book] .bar{min-height:62px;font-weight:400}
+html[data-cstyle=book] .bar *{font-weight:400}
+html[data-cstyle=book] .bar>i.bd.t-s{opacity:.9;background-image:linear-gradient(90deg,transparent .7em,currentColor .7em .8em,transparent .8em)}
+html[data-cstyle=book] .bar .n{display:none}
+html[data-cstyle=book] .bar .ac{font-size:.62em;position:relative;top:-.62em;margin-left:.02em}
+html[data-cstyle=book] small.tx{font-size:.62em;vertical-align:-.08em;line-height:1}
+html[data-cstyle=book] .ac+small.tx{margin-left:-.35em}
+html[data-cstyle=book] small.tx .tq,html[data-cstyle=book] small.tx .tn{font-size:1em;vertical-align:baseline;font-weight:400}
+html[data-cstyle=book] small.tx .tri{display:none}
+html[data-cstyle=book] .tri-p,html[data-cstyle=book] .dim-p{display:inline-block;overflow:visible}
+html[data-cstyle=book] .tri-p{width:.72em;height:.66em;margin-right:.04em}
+html[data-cstyle=book] .dim-p{width:.48em;height:.48em;margin-right:.04em}
+html[data-cstyle=book] .sec{font-weight:400;font-size:24px}
+html[data-cstyle=book] .sec b,html[data-cstyle=book] .secin{flex:none;width:auto;field-sizing:content;min-width:1.2ch;max-width:70%;border:2.5px solid currentColor;border-radius:8px;padding:0 .22em;font-weight:400;font-size:24px;line-height:1.15}
+html[data-cstyle=book] .h1in,html[data-cstyle=book] #v-chart h1{font-weight:400;letter-spacing:0}
+.pv-book{font-family:"Petaluma Script",cursive}.pv-book .pv-bar{border-left:1px solid currentColor}.pv-book .pv-bar:last-child{border-right:1px solid currentColor}.pv-book b{font-weight:400}
+html[data-cstyle=book] .bar .slot{font-size:1.32em;line-height:1.1}

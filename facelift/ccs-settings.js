@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   const KEY = 'ccs_set';
-  const DEF = { tstyle: 'even', style: 'table', theme: 'auto', paper: 'a4', barNums: true, header: true, gigAuto: 'off', launch: 'lib', spacing: 'normal', openMode: 'preview', tabMode: 'note', keypadMode: 'auto', scInvert: 'auto', autoJump: true, jumpDelay: 1, capoMode: 'shapes', smartSets: false, midiPC: false, midiOut: '', gigAudio: false, skin: 'ocean', accent: '', bgc: '', swipeL: 'delete', swipeR: 'setlist', slL: 'remove', slR: 'none', stL: 'delete', stR: 'none', cmL: 'resolve', cmR: 'none' };
-  const STYLES = [['table', 'Table', 'Boxed bars, like a grid'], ['open', 'Open', 'Just bar lines, like printed charts'], ['cards', 'Cards', 'Soft rounded bars']];
+  const DEF = { style: 'table', theme: 'auto', paper: 'a4', barNums: true, header: true, gigAuto: 'off', launch: 'lib', spacing: 'normal', openMode: 'preview', tabMode: 'note', keypadMode: 'auto', scInvert: 'auto', autoJump: true, jumpDelay: 1, capoMode: 'shapes', smartSets: false, midiPC: false, midiOut: '', gigAudio: false, skin: 'ocean', accent: '', bgc: '', swipeL: 'delete', swipeR: 'setlist', slL: 'remove', slR: 'none', stL: 'delete', stR: 'none', cmL: 'resolve', cmR: 'none' };
+  const STYLES = [['table', 'Table', 'Boxed bars, like a grid'], ['open', 'Open', 'Just bar lines, like printed charts'], ['cards', 'Cards', 'Soft rounded bars'], ['book', 'Real Book', 'Handwritten jazz chart, like the Real Book and iReal Pro']];
   let cur = null;
   function load() { if (cur) return cur; let o = {}; try { o = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {} cur = Object.assign({}, DEF, o); if (!STYLES.some(s => s[0] === cur.style)) cur.style = 'table'; return cur; }
   const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
@@ -26,7 +26,7 @@
       'html[data-skin] body.dark .paper{border-color:' + mix(DB, '#000000', .3) + '}';
   }
   function apply() {
-    const s = load(); document.documentElement.setAttribute('data-cstyle', s.style); document.documentElement.setAttribute('data-tstyle', s.tstyle === 'classic' ? 'classic' : 'even'); paintTheme();
+    const s = load(); document.documentElement.setAttribute('data-cstyle', s.style); if (s.style === 'book' && document.fonts && document.fonts.load) document.fonts.load('30px "Petaluma Script"').catch(() => {}); paintTheme();
     const dark = s.theme === 'dark' || (s.theme === 'auto' && mq && mq.matches);
     const go = () => { if (document.body) { document.body.classList.toggle('dark', !!dark); ['tight', 'normal', 'roomy', 'classic'].forEach(k => document.body.classList.toggle('sp-' + k, (s.spacing || 'normal') === k)); } };
     if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);

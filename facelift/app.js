@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.8Zg';
+  const VERSION = '12.0.0-alpha.8Zh';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -392,12 +392,14 @@
     let rest = m[3] || '', slash = '';
     const si = rest.indexOf('/'); if (si >= 0) { slash = rest.slice(si); rest = rest.slice(0, si); }
     const sl = slash ? '<small>/</small>' + fmtBase(slash.slice(1)) : '';
-    return esc(m[1] + acc) + (rest ? '<small class="tx">' + tensionHTML(rest) + '</small>' : '') + sl;
+    return esc(m[1]) + (acc ? '<span class="ac">' + esc(acc) + '</span>' : '') + (rest ? '<small class="tx">' + tensionHTML(rest) + '</small>' : '') + sl;
   }
-  // chord tensions: letters (m, sus, add, dim, aug…) and numbers get their own spans, so Settings > Chord text can size them (Even / Classic)
+  // chord tensions: letters (m, sus, add, dim, aug…) and numbers get their own spans; the Real Book style draws △ and ° as small pen shapes
+  const TRI = '<span class="tri">△</span><svg class="tri-p" viewBox="0 0 22 20" aria-hidden="true"><path d="M11 2.5 L20 18 L2 18.4 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+  const DIMS = '<span class="tri">°</span><svg class="dim-p" viewBox="0 0 20 20" aria-hidden="true"><ellipse cx="10" cy="10" rx="7" ry="7.5" fill="none" stroke="currentColor" stroke-width="3"/></svg>';
   function tensionHTML(rest) {
     const toks = String(rest).match(/(?:[#♯♭+\-]|b(?=\d))?\d+|[^\d]+/g) || [String(rest)];
-    return toks.map(t => /\d/.test(t) ? '<span class="tn">' + esc(t.replace(/^#/, '♯').replace(/^b/, '♭')) + '</span>' : '<span class="tq">' + esc(t) + '</span>').join('');
+    return toks.map(t => /\d/.test(t) ? '<span class="tn">' + esc(t.replace(/^#/, '♯').replace(/^b/, '♭')) + '</span>' : '<span class="tq">' + esc(t).replace(/[△Δ]/g, TRI).replace(/°/g, DIMS) + '</span>').join('');
   }
   function parseChord(ch) { const { base, mods } = splitMods(ch); const m = /^([A-G][#b]?)([^/]*)(?:\/([A-G][#b]?))?$/.exec(base || ''); return m ? { root: m[1], q: m[2] || '', bass: m[3] || '', mods } : { root: '', q: '', bass: '', mods: '' }; }
   const SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
