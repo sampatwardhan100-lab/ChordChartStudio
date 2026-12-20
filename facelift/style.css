@@ -992,3 +992,50 @@ html[data-cstyle=book] .sec b,html[data-cstyle=book] .secin{flex:none;width:auto
 html[data-cstyle=book] .h1in,html[data-cstyle=book] #v-chart h1{font-weight:400;letter-spacing:0}
 .pv-book{font-family:"Petaluma Script",cursive}.pv-book .pv-bar{border-left:1px solid currentColor}.pv-book .pv-bar:last-child{border-right:1px solid currentColor}.pv-book b{font-weight:400}
 html[data-cstyle=book] .bar .slot{font-size:1.32em;line-height:1.1}
+
+/* ---- 9A: ideas from the main app (ccs-v12.js) ---- */
+@font-face{font-family:"MuseJazz Text";src:url(fonts/MuseJazzText.woff2) format("woff2");font-display:swap}
+html.cfont .paper .bar,html.cfont .paper .secin,html.cfont .paper .sec b,html.cfont .paper .h1in,html.cfont .paper .artin,html.cfont .paper h1,html.cfont #gig .gstage,html.cfont .v12prev{font-family:var(--ccs-font)}
+html.ctc:not([data-cstyle=book]) .bar .slot .ac{font-size:calc(var(--ct-acc)*1em);position:relative;top:var(--ct-accp);vertical-align:baseline}
+html.ctc:not([data-cstyle=book]) .bar small.tx{font-size:1em;vertical-align:baseline}
+html.ctc:not([data-cstyle=book]) .bar small.tx .tq{font-size:calc(var(--ct-q)*1em);position:relative;top:var(--ct-qp);vertical-align:baseline;font-weight:700}
+html.ctc:not([data-cstyle=book]) .bar small.tx .tn{font-size:calc(var(--ct-n)*1em);position:relative;top:var(--ct-np);vertical-align:baseline}
+html.ctc:not([data-cstyle=book]) .bar .bs{font-size:calc(var(--ct-bass)*1em)}
+html.bn-line .row>.bar:not(:first-child) .n{display:none}
+.sec.secc{box-shadow:inset 4px 0 0 var(--secc);padding-left:10px;border-radius:3px}
+.sec.secc .secin,.sec.secc>b{color:var(--secc)}
+#gig .gs.secc{color:var(--secc);box-shadow:inset 4px 0 0 var(--secc);padding-left:.4em}
+.kprow{flex-wrap:wrap}
+.kphist{flex:1 0 100%;display:flex;align-items:center;gap:6px;min-width:0;margin-top:2px}
+.kphist .hl{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--ink3)}
+.kphist .hs{flex:1;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;min-width:0;padding:2px 0}
+.kphist .hs::-webkit-scrollbar{display:none}
+.kphist .hs button{flex:0 0 auto;height:34px;padding:0 10px;border-radius:9px;background:var(--surface);border:1px solid var(--line);font-weight:800;font-size:16px;white-space:nowrap;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:pan-x}
+.kphist .hs button small{font-size:.62em}
+.kphist .hs button:active{background:var(--accent);color:var(--accent-ink)}
+.kphist .hs em{font-size:12px;color:var(--ink3);font-style:normal;align-self:center}
+.kphist .hclr{height:30px;padding:0 8px;border-radius:8px;font-size:11px;font-weight:800;color:var(--danger,#dc2626);background:transparent}
+.tplgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:2px 0 10px}
+.tplgrid button{display:grid;grid-template-columns:26px 1fr;column-gap:8px;align-items:center;text-align:left;padding:10px;border-radius:12px;background:var(--surface);border:1.5px solid var(--line)}
+.tplgrid i{grid-row:1/3;font-size:17px;color:var(--accent);text-align:center}
+.tplgrid b{font-size:14px;line-height:1.2}
+.tplgrid small{font-size:11px;color:var(--ink2);line-height:1.25}
+.tplgrid button.on{border-color:var(--accent);background:var(--accent-soft)}
+.v12view{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:10px 12px;border-radius:14px;background:var(--accent-soft);color:var(--ink)}
+.v12view>i{color:var(--accent);font-size:18px}
+.v12view span{flex:1;min-width:0}.v12view b{display:block;font-size:14px}.v12view small{font-size:12px;color:var(--ink2)}
+.v12view button{padding:9px 12px;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:13px;white-space:nowrap}
+.v12view button.alt{background:transparent;color:var(--ink2);padding:9px 6px}
+.v12card .kv{flex-wrap:wrap;gap:6px;align-items:center}
+.v12card .kv .chiprow{margin:0}
+.v12num{display:flex;align-items:center;gap:8px}
+.v12num button{width:36px;height:36px;border-radius:9px;background:var(--bg);font-weight:900;font-size:18px}
+.v12num b{min-width:46px;text-align:center}
+.swr{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:64%}
+.swr .sw{width:26px;height:26px;border-radius:50%;border:0}
+.swr .sw.on{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
+.v12prev.bar{display:flex;flex-direction:row;flex-wrap:wrap;gap:16px;align-items:baseline;border:1px dashed var(--line);border-radius:10px;padding:12px;margin:8px 0;font-size:22px;font-weight:800;min-height:0;background:#fff;color:#111;pointer-events:none}
+.v12prev.bar .slot{border:0;background:none;padding:0}
+#gig #gclock{font-weight:700;margin-right:12px;opacity:.85;white-space:nowrap}
+#gig #gclock span{font-weight:600;opacity:.8;margin-left:6px}
+.kphead .v12pos{display:flex;flex-direction:column;line-height:1.1;white-space:nowrap}.kphead .v12pos b{font-size:12px}.kphead .v12pos small{font-size:10px;color:var(--ink3);font-weight:600}

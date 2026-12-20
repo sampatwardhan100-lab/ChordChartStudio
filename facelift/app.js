@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.8Zh';
+  const VERSION = '12.0.0-alpha.9A';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -391,7 +391,7 @@
     const acc = m[2] === '#' ? '♯' : m[2] === 'b' ? '♭' : m[2];
     let rest = m[3] || '', slash = '';
     const si = rest.indexOf('/'); if (si >= 0) { slash = rest.slice(si); rest = rest.slice(0, si); }
-    const sl = slash ? '<small>/</small>' + fmtBase(slash.slice(1)) : '';
+    const sl = slash ? '<small>/</small><span class="bs">' + fmtBase(slash.slice(1)) + '</span>' : '';
     return esc(m[1]) + (acc ? '<span class="ac">' + esc(acc) + '</span>' : '') + (rest ? '<small class="tx">' + tensionHTML(rest) + '</small>' : '') + sl;
   }
   // chord tensions: letters (m, sus, add, dim, aug…) and numbers get their own spans; the Real Book style draws △ and ° as small pen shapes

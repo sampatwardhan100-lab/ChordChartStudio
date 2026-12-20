@@ -764,7 +764,7 @@
       if (kind === 'z') bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
       const song = sanitizeSong(JSON.parse(new TextDecoder().decode(bytes)), getFreshSong); if (!song) throw new Error('bad-song'); return ensureIds(song);
     }
-    async function ccsViewLink(song) { let base = ccsShareBase(); if (base === CCS_SHARE_BASE) base += 'next/'; return base.replace(/index\.html$/, '') + '#view=' + await ccsEncodeView(song); }
+    async function ccsViewLink(song) { let base = ccsShareBase(); return base.replace(/index\.html$/, '') + '#view=' + await ccsEncodeView(song); }
     function CcsViewLinkBox({ getSong, showToast }) {
       const [busy, setBusy] = useState(false);
       const go = async (mode) => { setBusy(true); try { const s = getSong(); const url = await ccsViewLink(s); if (mode === 'share' && navigator.share) { try { await navigator.share({ title: s.title || 'Chord chart', url }); } catch (e) {} } else { try { await navigator.clipboard.writeText(url); showToast('View link copied'); } catch (e) { window.prompt('Copy this link:', url); } } } catch (e) { showToast('Could not make the link'); } setBusy(false); };

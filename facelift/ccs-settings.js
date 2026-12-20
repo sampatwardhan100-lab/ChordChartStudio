@@ -35,5 +35,7 @@
   function set(k, v) { const s = load(); s[k] = v; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} apply(); }
   if (mq && mq.addEventListener) mq.addEventListener('change', () => { if (load().theme === 'auto') apply(); });
   apply();
+  /* like the main app: open straight into the chart without an account on a first visit or from a view link; sign in from Settings or Library */
+  try { if (!localStorage.getItem('ccs_wasin') && !localStorage.getItem('ccs_guest') && (/[#&]view=/.test(location.hash) || !localStorage.getItem('ccs_firstrun'))) localStorage.setItem('ccs_guest', '1'); localStorage.setItem('ccs_firstrun', '1'); } catch (e) {}
   window.CCSSET = { get: load, set, apply, PRESETS, resolve, HEX, STYLES, DEF };
 })();
