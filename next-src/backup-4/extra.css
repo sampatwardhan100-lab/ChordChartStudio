@@ -1,0 +1,18 @@
+/* next: Real Book sheet look (Tools > Appearance > Sheet look). Font: Petaluma Script by Steinberg, SIL Open Font License (fonts/OFL.txt) */
+@font-face{font-family:"Petaluma Script";src:url(fonts/PetalumaScript.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"MuseJazz Text";src:url(fonts/MuseJazzText.woff2) format("woff2");font-display:swap}
+.ccs-book,.ccs-book input,.ccs-book .chord-input{font-family:var(--ccs-font,"Petaluma Script","Marker Felt",cursive)}
+.ccs-book [data-cb=head] input,.ccs-book [data-cb=head] div,.ccs-book [data-cb=sec] input,.ccs-book [data-cb=sec] div{font-weight:400!important;letter-spacing:0!important;text-transform:none!important}
+.ccs-book [data-cb=head]{border-bottom-width:0!important}
+.ccs-book [data-cb=sec] input{flex:none;width:auto;field-sizing:content;min-width:1ch;border:3px solid currentColor!important;border-radius:9px;padding:0 .18em;line-height:1.05;font-size:34px!important}
+.ccs-book .cb-chord{display:inline-flex;align-items:baseline;font-weight:400;line-height:1;white-space:nowrap;font-family:var(--ccs-font,"Petaluma Script","Marker Felt",cursive)}
+.ccs-book .cb-root{font-size:1.25em}
+.ccs-book .cb-acc{font-size:.62em;position:relative;top:-.62em;margin-left:.02em}
+.ccs-book .cb-q{font-size:.6em;position:relative;top:.08em;margin-left:.04em;display:inline-flex;align-items:baseline}
+.ccs-book .cb-acc+.cb-q{margin-left:-.35em}
+.ccs-book .cb-slash{display:inline-flex;align-items:flex-start;margin-left:-.05em;font-weight:400}
+.ccs-book .cb-tri{display:inline-block;width:.72em;height:.66em;margin-right:.04em;overflow:visible}
+.ccs-book .cb-dim{display:inline-block;width:.48em;height:.48em;margin-right:.04em;overflow:visible}
+.ccs-book .cb-sl{font-size:.9em;transform:rotate(12deg) translateY(.18em);opacity:.9;margin:0 .02em}
+.ccs-book .cb-bass{position:relative;top:.55em}
+.ccs-book .cb-bass .cb-root{font-size:.95em}
