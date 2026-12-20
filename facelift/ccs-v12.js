@@ -27,7 +27,7 @@
   const SEC_TYPES = [['intro', 'Intro', /^(intro|opening)/], ['verse', 'Verse', /^(verse|v\d|a\b|a\d)/], ['pre', 'Pre-chorus', /^(pre|build|lift)/], ['chorus', 'Chorus', /^(chorus|refrain|hook|c\d|b\b)/], ['bridge', 'Bridge', /^(bridge|middle|interlude|break)/], ['solo', 'Solo', /^(solo|instrumental|inst)/], ['outro', 'Outro', /^(outro|ending|coda|tag|end)/]];
   const SWATCH = ['#2563eb', '#16a34a', '#dc2626', '#9333ea', '#ea580c', '#0891b2', '#db2777', '#ca8a04', '#4f46e5', '#059669', '#b91c1c', '#7c3aed', '#475569', '#000000'];
   const SEC_DEF = { intro: '#475569', verse: '#2563eb', pre: '#0891b2', chorus: '#dc2626', bridge: '#9333ea', solo: '#ea580c', outro: '#475569', other: '#16a34a' };
-  const DEF = { ct: 'app', ctx: Object.assign({}, CT_PRESETS.classic), font: 'auto', secCol: false, pal: Object.assign({}, SEC_DEF), bnMode: 'all', fit: true, hist: true };
+  const DEF = { ct: 'app', ctx: Object.assign({}, CT_PRESETS.classic), font: 'auto', secCol: false, pal: Object.assign({}, SEC_DEF), bnMode: 'all', fit: true, hist: true, page: false };
   let set = (() => { let o = {}; try { o = JSON.parse(lsGet(KEY) || '{}') || {}; } catch (e) {} const s = Object.assign({}, DEF, o); s.ctx = Object.assign({}, DEF.ctx, o.ctx || {}); s.pal = Object.assign({}, SEC_DEF, o.pal || {}); return s; })();
   const save = () => { lsSet(KEY, JSON.stringify(set)); apply(); };
   const POS = { low: '.22em', line: '0', raised: '-.38em' };
@@ -39,6 +39,7 @@
     const f = FONTS.find(x => x[0] === set.font); r.classList.toggle('cfont', !!(f && f[2])); if (f && f[2]) r.style.setProperty('--ccs-font', f[2]); else r.style.removeProperty('--ccs-font');
     if (f && f[0] === 'pen' && document.fonts) document.fonts.load('30px "Petaluma Script"').catch(() => {}); if (f && f[0] === 'marker' && document.fonts) document.fonts.load('30px "MuseJazz Text"').catch(() => {});
     r.classList.toggle('bn-line', set.bnMode === 'line'); r.classList.toggle('secc-on', !!set.secCol);
+    r.classList.toggle('pgview', !!set.page); if (set.page) requestAnimationFrame(paginate); else unpaginate();
     paintSecs(document); fitAll(document);
   }
 
@@ -121,7 +122,7 @@
     if (!b) { v.insertAdjacentHTML('afterbegin', '<div class="v12view"><i class="fas fa-eye"></i><span><b>Shared chart</b><small>Read only. Transpose, print and Gig mode still work.</small></span><button data-v12="editcopy">Edit a copy</button><button data-v12="leaveview" class="alt">Close</button></div>'); }
   }
   const prevRender = F.onRender;
-  F.onRender = function () { if (prevRender) { try { prevRender(); } catch (e) {} } try { histSync(); paintSecs(document); requestAnimationFrame(() => fitAll($('#v-chart'))); viewBanner(); } catch (e) {} };
+  F.onRender = function () { if (prevRender) { try { prevRender(); } catch (e) {} } try { histSync(); paintSecs(document); requestAnimationFrame(() => { fitAll($('#v-chart')); if (set.page) paginate(); }); viewBanner(); } catch (e) {} };
   let fitT = 0; addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(() => fitAll(document), 150); });
 
   /* ------------------------------------------------------------ Gig mode: clock and song timer; fit and section colours on the stage */
@@ -135,6 +136,40 @@
   }, 1000);
   const gmo = new MutationObserver(muts => { for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1 && (n.id === 'gig' || n.closest && n.closest('#gstage'))) { const st = $('#gstage'); if (st) { paintSecs(document); requestAnimationFrame(() => fitAll(st)); } return; } });
   gmo.observe(document.body, { childList: true, subtree: true });
+
+  /* ------------------------------------------------------------ Page view: the chart as A4 (or Letter) sheets, like the main app; still editable */
+  function pageSize() { const letter = (window.CCSSET && window.CCSSET.get().paper) === 'letter'; return letter ? { w: 816, h: 1056 } : { w: 794, h: 1123 }; }
+  const PM = 56; /* page margin inside a sheet, top and bottom */
+  function unpaginate() { const p = $('#v-chart .paper'); if (!p) return; $$('.pgpush,.pgsep,.pgfoot', p).forEach(n => n.remove()); p.style.minHeight = ''; p.style.zoom = ''; }
+  function paginate() {
+    const v = $('#v-chart'), p = v && $('.paper', v); if (!p || !set.page) return;
+    $$('.pgpush,.pgsep,.pgfoot', p).forEach(n => n.remove()); p.style.minHeight = '';
+    const sz = pageSize(); p.style.setProperty('--pgw', sz.w + 'px');
+    const avail = Math.max(260, v.clientWidth - 16); const z = Math.min(1, avail / sz.w); p.style.zoom = z < 0.999 ? z.toFixed(4) : '';
+    const kids = [...p.children].filter(el => !/^(svg|datalist)$/i.test(el.tagName) && getComputedStyle(el).position !== 'absolute');
+    let page = 1;
+    const push = (el, h) => { const sp = document.createElement('div'); sp.className = 'pgpush'; sp.style.height = Math.max(0, h) + 'px'; el.before(sp); };
+    for (let i = 0; i < kids.length; i++) {
+      const el = kids[i]; let top = el.offsetTop; const bottom = top + el.offsetHeight, end = page * sz.h - PM, start = (page - 1) * sz.h + PM;
+      if (el.classList.contains('pgbrk') && top > start + 4) { push(el, page * sz.h + PM - top); page++; continue; }
+      if (bottom > end && top > start + 4) {
+        let at = el; const prev = kids[i - 1]; if (el.classList.contains('row') && prev && prev.classList.contains('sec') && prev.offsetTop > start + 4) at = prev;
+        top = at.offsetTop; push(at, page * sz.h + PM - top); page++;
+        while (el.offsetTop + el.offsetHeight > page * sz.h - PM && el.offsetHeight < sz.h - 2 * PM) page++;
+      }
+    }
+    const pages = Math.max(1, Math.ceil((p.scrollHeight - 1) / sz.h)); p.style.minHeight = (pages * sz.h) + 'px';
+    for (let k = 1; k <= pages; k++) {
+      if (k < pages) { const g = document.createElement('div'); g.className = 'pgsep'; g.style.top = (k * sz.h) + 'px'; g.setAttribute('aria-hidden', 'true'); p.appendChild(g); }
+      const f = document.createElement('div'); f.className = 'pgfoot'; f.style.top = (k * sz.h - 34) + 'px'; f.textContent = 'Page ' + k + ' of ' + pages; f.setAttribute('aria-hidden', 'true'); p.appendChild(f);
+    }
+  }
+  let pgT = 0; addEventListener('resize', () => { if (!set.page) return; clearTimeout(pgT); pgT = setTimeout(paginate, 120); });
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { if (set.page) paginate(); });
+  /* the View sheet gets a Page view switch under Chart style */
+  function pvRow() { return '<div data-v12pv="1"><div class="panel-h">Page view</div><div class="chiprow"><button data-v12s="page:0"' + (!set.page ? ' class="on"' : '') + '>Full width</button><button data-v12s="page:1"' + (set.page ? ' class="on"' : '') + '>A4 pages</button></div></div>'; }
+  const svmo = new MutationObserver(() => { const el = $('#sheetView'); if (!el || $('[data-v12pv]', el)) return; const cr = $('.chiprow', el); if (cr) cr.insertAdjacentHTML('afterend', pvRow()); });
+  svmo.observe(document.body, { childList: true, subtree: true });
 
   /* ------------------------------------------------------------ templates */
   const TPL = [['blank', 'Blank', 'One empty line', 'file'], ['pop', 'Song form', 'Intro, Verse, Pre-chorus, Chorus, Bridge, Outro', 'music'], ['blues', '12-bar blues', 'I7 · IV7 · V7 in the song key', 'guitar'], ['aaba', '32-bar AABA', 'Standard jazz form, 8 bars each', 'book-open'], ['ii-v', 'ii–V–I practice', 'Four keys of ii–V–I', 'rotate']];
@@ -253,6 +288,7 @@
     h += '<div class="kv"><span>Chord history in the keypad</span><button class="chip" data-v12s="hist:' + (set.hist ? '0' : '1') + '">' + (set.hist ? 'On' : 'Off') + '</button></div></div>';
     h += '<div class="card v12card"><h3>Sections & bar numbers</h3><div class="kv"><span>Colour sections by type</span><button class="chip" data-v12s="secCol:' + (set.secCol ? '0' : '1') + '">' + (set.secCol ? 'On' : 'Off') + '</button></div>';
     if (set.secCol) h += SEC_TYPES.concat([['other', 'Other']]).map(t => '<div class="kv"><span style="color:' + set.pal[t[0]] + ';font-weight:800">' + t[1] + '</span><span class="swr">' + SWATCH.map(c => '<button class="sw' + (set.pal[t[0]] === c ? ' on' : '') + '" style="background:' + c + '" data-v12s="pal-' + t[0] + ':' + c + '" aria-label="' + t[1] + ' colour"></button>').join('') + '</span></div>').join('');
+    h += '<div class="kv"><span>Page view (A4 sheets, like the main app)</span><button class="chip" data-v12s="page:' + (set.page ? '0' : '1') + '">' + (set.page ? 'On' : 'Off') + '</button></div>';
     h += '<div class="kv"><span>Bar numbers</span>' + chipRow('bnMode', [['all', 'Every bar'], ['line', 'Start of line']], set.bnMode) + '</div><div class="legend">Bar numbers count through the whole song. Turn them off with “Bar numbers” in Chart style.</div></div>';
     return h;
   }
@@ -275,9 +311,10 @@
     if (k === 'ct') { if (v === 'custom' && set.ct !== 'custom') set.ctx = Object.assign({}, ctVals() || CT_PRESETS.classic); set.ct = v; }
     else if (k.indexOf('pos-') === 0) { if (set.ct !== 'custom') { set.ctx = Object.assign({}, ctVals() || CT_PRESETS.classic); set.ct = 'custom'; } set.ctx[k.slice(4)] = v; }
     else if (k.indexOf('pal-') === 0) set.pal[k.slice(4)] = v;
-    else if (k === 'fit' || k === 'hist' || k === 'secCol') set[k] = v === '1';
+    else if (k === 'fit' || k === 'hist' || k === 'secCol' || k === 'page') set[k] = v === '1';
     else set[k] = v;
     save(); repaintYou(); F.render();
+    if (k === 'page') { const pv = $('[data-v12pv]'); if (pv) pv.outerHTML = pvRow(); }
   }, true);
 
   apply(); try { F.render(); } catch (e) {}

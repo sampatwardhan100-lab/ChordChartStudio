@@ -4336,7 +4336,7 @@
       const [ctext, setCtextS] = useState(() => { let v = null; try { v = JSON.parse(localStorage.getItem('ccs_ctext') || 'null'); } catch (e) {} if (!v) { let k = 1; try { const o = parseFloat(localStorage.getItem('ccs_csize')); if (o >= 0.7 && o <= 1.5) k = o; } catch (e) {} v = { ...CCS_CTEXT_PRESETS.classic, root: Math.round(30 * k) }; } return { ...CCS_CTEXT_PRESETS.classic, ...v }; });
       const setCtext = patch => setCtextS(prev => { const n = typeof patch === 'function' ? patch(prev) : { ...prev, ...patch }; try { localStorage.setItem('ccs_ctext', JSON.stringify(n)); } catch (e) {} return n; });
       // next 5: dark editor (Settings > App). Gig mode keeps its own light/dark switch.
-      const [uiTheme, setUiThemeS] = useState(() => { try { const v = localStorage.getItem('ccs_ui_theme'); return v === 'dark' || v === 'light' ? v : 'auto'; } catch (e) { return 'auto'; } });
+      const [uiTheme, setUiThemeS] = useState(() => { try { const v = localStorage.getItem('ccs_ui_theme'); return v === 'dark' || v === 'auto' ? v : 'light'; } catch (e) { return 'light'; } });
       const setUiTheme = v => { setUiThemeS(v); try { localStorage.setItem('ccs_ui_theme', v); } catch (e) {} };
       const [sysDark, setSysDark] = useState(() => !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches));
       useEffect(() => { if (!window.matchMedia) return; const mq = window.matchMedia('(prefers-color-scheme: dark)'); const f = () => setSysDark(mq.matches); if (mq.addEventListener) mq.addEventListener('change', f); else if (mq.addListener) mq.addListener(f); return () => { if (mq.removeEventListener) mq.removeEventListener('change', f); }; }, []);
@@ -7008,7 +7008,7 @@
                   </Card>
 
                   <Card id="about" icon="circle-info" title="App">
-                    <Row label="App colours" hint="Dark works well on stage and at night. Exports always print on white." scope="device"><Seg tid="uitheme" value={uiTheme} onChange={setUiTheme} opts={[['auto', 'Match device'], ['light', 'Light'], ['dark', 'Dark']]} /></Row>
+                    <Row label="App colours" hint="Dark works well on stage and at night. Exports always print on white." scope="device"><Seg tid="uitheme" value={uiTheme} onChange={setUiTheme} opts={[['light', 'Light'], ['dark', 'Dark'], ['auto', 'Match device']]} /></Row>
                     <Row label="Quick tour" hint="One-minute walk through the main features"><button onClick={() => { setShowSettings(false); ccsOpenTour(); }} className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-bold">Start</button></Row>
                     <Row label="About Chord Chart Studio" hint={'Version ' + CCS_APP_VERSION}><button onClick={() => { setShowSettings(false); setShowAbout(true); }} className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-bold">Open</button></Row>
                   </Card>

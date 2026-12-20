@@ -1039,3 +1039,8 @@ html.bn-line .row>.bar:not(:first-child) .n{display:none}
 #gig #gclock{font-weight:700;margin-right:12px;opacity:.85;white-space:nowrap}
 #gig #gclock span{font-weight:600;opacity:.8;margin-left:6px}
 .kphead .v12pos{display:flex;flex-direction:column;line-height:1.1;white-space:nowrap}.kphead .v12pos b{font-size:12px}.kphead .v12pos small{font-size:10px;color:var(--ink3);font-weight:600}
+/* Page view (ccs-v12.js) */
+html.pgview #v-chart .paper{width:var(--pgw,794px);max-width:none;padding:56px 60px 56px;border-radius:2px;box-shadow:0 2px 14px rgba(15,23,42,.16);margin:8px auto 24px;box-sizing:border-box;overflow:visible}
+html.pgview #v-chart .pgsep{position:absolute;left:-2px;right:-2px;height:28px;margin-top:-14px;background:var(--bg);box-shadow:0 -6px 8px -6px rgba(15,23,42,.18) inset,0 6px 8px -6px rgba(15,23,42,.18) inset;pointer-events:none;z-index:3}
+html.pgview #v-chart .pgfoot{position:absolute;right:60px;font-size:11px;color:#94a3b8;font-weight:600;pointer-events:none}
+html.pgview #v-chart .pgpush{pointer-events:none}
