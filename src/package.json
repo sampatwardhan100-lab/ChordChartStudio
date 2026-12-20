@@ -1,0 +1,12 @@
+{
+  "name": "ccs-web-build",
+  "private": true,
+  "type": "module",
+  "description": "Tools that build the Chord Chart Studio website from src/",
+  "devDependencies": {
+    "@babel/core": "^7.26.0",
+    "@babel/preset-react": "^7.26.3",
+    "esbuild": "^0.24.0",
+    "tailwindcss": "3.4.17"
+  }
+}

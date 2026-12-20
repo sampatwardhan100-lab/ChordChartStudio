@@ -1,15 +1,21 @@
 # Chord Chart Studio
 
-A chord chart editor and score reader that runs in the browser. The app is one file (`index.html`); the other files in this folder are its icons, install manifest, and the privacy and terms pages.
+A chord chart editor and score reader that runs in the browser: https://sampatwardhan100-lab.github.io/ChordChartStudio/
 
-- Build charts with bars, chords, sections, tempo and repeats; long-press or right-click any bar to change tempo, time signature or key there, or to copy, cut, paste, move and delete; type chords quickly, or write them with a stylus
-- Import charts from PDF, MusicXML, Guitar Pro, MIDI, text and pictures, or keep a PDF or photo exactly as it is
-- PDF scores: full-screen reader with book-style two-page view (pairs, book or slide), crop, night mode, bookmarks, and Apple Pencil notes
-- Setlists with a full-screen Perform mode, page-turn pedals and half-page turns
+- Start from a template (song form, 12-bar blues, 32-bar AABA, ii–V–I) or open, paste and import charts (PDF, MusicXML, Guitar Pro, MIDI, text, pictures, iReal Pro)
+- Fast chord keypad with chord history, Real Book look, chord text sizes and fonts
+- PDF scores: full-screen reader with two-page view, crop, night mode, bookmarks and Apple Pencil notes
+- Setlists and Gig mode with tap-to-turn pages, page-turn pedals, clock and song timer
 - Practice audio with loops, a tempo trainer and a waveform editor
-- Sign in and share charts or setlists with your band, with live editing and private notes
+- Share charts by link (no sign-in) or sign in to edit live with your band
 - Export to PDF, JPG, text and ChordPro
 
-Version 11.1.4
+Version 12.0.0
 
-Files in this folder: `index.html` (the app), `privacy.html`, `terms.html`, `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `robots.txt`, `sw.js` (offline support). See `PLAY_STORE.md` for publishing on Google Play.
+## Folders
+- Root: the website (built files: `index.html`, `app.js`, `app.css`, `firebase.js`, `sw.js`, `fonts/`, `vendor/`, icons, privacy and terms pages)
+- `src/`: the source and build tools (see `src/README.md`)
+- `classic/`: the previous main version (v11.1.4), unchanged, as a fallback
+- `facelift/`: the separate redesign, to be combined later
+- `android-app/`: the Android (Capacitor) project; see `PLAY_STORE.md`
+- `next/`: forwards old /next links to the main app

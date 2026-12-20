@@ -1,4 +1,4 @@
-// Turns ccs.html (the single-file app) into a self-contained, offline www/ folder.
+// Turns ccs.html (the single-file app made by src/mk.mjs) into a self-contained, offline www/ folder.
 import { readFile, writeFile, mkdir, cp, rm } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { build, transform } from 'esbuild';
@@ -41,6 +41,8 @@ await cp(`${nm}/jspdf/dist/jspdf.umd.min.js`, `${OUT}/vendor/jspdf.js`);
 await cp(`${nm}/@fortawesome/fontawesome-free/css`, `${OUT}/vendor/fa/css`, { recursive: true });
 await cp(`${nm}/@fortawesome/fontawesome-free/webfonts`, `${OUT}/vendor/fa/webfonts`, { recursive: true });
 await cp('assets/chordchartstudio_logo_concept_1790526518580.jpg', `${OUT}/chordchartstudio_logo_concept_1790526518580.jpg`);
+await cp('../fonts', `${OUT}/fonts`, { recursive: true }); // Real Book / jazz chord fonts used by src/extra.css
+for (const f of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png']) await cp(`../${f}`, `${OUT}/${f}`);
 
 // 6. Rewrite the HTML
 html = html

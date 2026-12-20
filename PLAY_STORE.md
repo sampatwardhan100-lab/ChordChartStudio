@@ -92,7 +92,7 @@ Google's review usually takes a few days.
 ## Updating later
 
 - **App changes** (anything in `index.html`): push to this repository as usual. Play users get them automatically.
-  If an update seems slow to appear, change `CACHE = 'ccs-v1'` in `sw.js` to `ccs-v2` (and so on).
+  If an update seems slow to appear, rebuild with a new cache name: `sh src/build.sh ccs-v12-0-1` (see `src/README.md`).
 - **Name, icon, package or Android settings**: rebuild in PWABuilder with the **same package ID and your
   saved `signing.keystore`**, raise the version number, and upload the new `.aab`.
 
@@ -101,8 +101,6 @@ Google's review usually takes a few days.
 Run the **Build Android APK** workflow (GitHub -> Actions). It builds `android-app/` and gives you an installable `app-debug.apk`. It is for testing only; use PWABuilder above for the Play Store file.
 
 
-## Faster, offline-ready version (`next/`)
-The folder `next/` holds a pre-built test copy of the app (version 11.2.0-next, with the ChordCharter-inspired changes listed in `next-src/README.md`) that starts faster and opens offline after
-the first visit. Try it at https://sampatwardhan100-lab.github.io/ChordChartStudio/next/ on your phone. If it works for you,
-ask Claude to "promote next to the main site"; then run PWABuilder on the main address.
+## Faster, offline-ready version
+Since v12.0.0 the main site is the fast, offline-ready build (made from `src/`, see `src/README.md`). The old single-file Classic app is in `classic/`.
 Libraries (React, jsPDF, html2canvas, Firebase, icons) are still downloaded from public CDNs the first time, then saved on the device.
