@@ -27,6 +27,16 @@ Live: https://sampatwardhan100-lab.github.io/ChordChartStudio/next/
 - **View link, no sign-in needed** (Share dialog): the chart travels inside the link, so anyone can open, transpose, print or use Gig mode, with no account. It is a snapshot; send a new link after changes. "Edit a copy" turns it into your own chart (your previous chart is kept in My songs).
 - **iReal Pro import**: Import many accepts iReal Pro playlist .html files; Import text accepts pasted irealb:// links. Anything that could not be shown (fermatas, rhythm slashes, long text, small alternate chords) is listed next to the song before you add it.
 
+## Update 4 (Settings and Tools reorganised)
+
+- **Tools** (top bar "Tools", phone menu "All tools") now only holds actions, in groups: Song, Import & export, Play & practise, Write & draw, Library & band, Help. It links to Settings.
+- **Settings** (gear) is one window with sections: Chords, Chord text, Sheet & fonts, Page & layout, Keypad & typing, App. Each row says whether it applies to **this song** or **this device**. The old Preferences window and the settings inside Tools are gone.
+- **Chord text**: number fields in px for main letter, flat/sharp, chord type letters (m, maj, sus, add, dim, aug), numbers and bass note, with Low / On line / Raised for flat/sharp, chord type and numbers. Presets: Classic, Balanced, Even, Book. Live preview.
+- **Fonts**: Automatic, Clean (Inter), Real Book pen (Petaluma Script), Marker (MuseJazz Text, SIL OFL, next/fonts/OFL-MuseJazzText.txt), Printed (serif).
+- **Section colours**: pick a colour for each section type (14 colours).
+- **Keypad**: all rows always shown (greyed until you pick a root); More stays open by default and remembers your choice. The header counts lines and bars through the whole song (e.g. "Chorus · Line 9 · Bar 33"). Chord history adds new chords at the right end, scrolls to the newest, and has a Clear button.
+- Main Classic (index.html) had no changes since this test build was forked, so nothing needed copying.
+
 ## How to rebuild
 
 The source is `next-src/ccs-next.jsx` (Classic's app code with the changes above). The page head, styles and Firebase setup are read from the root `index.html`.

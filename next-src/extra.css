@@ -1,10 +1,11 @@
 /* next: Real Book sheet look (Tools > Appearance > Sheet look). Font: Petaluma Script by Steinberg, SIL Open Font License (fonts/OFL.txt) */
 @font-face{font-family:"Petaluma Script";src:url(fonts/PetalumaScript.woff2) format("woff2");font-display:swap}
-.ccs-book,.ccs-book input,.ccs-book .chord-input{font-family:"Petaluma Script","Marker Felt","Comic Sans MS",cursive}
+@font-face{font-family:"MuseJazz Text";src:url(fonts/MuseJazzText.woff2) format("woff2");font-display:swap}
+.ccs-book,.ccs-book input,.ccs-book .chord-input{font-family:var(--ccs-font,"Petaluma Script","Marker Felt",cursive)}
 .ccs-book [data-cb=head] input,.ccs-book [data-cb=head] div,.ccs-book [data-cb=sec] input,.ccs-book [data-cb=sec] div{font-weight:400!important;letter-spacing:0!important;text-transform:none!important}
 .ccs-book [data-cb=head]{border-bottom-width:0!important}
 .ccs-book [data-cb=sec] input{flex:none;width:auto;field-sizing:content;min-width:1ch;border:3px solid currentColor!important;border-radius:9px;padding:0 .18em;line-height:1.05;font-size:34px!important}
-.ccs-book .cb-chord{display:inline-flex;align-items:baseline;font-weight:400;line-height:1;white-space:nowrap;font-family:"Petaluma Script","Marker Felt",cursive}
+.ccs-book .cb-chord{display:inline-flex;align-items:baseline;font-weight:400;line-height:1;white-space:nowrap;font-family:var(--ccs-font,"Petaluma Script","Marker Felt",cursive)}
 .ccs-book .cb-root{font-size:1.25em}
 .ccs-book .cb-acc{font-size:.62em;position:relative;top:-.62em;margin-left:.02em}
 .ccs-book .cb-q{font-size:.6em;position:relative;top:.08em;margin-left:.04em;display:inline-flex;align-items:baseline}

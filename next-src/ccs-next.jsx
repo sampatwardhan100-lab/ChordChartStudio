@@ -972,30 +972,35 @@
               <h3 className="text-sm font-black uppercase tracking-wider">Menu</h3>
               <button onClick={onClose} aria-label="Close menu" className="p-2 -mr-2 text-gray-500 hover:text-black"><i className="fas fa-xmark"></i></button>
             </div>
-            <Group title="Chart">
+            <Group title="Song">
               <Tile icon="file-circle-plus" label="New" onClick={items.newChart} />
               <Tile icon="folder-open" label="Open file" onClick={items.openFile} />
+              <Tile icon="file-lines" label="Pages" onClick={items.pages} />
               <Tile icon="music" label="Demo" onClick={items.demo} />
+            </Group>
+            <Group title="Import & export">
               <Tile icon="file-import" label="Import text" onClick={items.importText} />
               <Tile icon="layer-group" label="Import many" onClick={items.bulk} />
-              <Tile icon="music" label="Practice audio" onClick={items.audio} />
-              <Tile icon="file-lines" label="Pages" onClick={items.pages} />
-              <Tile icon="guitar" label="Gig mode" onClick={items.gig} hot />
-            </Group>
-            <Group title="Library and sharing">
-              <Tile icon="folder-tree" label="My songs" onClick={items.library} />
-              <Tile icon="list-ol" label="Setlists" onClick={items.setlists} off={!signedIn} />
-              <Tile icon="clock-rotate-left" label="History" onClick={items.history} off={!hasCloud} />
-              <Tile icon="file-export" label="Export text" onClick={items.exportText} />
               <Tile icon="file-pdf" label="PDF" onClick={items.pdf} />
               <Tile icon="image" label="JPG" onClick={items.jpg} />
+              <Tile icon="file-export" label="Export text" onClick={items.exportText} />
             </Group>
-            <Group title="Tools">
-              <Tile icon="keyboard" label="Chord keys" onClick={items.keys} />
+            <Group title="Play & practise">
+              <Tile icon="guitar" label="Gig mode" onClick={items.gig} hot />
+              <Tile icon="keyboard" label="Chord keypad" onClick={items.keys} />
               <Tile icon="plug" label="MIDI" onClick={items.midi} />
+              <Tile icon="headphones" label="Practice audio" onClick={items.audio} />
+            </Group>
+            <Group title="Library & band">
+              <Tile icon="folder-tree" label="My songs" onClick={items.library} />
+              <Tile icon="user-plus" label="Share" onClick={items.share} />
+              <Tile icon="list-ol" label="Setlists" onClick={items.setlists} off={!signedIn} />
+              <Tile icon="clock-rotate-left" label="History" onClick={items.history} off={!hasCloud} />
+            </Group>
+            <Group title="App">
               <Tile icon="table-cells-large" label="All tools" onClick={items.tools} />
-              <Tile icon="chevron-up" label="Hide ribbon" onClick={items.focus} />
               <Tile icon="gear" label="Settings" onClick={items.settings} />
+              <Tile icon="chevron-up" label="Hide ribbon" onClick={items.focus} />
               <Tile icon="circle-info" label="About" onClick={items.about} />
             </Group>
           </div>
@@ -3496,11 +3501,13 @@
       }))));
       return out.slice(0, 24);
     }
-    function CcsKeypad({ song, info, fmt, onRoot, onSet, onNextSlot, onPrevSlot, onNextBar, onSplit, onMod, onClose, autoJump, onAutoJump, pending, countdown, onJumpNow, onStay, onAfterEdit }) {
-      const [more, setMore] = useState(false); const [slash, setSlash] = useState(false);
+    function CcsKeypad({ song, info, history, onClearHistory, fmt, onRoot, onSet, onNextSlot, onPrevSlot, onNextBar, onSplit, onMod, onClose, autoJump, onAutoJump, pending, countdown, onJumpNow, onStay, onAfterEdit }) {
+      const [more, setMoreS] = useState(() => { try { return localStorage.getItem('ccs_kp_more') !== '0'; } catch (e) { return true; } }); const setMore = f => setMoreS(prev => { const n = typeof f === 'function' ? f(prev) : f; try { localStorage.setItem('ccs_kp_more', n ? '1' : '0'); } catch (e) {} return n; }); const [slash, setSlash] = useState(false);
+      const chipRef = useRef(null);
       const bar = info ? (((song.sections.find(x => x.id === info.secId) || {}).lines || [])[info.lineIdx] || [])[info.barIdx] : null;
       const cur = bar ? (bar.slots[info.slotIdx || 0] || '') : '';
-      const p = ccsKpParse(cur); const chips = useMemo(() => ccsSongChords(song), [song]);
+      const p = ccsKpParse(cur); const chips = history || [];
+      useEffect(() => { const el = chipRef.current; if (el) el.scrollTo({ left: el.scrollWidth, behavior: 'smooth' }); }, [chips.length]);
       useEffect(() => { setSlash(false); }, [info && info.secId, info && info.lineIdx, info && info.barIdx, info && info.slotIdx]);
       const set = (v, edit = true) => { onSet(v); if (edit && onAfterEdit) onAfterEdit(); };
       const root = r => { if (slash && p) { set(ccsKpJoin({ ...p, bass: r })); setSlash(false); return; } if (onRoot && onRoot()) { set(r); return; } set(p && p.root === r ? cur : r + (p ? p.mods : '')); };
@@ -3516,7 +3523,10 @@
       const QUALS = ['m', 'maj7', 'm7', '7', 'dim', 'aug', 'sus4'];
       const EXTS = ['6', '9', '11', '13', 'add9'];
       const MORE = ['m7b5', 'dim7', '7sus4', 'sus2', '5', 'mMaj7', '69', '7b9', '7#9', '7#11', '7b13', '7#5', 'add11', 'alt'];
-      const where = info ? 'Bar ' + (info.barIdx + 1) + ' · line ' + (info.lineIdx + 1) + (bar && bar.slots.length > 1 ? ' · chord ' + ((info.slotIdx || 0) + 1) + '/' + bar.slots.length : '') : 'Tap a bar';
+      // line and bar numbers run through the whole song, like the bar numbers on the page
+      let where = 'Tap a bar';
+      if (info) { let lineNo = 0, barNo = 0, secName = ''; for (const sc of song.sections) { if (sc.id === info.secId) { secName = sc.name || ''; for (let l = 0; l < info.lineIdx; l++) barNo += (sc.lines[l] || []).length; lineNo += info.lineIdx; break; } lineNo += sc.lines.length; sc.lines.forEach(l => { barNo += l.length; }); }
+        where = (secName ? secName + ' · ' : '') + 'Line ' + (lineNo + 1) + ' · Bar ' + (barNo + info.barIdx + 1) + (bar && bar.slots.length > 1 ? ' · chord ' + ((info.slotIdx || 0) + 1) + '/' + bar.slots.length : ''); }
       return <div data-testid="kp" className="no-print fixed bottom-0 left-0 right-0 z-50 bg-gray-900 text-white shadow-[0_-8px_24px_rgba(0,0,0,.35)] px-2 pt-1.5" style={{ paddingBottom: 'calc(8px + env(safe-area-inset-bottom))' }} onPointerDown={e => e.preventDefault()}>
         <div className="max-w-3xl mx-auto flex flex-col gap-1.5">
           <div className="flex items-center gap-2 text-[11px] text-gray-300 min-h-[22px]">
@@ -3527,27 +3537,30 @@
             <button data-testid="kp-autojump" onClick={onAutoJump} title="Auto jump to the next bar after a short pause" className={'px-1.5 py-0.5 rounded font-black ' + (autoJump ? 'bg-amber-400 text-black' : 'bg-gray-700 text-gray-300')}><i className={'fas ' + (autoJump ? 'fa-bolt' : 'fa-pause')}></i> Auto</button>
             <button data-testid="kp-close" onClick={onClose} aria-label="Hide keypad" className="px-1.5 text-gray-300 hover:text-white"><i className="fas fa-xmark"></i></button>
           </div>
-          {chips.length > 0 && <div data-testid="kp-chips" className="flex gap-1 overflow-x-auto no-scrollbar pb-0.5">
-            {chips.map(c => <button key={c} onClick={() => { onSet(c); onNextSlot(); }} className="shrink-0 h-9 px-2.5 rounded-lg bg-gray-700 hover:bg-gray-600 text-white font-black text-sm" title={'Insert ' + c + ' and move on'}>{fmt ? fmt(c) : c}</button>)}
-          </div>}
+          <div className="flex items-center gap-1">
+            <div ref={chipRef} data-testid="kp-chips" className="flex-1 flex gap-1 overflow-x-auto no-scrollbar pb-0.5 min-h-[36px] items-center">
+              {chips.length ? chips.map(c => <button key={c} onClick={() => { onSet(c); onNextSlot(); }} className="shrink-0 h-9 px-2.5 rounded-lg bg-gray-700 hover:bg-gray-600 text-white font-black text-sm" title={'Insert ' + c + ' and move on'}>{fmt ? fmt(c) : c}</button>) : <span className="text-[11px] text-gray-400 px-1">Chords you enter show up here for one-tap reuse.</span>}
+            </div>
+            {chips.length > 0 && <button data-testid="kp-hist-clear" onClick={onClearHistory} className="shrink-0 h-9 px-2 rounded-lg bg-gray-800 border border-gray-600 text-gray-300 hover:text-white text-[11px] font-bold" title="Clear chord history"><i className="fas fa-eraser mr-1"></i>Clear</button>}
+          </div>
           <div className="grid grid-cols-9 gap-1">
             {['A', 'B', 'C', 'D', 'E', 'F', 'G'].map(r => <button key={r} data-testid={'kp-root-' + r} onClick={() => root(r)} className={kRoot + ((slash ? p && p.bass && p.bass[0] === r : p && p.root[0] === r) ? ' ring-2 ring-blue-400' : '')}>{r}</button>)}
             <button data-testid="kp-sharp" disabled={!p} onClick={() => acc('#')} className={kRoot + ' disabled:opacity-30' + (p && p.root[1] === '#' ? kOn : '')}>♯</button>
             <button data-testid="kp-flat" disabled={!p} onClick={() => acc('b')} className={kRoot + ' disabled:opacity-30' + (p && p.root[1] === 'b' ? kOn : '')}>♭</button>
           </div>
-          {p && <div className="grid grid-cols-8 gap-1">
-            {QUALS.map(q => <button key={q} data-testid={'kp-q-' + q} onClick={() => qual(q)} className={kQ + (p.q === q ? kOn : '')}>{q}</button>)}
-            <button data-testid="kp-more" onClick={() => setMore(v => !v)} className={kQ + (more ? kOn : '')}>{more ? 'Less' : 'More ›'}</button>
+          {<div className={'grid grid-cols-8 gap-1' + (p ? '' : ' opacity-40 pointer-events-none')}>
+            {QUALS.map(q => <button key={q} data-testid={'kp-q-' + q} onClick={() => qual(q)} className={kQ + (p && p.q === q ? kOn : '')}>{q}</button>)}
+            <button data-testid="kp-more" onClick={() => setMore(v => !v)} className={kQ + ' pointer-events-auto' + (more ? kOn : '')}>{more ? 'Less' : 'More ›'}</button>
           </div>}
-          {p && <div className="grid grid-cols-6 gap-1">
+          {<div className={'grid grid-cols-6 gap-1' + (p ? '' : ' opacity-40 pointer-events-none')}>
             {EXTS.map(e => <button key={e} data-testid={'kp-x-' + e} onClick={() => ext(e)} className={kQ}>{e}</button>)}
             <button data-testid="kp-slash" onClick={() => setSlash(v => !v)} className={kQ + (slash ? kOn : '')} title="Then tap the bass note">{slash ? '/ bass…' : '/'}</button>
           </div>}
-          {p && more && <div data-testid="kp-morepanel" className="flex flex-col gap-1">
-            <div className="grid grid-cols-7 gap-1">{MORE.map(q => <button key={q} onClick={() => qual(q)} className={kQ + ' !h-9 text-xs' + (p.q === q ? kOn : '')}>{q}</button>)}</div>
+          {more && <div data-testid="kp-morepanel" className={'flex flex-col gap-1' + (p ? '' : ' opacity-40 pointer-events-none')}>
+            <div className="grid grid-cols-7 gap-1">{MORE.map(q => <button key={q} onClick={() => qual(q)} className={kQ + ' !h-9 text-xs' + (p && p.q === q ? kOn : '')}>{q}</button>)}</div>
             <div className="grid grid-cols-6 gap-1">
-              {[['_H', 'Hold'], ['_S', 'Stop'], ['.', 'Dot'], ['_T', 'Tie']].map(([m, l]) => <button key={m} onClick={() => onMod(m)} className={kQ + ' !h-9 text-xs' + (p.mods.includes(m) ? kOn : '')}>{l}</button>)}
-              {p.bass ? <><button onClick={() => accBass('#')} className={kQ + ' !h-9 text-xs'}>bass ♯</button><button onClick={() => accBass('b')} className={kQ + ' !h-9 text-xs'}>bass ♭</button></> : null}
+              {[['_H', 'Hold'], ['_S', 'Stop'], ['.', 'Dot'], ['_T', 'Tie']].map(([m, l]) => <button key={m} onClick={() => onMod(m)} className={kQ + ' !h-9 text-xs' + (p && p.mods.includes(m) ? kOn : '')}>{l}</button>)}
+              {p && p.bass ? <><button onClick={() => accBass('#')} className={kQ + ' !h-9 text-xs'}>bass ♯</button><button onClick={() => accBass('b')} className={kQ + ' !h-9 text-xs'}>bass ♭</button></> : null}
             </div>
           </div>}
           <div className="grid grid-cols-6 gap-1">
@@ -3559,17 +3572,47 @@
         </div>
       </div>;
     }
-    // next: colour per section type (Appearance > Section colours)
-    function ccsSecColor(name) {
+    // next: building blocks for the Settings window (defined once so inputs keep focus while typing)
+    const CCS_SET_UI = (() => {
+      const Row = ({ label, hint, scope, children, tid }) => <div data-row={tid || label} className="flex items-center justify-between gap-3 py-2.5 border-b border-gray-100 last:border-0"><div className="min-w-0"><div className="text-[13px] font-bold text-gray-900 leading-tight">{label}{scope && <span className={'ml-1.5 align-middle whitespace-nowrap text-[9px] font-black uppercase tracking-wide px-1.5 py-0.5 rounded ' + (scope === 'song' ? 'bg-blue-50 text-blue-700' : 'bg-gray-100 text-gray-500')}>{scope === 'song' ? 'This song' : 'This device'}</span>}</div>{hint && <div className="text-[11px] text-gray-500 leading-tight mt-0.5">{hint}</div>}</div><div className="shrink-0 flex items-center gap-1.5">{children}</div></div>;
+      const Seg = ({ value, opts, onChange, tid }) => <span className="inline-flex border border-gray-300 rounded-lg overflow-hidden bg-white">{opts.map(([v, l]) => <button key={v} data-testid={tid ? tid + '-' + v : undefined} onClick={() => onChange(v)} className={'px-2.5 py-1 text-[12px] font-bold ' + (value === v ? 'bg-gray-900 text-white' : 'hover:bg-gray-100 text-gray-700')}>{l}</button>)}</span>;
+      const Num = ({ value, onChange, min, max, step = 1, tid }) => <span className="inline-flex items-center border border-gray-300 rounded-lg bg-white overflow-hidden"><button onClick={() => onChange(Math.max(min, value - step))} className="px-2 py-1 hover:bg-gray-100 font-black" aria-label="Smaller">−</button><input data-testid={tid} type="number" inputMode="numeric" min={min} max={max} value={value} onChange={e => { const v = parseInt(e.target.value, 10); if (!isNaN(v)) onChange(Math.min(max, Math.max(min, v))); }} className="w-12 text-center text-[13px] font-black outline-none py-1" style={{ fontSize: 16 }} /><button onClick={() => onChange(Math.min(max, value + step))} className="px-2 py-1 hover:bg-gray-100 font-black" aria-label="Bigger">+</button></span>;
+      const Sel = ({ value, onChange, opts, tid }) => <select data-testid={tid} value={value} onChange={e => onChange(e.target.value)} className="border border-gray-300 rounded-lg px-2 py-1 font-bold bg-white max-w-[12rem]" style={{ fontSize: 14 }}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>;
+      const Tog = ({ on, onChange, tid }) => <button data-testid={tid} role="switch" aria-checked={on} onClick={() => onChange(!on)} className={'w-11 h-6 rounded-full relative transition-colors ' + (on ? 'bg-blue-600' : 'bg-gray-300')}><span className={'absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ' + (on ? 'left-[22px]' : 'left-0.5')}></span></button>;
+      const Card = ({ id, icon, title, children }) => <section id={'set-' + id} data-set={id} className="bg-white rounded-xl border border-gray-200 px-3.5 py-1 scroll-mt-16"><h4 className="flex items-center gap-2 text-[11px] font-black uppercase tracking-widest text-gray-500 pt-2.5 pb-1"><i className={'fas fa-' + icon + ' text-gray-400'}></i>{title}</h4>{children}</section>;
+      return { Row, Seg, Num, Sel, Tog, Card };
+    })();
+    // next: chord text presets (px at 1-2 chords per bar, 8 lines a page). pos: 'low' | 'line' | 'raised'
+    const CCS_CTEXT_PRESETS = {
+      classic: { root: 30, acc: 30, tension: 14, number: 18, bass: 24, accPos: 'line', tenPos: 'line', numPos: 'raised' },
+      balanced: { root: 30, acc: 24, tension: 18, number: 18, bass: 24, accPos: 'raised', tenPos: 'line', numPos: 'raised' },
+      matched: { root: 30, acc: 22, tension: 17, number: 17, bass: 22, accPos: 'raised', tenPos: 'raised', numPos: 'raised' },
+      book: { root: 32, acc: 20, tension: 17, number: 17, bass: 22, accPos: 'raised', tenPos: 'low', numPos: 'low' },
+    };
+    const CCS_POS_TOP = { low: '0.22em', line: '0', raised: '-0.38em' };
+    // next: sheet fonts. Bundled ones are free (SIL Open Font License), see fonts/
+    const CCS_FONTS = {
+      auto: { label: 'Automatic (matches the sheet look)' },
+      inter: { label: 'Clean (Inter)', css: 'Inter, system-ui, -apple-system, sans-serif' },
+      petaluma: { label: 'Real Book pen (Petaluma Script)', css: '"Petaluma Script", "Marker Felt", cursive', load: '"Petaluma Script"' },
+      musejazz: { label: 'Marker (MuseJazz Text)', css: '"MuseJazz Text", "Marker Felt", cursive', load: '"MuseJazz Text"' },
+      serif: { label: 'Printed (serif)', css: 'Georgia, "Times New Roman", serif' },
+    };
+    // next: colour per section type (Settings > Sheet > Section colours)
+    const CCS_SEC_TYPES = [['intro', 'Intro / Outro'], ['verse', 'Verse'], ['pre', 'Pre-chorus'], ['chorus', 'Chorus'], ['bridge', 'Bridge'], ['solo', 'Solo / Interlude'], ['other', 'Other']];
+    const CCS_SEC_DEFAULT = { intro: '#059669', verse: '#2563eb', pre: '#0891b2', chorus: '#db2777', bridge: '#7c3aed', solo: '#d97706', other: '#4b5563' };
+    const CCS_SWATCHES = ['#111827', '#4b5563', '#dc2626', '#ea580c', '#d97706', '#ca8a04', '#16a34a', '#059669', '#0891b2', '#2563eb', '#4f46e5', '#7c3aed', '#c026d3', '#db2777'];
+    function ccsSecType(name) {
       const n = String(name || '').toLowerCase();
-      if (/pre[\s-]?chorus|build/.test(n)) return '#0891b2';
-      if (/chorus|refrain|hook/.test(n)) return '#db2777';
-      if (/verse|^v\d|antara/.test(n)) return '#2563eb';
-      if (/bridge|middle|^b$/.test(n)) return '#7c3aed';
-      if (/solo|interlude|instr|break|fill/.test(n)) return '#d97706';
-      if (/intro|outro|ending|coda|tag|mukhda/.test(n)) return '#059669';
-      return '#4b5563';
+      if (/pre[\s-]?chorus|build/.test(n)) return 'pre';
+      if (/chorus|refrain|hook/.test(n)) return 'chorus';
+      if (/verse|^v\d|antara/.test(n)) return 'verse';
+      if (/bridge|middle|^b$/.test(n)) return 'bridge';
+      if (/solo|interlude|instr|break|fill/.test(n)) return 'solo';
+      if (/intro|outro|ending|coda|tag|mukhda/.test(n)) return 'intro';
+      return 'other';
     }
+    function ccsSecColor(name, pal) { const t = ccsSecType(name); return (pal && pal[t]) || CCS_SEC_DEFAULT[t]; }
     function CcsTopText({ t }) {
       const s = String(t || ''); const ic = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, width: 14, height: 14, viewBox: '0 0 14 14', className: 'inline-block mr-0.5 align-[-2px]' };
       return <>
@@ -4209,6 +4252,7 @@
       const APP_VERSION = CCS_APP_VERSION;
 
       // 1. App State
+      const [kpHist, setKpHist] = useState([]); const kpHistInit = useRef(false);
       const [viewOnly, setViewOnly] = useState(() => !!ccsViewSnap); const viewOnlyRef = useRef(!!ccsViewSnap); useEffect(() => { viewOnlyRef.current = viewOnly; }, [viewOnly]);
       const [songState, setSongState] = useState(() => ({ past: [], present: ccsViewSnap || ccsLoadDraft() || getFreshSong(), future: [] }));
       const song = songState.present;
@@ -4290,8 +4334,14 @@
       const setBarNums = v => { setBarNumsS(v); try { localStorage.setItem('ccs_barnums', v); } catch (e) {} };
       const [secCol, setSecColS] = useState(() => { try { return localStorage.getItem('ccs_seccol') === '1'; } catch (e) { return false; } });
       const setSecCol = v => { setSecColS(v); try { localStorage.setItem('ccs_seccol', v ? '1' : '0'); } catch (e) {} };
-      const [chordSize, setChordSizeS] = useState(() => { try { const v = parseFloat(localStorage.getItem('ccs_csize')); return v >= 0.7 && v <= 1.5 ? v : 1; } catch (e) { return 1; } });
-      const setChordSize = v => { const n = Math.round(Math.min(1.5, Math.max(0.7, v)) * 10) / 10; setChordSizeS(n); try { localStorage.setItem('ccs_csize', String(n)); } catch (e) {} };
+      // next: chord text sizes in px (for 1-2 chords per bar at 8 lines a page; busier bars scale down from these)
+      const [ctext, setCtextS] = useState(() => { let v = null; try { v = JSON.parse(localStorage.getItem('ccs_ctext') || 'null'); } catch (e) {} if (!v) { let k = 1; try { const o = parseFloat(localStorage.getItem('ccs_csize')); if (o >= 0.7 && o <= 1.5) k = o; } catch (e) {} v = { ...CCS_CTEXT_PRESETS.classic, root: Math.round(30 * k) }; } return { ...CCS_CTEXT_PRESETS.classic, ...v }; });
+      const setCtext = patch => setCtextS(prev => { const n = typeof patch === 'function' ? patch(prev) : { ...prev, ...patch }; try { localStorage.setItem('ccs_ctext', JSON.stringify(n)); } catch (e) {} return n; });
+      const [sheetFont, setSheetFontS] = useState(() => { try { const v = localStorage.getItem('ccs_font'); return CCS_FONTS[v] ? v : 'auto'; } catch (e) { return 'auto'; } });
+      const setSheetFont = v => { setSheetFontS(v); try { localStorage.setItem('ccs_font', v); } catch (e) {} const f = CCS_FONTS[v]; if (f && f.load && document.fonts) document.fonts.load('30px ' + f.load).catch(() => {}); };
+      const [secPal, setSecPalS] = useState(() => { try { return { ...CCS_SEC_DEFAULT, ...(JSON.parse(localStorage.getItem('ccs_secpal') || '{}')) }; } catch (e) { return { ...CCS_SEC_DEFAULT }; } });
+      const setSecPal = (k, c) => setSecPalS(prev => { const n = { ...prev, [k]: c }; try { localStorage.setItem('ccs_secpal', JSON.stringify(n)); } catch (e) {} return n; });
+
 
       const [simplifyMode, setSimplifyMode] = useState(false);
       const [isGigMode, setIsGigMode] = useState(false);
@@ -4601,6 +4651,22 @@
           const copy = { ...ccsStrip(songObj), id: Date.now(), title: (songObj.title || 'UNTITLED') + (label || ' (COPY)') };
           const id = await ccsOps.create(user, copy); showToast('Copy created in your library'); return id;
         } catch (e) { setDialog({ type: 'alert', message: friendlyError(e) }); }
+      };
+      // next: one list of actions for the Tools window and the phone menu
+      const toolActs = {
+        newChart: () => resetSheet(), openFile: () => fileInputRef.current && fileInputRef.current.click(),
+        save: () => saveToCloud(), backup: () => saveJSON(),
+        demo: () => setDialog({ type: 'confirm', message: "Load the demo song? Your current chart stays safe in your library.", onConfirm: () => { loadDemoAsNew(); } }),
+        importText: () => setShowImportModal(true), bulk: () => setBulk({ entries: [] }), audio: () => setAudioOpen(true), pages: () => setShowPagesModal(true),
+        gig: () => { setIsGigMode(true); setShowTools(false); setGigFitMode('fit'); },
+        library: () => setShowSetlistModal(true), setlists: () => setShowSetlists(true), history: () => setShowHistory(true), share: () => setShowLiveBandModal(true),
+        exportText: () => setShowExport(true), pdf: () => exportPDF(), jpg: () => exportJPG(), pdfLib: () => { setShowTools(false); setPdfLibOpen(true); },
+        keys: () => setShowChordKeyboard(prev => !prev),
+        midi: () => { const next = !midiEnabled; setMidiEnabled(next); if (next) showToast("MIDI Input Activated. Play chords on your device!"); else setMidiStatus('MIDI Off'); },
+        pencil: () => { setStylusMode(true); setFreehandMode(true); showToast("Pencil Draw ON"); },
+        handwriting: () => { setStylusMode(true); setFreehandMode(false); showToast("Handwriting to Typing ON"); },
+        clearDraw: () => { if (confirm('Clear all handwritten notes?')) { setSong(p => ({ ...p, strokes: [] })); showToast("Handwritten notes cleared"); } },
+        tools: () => setShowAllToolsModal(true), focus: () => setFocusMode(f => !f), settings: () => setShowSettings(true), about: () => setShowAbout(true), tour: () => ccsOpenTour(),
       };
       // next: leave a shared view link, or turn it into your own editable copy
       const leaveView = () => { ccsViewSnap = null; window.location.replace(window.location.pathname + window.location.search); };
@@ -5395,6 +5461,16 @@
         }));
       }, [setSong, isReadOnly]);
 
+      // next: keypad chord history. Starts with the song's chords; a chord joins at the right end when you leave its slot.
+      const kpSongKey = cloudId || (song.id != null ? String(song.id) : 'draft');
+      useEffect(() => { setKpHist(ccsSongChords(songRef.current)); }, [kpSongKey]);
+      const kpPrevSlot = useRef(null);
+      useEffect(() => {
+        const prev = kpPrevSlot.current; kpPrevSlot.current = activeBarInfo;
+        if (!prev) return; const sc = songRef.current.sections.find(x => x.id === prev.secId); const b = sc && sc.lines[prev.lineIdx] && sc.lines[prev.lineIdx][prev.barIdx];
+        const c = b ? String(b.slots[prev.slotIdx || 0] || '').replace(/(_H|_S|_T|\.)+$/, '').trim() : '';
+        if (c && /^[A-G]/.test(c)) setKpHist(h => h.includes(c) ? h : [...h, c].slice(-40));
+      }, [activeBarInfo]);
       // next: Space / "Split bar" adds another chord to the bar and moves into it
       const addSlotAfter = useCallback((info = activeBarInfoRef.current) => {
         if (isReadOnly || !info) return;
@@ -5849,9 +5925,10 @@
           const isDotted = cleanText.includes('.'); const isTie = cleanText.includes('_T');
           cleanText = cleanText.replace('_H', '').replace('_S', '').replace('.', '').replace('_T', '');
 
-          let rootSize = slotCount >= 4 ? 'text-xl' : 'text-3xl'; let numSize = slotCount >= 4 ? 'text-xs' : 'text-lg'; let extSize = slotCount >= 4 ? 'text-[11px]' : 'text-sm'; let slashSize = slotCount >= 4 ? 'text-xl' : 'text-3xl';
-          if (linesPerPage === 12) { rootSize = slotCount >= 4 ? 'text-lg' : 'text-2xl'; numSize = slotCount >= 4 ? 'text-[10px]' : 'text-base'; extSize = slotCount >= 4 ? 'text-[9px]' : 'text-xs'; slashSize = slotCount >= 4 ? 'text-lg' : 'text-2xl'; } 
-          else if (linesPerPage === 16) { rootSize = slotCount >= 4 ? 'text-base' : 'text-xl'; numSize = slotCount >= 4 ? 'text-[9px]' : 'text-sm'; extSize = slotCount >= 4 ? 'text-[8px]' : 'text-[10px]'; slashSize = slotCount >= 4 ? 'text-base' : 'text-xl'; }
+          // next: sizes come from Settings > Chord text (px for 1-2 chords per bar at 8 lines a page); busier bars and denser pages scale down
+          const dens = (slotCount >= 4 ? { 8: 20, 12: 18, 16: 16 } : { 8: 30, 12: 24, 16: 20 })[linesPerPage] || (slotCount >= 4 ? 20 : 30);
+          const kf = dens / 30, px = v => Math.round(v * kf * 10) / 10;
+          const rootSize = '', slashSize = ''; const rootPx = px(ctext.root);
 
           const formatPart = (part, isBass = false) => {
             const isNumber = displayMode === 'nns';
@@ -5872,29 +5949,32 @@
             const regex = isWord ? CCS_WORD_RE[displayMode] : isNumber ? /^([b♯#]?[1-7])(.*)$/ : /^([a-gA-G][♯♭]?)(.*)$/i;
             const match = displayPart.match(regex);
             
-            const rSize = isBass ? (slotCount >= 4 ? (linesPerPage >= 12 ? 'text-base' : 'text-lg') : (linesPerPage >= 12 ? 'text-xl' : 'text-2xl')) : rootSize;
-            const nSize = isBass ? (slotCount >= 4 ? 'text-[9px]' : 'text-[10px]') : numSize;
-            const eSize = isBass ? (slotCount >= 4 ? 'text-[8px]' : 'text-[9px]') : extSize;
+            const bk = isBass ? ctext.bass / Math.max(1, ctext.root) : 1;
+            const rPx = px(isBass ? ctext.bass : ctext.root), aPx = px(ctext.acc * bk), tPx = px(ctext.tension * bk * (isBass ? 0.8 : 1)), nPx = px(ctext.number * bk * (isBass ? 0.8 : 1));
+            const rSize = '';
 
-            if (!match) return <span className={`${rSize} font-bold`}>{displayPart}</span>;
+            if (!match) return <span className="font-bold" style={{ fontSize: rPx }}>{displayPart}</span>;
             if (sheetLook === 'book') {
               // next: Real Book look. Big root, small raised flat/sharp, small low chord type (m7, sus4, △7…)
               const r0 = match[1], acc = (!isNumber && !isWord && /[♯♭]$/.test(r0)) ? r0.slice(-1) : '', base = acc ? r0.slice(0, -1) : r0;
               const rest2 = match[2].replace(/-(?=\d|$)/g, '\u2212');
               const segs = rest2.split(/([\u25B3Δ°])/).filter(Boolean);
-              return <span className={`cb-chord ${rSize}`}><span className="cb-root">{(isNumber || isWord) ? base : base.toUpperCase()}</span>{acc && <span className="cb-acc">{acc}</span>}{rest2 && <span className="cb-q">{segs.map((g, i) => g === '\u25B3' || g === 'Δ' ? <svg key={i} className="cb-tri" viewBox="0 0 22 20" aria-label="major"><path d="M11 2.5 L20 18 L2 18.4 Z" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" /></svg> : g === '°' ? <svg key={i} className="cb-dim" viewBox="0 0 20 20" aria-label="diminished"><ellipse cx="10" cy="10" rx="7" ry="7.5" fill="none" stroke="currentColor" strokeWidth="3" /></svg> : <span key={i}>{g}</span>)}</span>}</span>;
+              return <span className="cb-chord" style={{ fontSize: rPx * 0.85 }}><span className="cb-root">{(isNumber || isWord) ? base : base.toUpperCase()}</span>{acc && <span className="cb-acc">{acc}</span>}{rest2 && <span className="cb-q">{segs.map((g, i) => g === '\u25B3' || g === 'Δ' ? <svg key={i} className="cb-tri" viewBox="0 0 22 20" aria-label="major"><path d="M11 2.5 L20 18 L2 18.4 Z" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" /></svg> : g === '°' ? <svg key={i} className="cb-dim" viewBox="0 0 20 20" aria-label="diminished"><ellipse cx="10" cy="10" rx="7" ry="7.5" fill="none" stroke="currentColor" strokeWidth="3" /></svg> : <span key={i}>{g}</span>)}</span>}</span>;
             }
             const root = (isNumber || isWord) ? match[1] : match[1].charAt(0).toUpperCase() + match[1].slice(1).toLowerCase();
             const rest = match[2];
             const tokens = rest.match(/([a-zA-Z]+|\d+|[♯♭+\-\u2212]\d+|[♯♭+\-\u2212]|[Δ°ø\u25B3])/g) || [];
 
+            const rl = (isNumber || isWord) ? root : root.replace(/[♯♭]$/, ''), ra = (isNumber || isWord) ? '' : (root.match(/[♯♭]$/) || [''])[0];
+            const at = top => top && top !== '0' ? { position: 'relative', top } : null;
             return (
-              <span className="inline-flex items-baseline">
-                <span className={`${rSize} font-black`}>{root}</span>
+              <span className="inline-flex items-baseline" data-cpart={isBass ? 'bass' : 'chord'}>
+                <span className="font-black" style={{ fontSize: rPx }} data-cp="root">{rl}</span>
+                {ra && <span className="font-black" style={{ fontSize: aPx, ...(at(CCS_POS_TOP[ctext.accPos]) || {}) }} data-cp="acc">{ra}</span>}
                 <span className="flex items-baseline ml-[1px]">
                   {tokens.map((token, i) => {
-                    if (/^\d+$/.test(token) || /^[♯♭+-]\d+$/.test(token)) return <span key={i} className={`${nSize} font-bold align-text-top -translate-y-1 mx-[1px]`}>{token}</span>;
-                    else return <span key={i} className={`${eSize} font-semibold align-baseline mx-[1px]`}>{token.toLowerCase()}</span>;
+                    if (/^\d+$/.test(token) || /^[♯♭+-]\d+$/.test(token)) return <span key={i} className="font-bold mx-[1px]" style={{ fontSize: nPx, ...(at(CCS_POS_TOP[ctext.numPos]) || {}) }} data-cp="num">{token}</span>;
+                    else return <span key={i} className="font-semibold mx-[1px]" style={{ fontSize: tPx, ...(at(CCS_POS_TOP[ctext.tenPos]) || {}) }} data-cp="ten">{token.toLowerCase()}</span>;
                   })}
                 </span>
               </span>
@@ -5910,9 +5990,9 @@
               {isTie && <div className={`absolute -bottom-3 right-[50%] ${tieWidthClass} h-3 z-0 pointer-events-none`}><svg viewBox="0 0 100 50" preserveAspectRatio="none" className="w-full h-full stroke-black stroke-[3px] fill-transparent overflow-visible"><path d="M 0 10 Q 50 50 100 10" strokeLinecap="round" /></svg></div>}
               <div className="inline-flex items-baseline relative z-10 w-full justify-start">
                 {formatPart(slashParts[0])}
-                {slashParts[1] && sheetLook === 'book' && <span className={`cb-slash ${slashSize}`}><span className="cb-sl">/</span><span className="cb-bass">{formatPart(slashParts[1], true)}</span></span>}
-                {slashParts[1] && sheetLook !== 'book' && <span className="inline-flex items-baseline ml-0.5"><span className={`${slashSize} font-light mx-0.5 opacity-60`}>/</span><span className="inline-flex items-baseline relative top-1.5">{formatPart(slashParts[1], true)}</span></span>}
-                {isDotted && <span className={`${rootSize} font-black ml-[1px] leading-none`}>.</span>}
+                {slashParts[1] && sheetLook === 'book' && <span className="cb-slash" style={{ fontSize: rootPx * 0.85 }}><span className="cb-sl">/</span><span className="cb-bass">{formatPart(slashParts[1], true)}</span></span>}
+                {slashParts[1] && sheetLook !== 'book' && <span className="inline-flex items-baseline ml-0.5"><span className="font-light mx-0.5 opacity-60" style={{ fontSize: rootPx }}>/</span><span className="inline-flex items-baseline relative top-1.5">{formatPart(slashParts[1], true)}</span></span>}
+                {isDotted && <span className="font-black ml-[1px] leading-none" style={{ fontSize: rootPx }}>.</span>}
               </div>
             </div>
           );
@@ -6199,7 +6279,7 @@
 
                       return (
                         <div key={slotIdx} className={`flex-1 relative h-full flex items-center group/slot border-r border-transparent hover:border-gray-200 ${(stylusMode && !freehandMode) ? 'border-none' : ''} ${isSlotActive && !isGigMode ? 'bg-blue-100/50' : ''}`}>
-                          <div className={`absolute inset-0 flex items-center justify-start pl-4 pointer-events-none ${slot ? 'opacity-100' : 'opacity-0'} group-focus-within:opacity-0 transition-opacity`} style={chordSize !== 1 ? { transform: `scale(${chordSize})`, transformOrigin: '16px 50%' } : undefined}>
+                          <div className={`absolute inset-0 flex items-center justify-start pl-4 pointer-events-none ${slot ? 'opacity-100' : 'opacity-0'} group-focus-within:opacity-0 transition-opacity`}>
                             {formatAndRenderChord(slot, bar.slots.length, (stylusMode && !freehandMode) ? 8 : song.linesPerPage)}
                           </div>
                           <input id={`input-${section.id}-${lineIdx}-${barIdx}-${slotIdx}`} type="text" inputMode={(stylusMode && !freehandMode) || showChordKeyboard ? "none" : "search"} autoCapitalize="characters" spellCheck="false" autoComplete="off" value={slot}
@@ -6590,7 +6670,7 @@
                 </button>
 
                 {/* Settings & Info (Desktop) */}
-                <button onClick={() => setShowSettings(true)} className="hidden lg:block p-1.5 hover:bg-black hover:text-white rounded-md border border-gray-200 bg-gray-100 transition-colors text-gray-700" title="Preferences">
+                <button onClick={() => setShowSettings(true)} className="hidden lg:block p-1.5 hover:bg-black hover:text-white rounded-md border border-gray-200 bg-gray-100 transition-colors text-gray-700" title="Settings">
                   <Icons.Settings size={13} />
                 </button>
               </div>
@@ -6705,7 +6785,7 @@
                       <Icons.Image size={10} />
                       <span>JPG</span>
                     </button>
-                    <button onClick={() => setShowSettings(true)} className="sm:hidden p-1 text-gray-500 hover:text-black transition-colors" title="Preferences">
+                    <button onClick={() => setShowSettings(true)} className="sm:hidden p-1 text-gray-500 hover:text-black transition-colors" title="Settings">
                       <Icons.Settings size={11} />
                     </button>
                     <button onClick={() => setShowAbout(true)} className="p-1 text-gray-500 hover:text-black transition-colors" title="About">
@@ -6735,16 +6815,7 @@
                 <i className="fas fa-chevron-down ml-1 text-[8px]"></i>
               </div>
             )}
-            {showMore && <MoreSheet onClose={() => setShowMore(false)} signedIn={!!user} hasCloud={!!cloudId} items={{
-              newChart: resetSheet, openFile: () => fileInputRef.current && fileInputRef.current.click(),
-              demo: () => setDialog({ type: 'confirm', message: "Load the demo song? Your current chart stays safe in your library.", onConfirm: () => { loadDemoAsNew(); } }),
-              importText: () => setShowImportModal(true), bulk: () => setBulk({ entries: [] }), audio: () => setAudioOpen(true), pages: () => setShowPagesModal(true),
-              gig: () => { setIsGigMode(true); setShowTools(false); setGigFitMode('fit'); },
-              library: () => setShowSetlistModal(true), setlists: () => setShowSetlists(true), history: () => setShowHistory(true),
-              exportText: () => setShowExport(true), pdf: exportPDF, jpg: exportJPG,
-              keys: () => setShowChordKeyboard(prev => !prev),
-              midi: () => { const b = document.querySelector('[data-more="midi"] button'); if (b) b.click(); },
-              tools: () => setShowAllToolsModal(true), focus: () => setFocusMode(true), settings: () => setShowSettings(true), about: () => setShowAbout(true) }} />}
+            {showMore && <MoreSheet onClose={() => setShowMore(false)} signedIn={!!user} hasCloud={!!cloudId} items={toolActs} />}
             <CloudBar auth={ccs.auth} cloud={cloud} hasCloud={!!cloudId} presence={presence} signedIn={!!user} readOnly={isReadOnly}
               onLibrary={() => setShowSetlistModal(true)} onShare={() => setShowLiveBandModal(true)} onNotes={() => setShowNotes(v => !v)} onSetlists={() => setShowSetlists(true)} onExport={() => setShowExport(true)} notesOpen={showNotes} notesCount={notesCount}
               onHistory={() => setShowHistory(true)} onSave={saveToCloud} onSignIn={() => ccs.auth.leaveGuest && ccs.auth.leaveGuest()} toastNotice={remoteNotice}
@@ -6874,7 +6945,7 @@
                 <div className="absolute top-0 left-0" style={{ width: '800px', transform: isExporting ? 'none' : `scale(${scale})`, transformOrigin: 'top left' }}>
                   <div className="flex flex-col" style={{ gap: `${PAGE_GAP}px` }}>
                     {pagesArray.map((page, pageIndex) => (
-                      <div key={pageIndex} className={`a4-page-export ${sheetLook === 'book' ? 'ccs-book' : ''} shadow-2xl relative shrink-0 border border-gray-300`} style={{ width: '800px', height: `${PAGE_HEIGHT}px`, backgroundColor: isGigMode ? (gigTheme === 'dark' ? '#000000' : '#ffffff') : '#ffffff' }}>
+                      <div key={pageIndex} className={`a4-page-export ${sheetLook === 'book' ? 'ccs-book' : ''} shadow-2xl relative shrink-0 border border-gray-300`} style={{ ...(sheetFont !== 'auto' && CCS_FONTS[sheetFont] ? { '--ccs-font': CCS_FONTS[sheetFont].css, fontFamily: CCS_FONTS[sheetFont].css } : {}), width: '800px', height: `${PAGE_HEIGHT}px`, backgroundColor: isGigMode ? (gigTheme === 'dark' ? '#000000' : '#ffffff') : '#ffffff' }}>
                         
                         <svg className="absolute inset-0 w-full h-full pointer-events-none z-[45]" viewBox={`0 0 800 ${PAGE_HEIGHT}`}>
                             <g transform={`translate(0, -${pageIndex * (PAGE_HEIGHT + PAGE_GAP)})`}>
@@ -6927,7 +6998,7 @@
                             );
                             if (item.type === 'section-header') return (
                                 <div key={itemIdx} data-cb="sec" className="relative w-full shrink-0 z-10 mt-1 mb-1 flex items-center justify-between group/header">
-                                    <div className="flex items-center gap-2 w-full pr-4" style={secCol ? { borderLeft: '6px solid ' + ccsSecColor(item.section.name), paddingLeft: 8, color: ccsSecColor(item.section.name) } : undefined}>
+                                    <div className="flex items-center gap-2 w-full pr-4" style={secCol ? { borderLeft: '6px solid ' + ccsSecColor(item.section.name, secPal), paddingLeft: 8, color: ccsSecColor(item.section.name, secPal) } : undefined}>
                                         <input type="text" size={sheetLook === "book" ? Math.max(1, (item.section.name || "").length) : undefined} value={item.section.name} onChange={(e) => setSong(p=>({...p, sections: p.sections.map(s => s.id===item.section.id ? {...s, name: e.target.value} : s)}))} className={`font-black outline-none border-b-2 border-transparent focus:border-black transition-colors w-auto bg-transparent ${secCol ? 'placeholder-gray-500' : isGigMode && gigTheme === 'dark' ? 'text-white placeholder-gray-500' : 'text-black placeholder-gray-500'}`} style={{ fontSize: `${song.sectionTitleSize || 30}px`, color: secCol ? 'inherit' : undefined }} placeholder="SECTION NAME" readOnly={isGigMode || isReadOnly}/>
                                     </div>
                                     {!isGigMode && !isReadOnly && (
@@ -7008,7 +7079,7 @@
 
             {/* next: ChordCharter-style keypad */}
             {showChordKeyboard && !isGigMode && !isReadOnly && (
-              <CcsKeypad song={song} info={activeBarInfo}
+              <CcsKeypad song={song} info={activeBarInfo} history={kpHist} onClearHistory={() => { setKpHist([]); showToast('Chord history cleared'); }}
                 fmt={c => ccsChordStyle(String(c).replace(/(_H|_S|_T|\.)+$/, ''), chordStyle).replace(/#/g, '\u266f').replace(/([A-G])b/g, '$1\u266d')}
                 onRoot={() => { if (keypadAutoAdvance && keypadPendingJump && keypadJumpTimerRef.current) { clearKeypadJumpTimer(); advanceToNextBar(activeBarInfoRef.current); return true; } return false; }}
                 onSet={v => { let ci = activeBarInfoRef.current; if (!ci) { const fs = songRef.current.sections[0]; if (!fs || !fs.lines.length) return; ci = { secId: fs.id, lineIdx: 0, barIdx: 0, slotIdx: 0 }; setActiveBarInfo(ci); activeBarInfoRef.current = ci; } updateChord(ci.secId, ci.lineIdx, ci.barIdx, ci.slotIdx || 0, v); }}
@@ -7328,80 +7399,78 @@
             return <CcsBarMenu key={m.secId + ':' + m.lineIdx + ':' + m.barIdx} m={m} bar={bar} lineLen={sc.lines[m.lineIdx].length} canJoin={m.barIdx === 0 && m.lineIdx > 0} hasClip={!!barClipboard} ops={ops} onClose={() => setBarMenu(null)} />; })()}
 
           {/* Preferences Settings Modal */}
-          {showSettings && (
-            <div className="fixed inset-0 bg-black/60 z-[70] flex items-center justify-center p-4">
-                <div className="bg-white p-6 rounded shadow-2xl w-full max-w-sm flex flex-col border-4 border-black">
-                    <div className="flex justify-between items-center mb-4"><h3 className="font-black uppercase text-lg">Preferences</h3><button onClick={()=>setShowSettings(false)} className="p-1 hover:bg-gray-200 rounded"><Icons.X/></button></div>
-                    
-                    <label className="block text-[10px] font-bold text-gray-500 mb-1 uppercase tracking-widest">Global Transposition (Changes Data)</label>
-                    <div className="flex items-center gap-2 mb-4">
-                        <button onClick={() => handleGlobalTranspose(-1)} className="flex-1 py-2 bg-gray-100 hover:bg-black hover:text-white font-bold rounded border border-gray-300 transition-colors flex justify-center items-center gap-2"><Icons.ArrowDown/> Down</button>
-                        <div className="px-4 font-black text-lg w-12 text-center">{song.key.replace(/#/g, '♯').replace(/b/g, '♭')}</div>
-                        <button onClick={() => handleGlobalTranspose(1)} className="flex-1 py-2 bg-gray-100 hover:bg-black hover:text-white font-bold rounded border border-gray-300 transition-colors flex justify-center items-center gap-2"><Icons.ArrowUp/> Up</button>
-                    </div>
-
-                    <label className="block text-[10px] font-bold text-gray-500 mb-1 uppercase tracking-widest">Layout Density</label>
-                    <select value={song.linesPerPage || 8} onChange={(e) => setSong(p=>({...p, linesPerPage: Number(e.target.value)}))} className="w-full border-2 border-gray-300 p-2 text-sm font-bold outline-none focus:border-black mb-4 bg-gray-50">
-                      <option value={8}>Comfortable (8 Lines/Page)</option>
-                      <option value={12}>Compact (12 Lines/Page)</option>
-                      <option value={16}>Dense (16 Lines/Page)</option>
-                    </select>
-
-                    <label className="block text-[10px] font-bold text-gray-500 mb-1 uppercase tracking-widest">Default Bars Per Line (Auto-New Line)</label>
-                    <select value={song.barsPerLine || 4} onChange={(e) => setSong(p=>({...p, barsPerLine: Number(e.target.value)}))} className="w-full border-2 border-gray-300 p-2 text-sm font-bold outline-none focus:border-black mb-4 bg-gray-50">
-                      <option value={4}>4 Bars per Line (Standard)</option>
-                      <option value={6}>6 Bars per Line</option>
-                      <option value={8}>8 Bars per Line</option>
-                      <option value={2}>2 Bars per Line</option>
-                    </select>
-
-                    <label className="block text-[10px] font-bold text-gray-500 mb-1 uppercase tracking-widest">Keypad Auto Jump Timing</label>
-                    <div className="grid grid-cols-3 gap-2 mb-4">
-                      {[1, 2, 3].map(sec => (
-                        <button 
-                          key={sec} 
-                          type="button" 
-                          onClick={() => changeKeypadAutoJumpDelay(sec)} 
-                          className={`py-2 text-xs font-bold rounded border transition-colors flex items-center justify-center gap-1.5 ${keypadAutoJumpDelay === sec ? 'bg-black text-white border-black shadow-sm' : 'bg-gray-100 hover:bg-gray-200 text-gray-800 border-gray-300'}`}
-                        >
-                          <i className="fas fa-stopwatch text-[11px]"></i>
-                          <span>{sec}s {sec === 1 ? '(Fast)' : sec === 2 ? '(Normal)' : '(Relaxed)'}</span>
-                        </button>
-                      ))}
-                    </div>
-
-                    <label className="block text-[10px] font-bold text-gray-500 mb-1 uppercase tracking-widest">Font Sizes</label>
-                    <div className="flex flex-col gap-2 mb-4">
-                        <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-gray-700">Song Title</span>
-                            <div className="flex items-center gap-2">
-                                <button onClick={() => setSong(p=>({...p, titleSize: Math.max(20, (p.titleSize || 52) - 4)}))} className="p-1 bg-gray-100 hover:bg-gray-200 rounded"><Icons.Minus/></button>
-                                <span className="text-xs font-bold w-6 text-center">{song.titleSize || 52}</span>
-                                <button onClick={() => setSong(p=>({...p, titleSize: (p.titleSize || 52) + 4}))} className="p-1 bg-gray-100 hover:bg-gray-200 rounded"><Icons.Plus/></button>
-                            </div>
-                        </div>
-                        <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-gray-700">Artist Name</span>
-                            <div className="flex items-center gap-2">
-                                <button onClick={() => setSong(p=>({...p, artistSize: Math.max(10, (p.artistSize || 18) - 2)}))} className="p-1 bg-gray-100 hover:bg-gray-200 rounded"><Icons.Minus/></button>
-                                <span className="text-xs font-bold w-6 text-center">{song.artistSize || 18}</span>
-                                <button onClick={() => setSong(p=>({...p, artistSize: (p.artistSize || 18) + 2}))} className="p-1 bg-gray-100 hover:bg-gray-200 rounded"><Icons.Plus/></button>
-                            </div>
-                        </div>
-                        <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-gray-700">Section Titles</span>
-                            <div className="flex items-center gap-2">
-                                <button onClick={() => setSong(p=>({...p, sectionTitleSize: Math.max(16, (p.sectionTitleSize || 30) - 2)}))} className="p-1 bg-gray-100 hover:bg-gray-200 rounded"><Icons.Minus/></button>
-                                <span className="text-xs font-bold w-6 text-center">{song.sectionTitleSize || 30}</span>
-                                <button onClick={() => setSong(p=>({...p, sectionTitleSize: (p.sectionTitleSize || 30) + 2}))} className="p-1 bg-gray-100 hover:bg-gray-200 rounded"><Icons.Plus/></button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <button onClick={() => setShowSettings(false)} className="w-full py-3 bg-black text-white font-bold uppercase rounded mt-auto hover:bg-gray-800 transition-colors">Done</button>
+          {showSettings && (() => {
+            const { Row, Seg, Num, Sel, Tog, Card } = CCS_SET_UI;
+            const POS = [['low', 'Low'], ['line', 'On line'], ['raised', 'Raised']];
+            const NAV = [['chords', 'Chords'], ['text', 'Chord text'], ['sheet', 'Sheet & fonts'], ['page', 'Page'], ['keypad', 'Keypad'], ['about', 'App']];
+            const preset = Object.keys(CCS_CTEXT_PRESETS).find(k => JSON.stringify(CCS_CTEXT_PRESETS[k]) === JSON.stringify({ ...CCS_CTEXT_PRESETS.classic, ...ctext }));
+            return (
+            <div data-testid="settings-modal" className="no-print fixed inset-0 bg-black/50 z-[70] flex items-end sm:items-center justify-center sm:p-4" onPointerDown={e => { if (e.target === e.currentTarget) setShowSettings(false); }}>
+              <div className="bg-gray-50 w-full sm:max-w-2xl h-[94vh] sm:h-[90vh] sm:rounded-2xl rounded-t-2xl shadow-2xl flex flex-col overflow-hidden">
+                <div className="bg-white border-b border-gray-200">
+                  <div className="flex items-center justify-between px-4 pt-3 pb-2">
+                    <div><h3 className="font-black text-base">Settings</h3><p className="text-[11px] text-gray-500">How charts look and how the app behaves. <span className="text-blue-700 font-bold">This song</span> settings travel with the song.</p></div>
+                    <button data-testid="settings-close" onClick={() => setShowSettings(false)} className="px-3 py-1.5 rounded-lg bg-gray-900 text-white text-xs font-black">Done</button>
+                  </div>
+                  <div className="flex gap-1 overflow-x-auto no-scrollbar px-3 pb-2">{NAV.map(([k, l]) => <button key={k} onClick={() => { const el = document.getElementById('set-' + k); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="shrink-0 px-3 py-1 rounded-full bg-gray-100 hover:bg-gray-200 text-[12px] font-bold text-gray-700">{l}</button>)}</div>
                 </div>
-            </div>
-          )}
+                <div className="overflow-y-auto p-3 space-y-3">
+                  <Card id="chords" icon="music" title="Chords">
+                    <Row label="Chord symbols" hint="How chord types are written. Your chords are not changed." scope="device"><Sel tid="cstyle-select" value={chordStyle} onChange={setChordStyle} opts={[['std', 'Cmaj7 Cm7'], ['clean', 'C△7 Cm7 Cø7'], ['book', 'C△7 C−7 (Real Book)'], ['jazz', 'CΔ7 C-7'], ['words', 'Cmaj7 Cmin7']]} /></Row>
+                    <Row label="Show chords as" hint="Letters, numbers or syllables" scope="device"><Sel tid="notation-select" value={displayMode} onChange={setDisplayMode} opts={CCS_NOTATIONS.map(n => [n[0], n[2]])} /></Row>
+                    <Row label="Simplify chords" hint="Show 13ths and 9ths as plain 7ths (EZ)"><Tog tid="ez-toggle" on={simplifyMode} onChange={setSimplifyMode} /></Row>
+                    <Row label="Instrument" hint="Shows chords for transposing instruments" scope="device"><Sel tid="instr-select" value={instr} onChange={setInstr} opts={Object.keys(CCS_INSTR).map(k => [k, CCS_INSTR[k].label])} /></Row>
+                    <Row label="Capo" hint="Shows the shapes to play with a capo"><Sel tid="capo-select" value={String(capo)} onChange={v => setCapo(Number(v))} opts={[['0', 'None'], ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(n => [String(n), 'Fret ' + n])]} /></Row>
+                    <Row label="Transpose the song" hint="Moves every chord and the key. This changes the song." scope="song"><button onClick={() => handleGlobalTranspose(-1)} className="w-8 h-8 rounded-lg border border-gray-300 bg-white font-black hover:bg-gray-100" aria-label="Down a semitone">−</button><span className="w-10 text-center font-black">{song.key.replace(/#/g, '♯').replace(/b/g, '♭')}</span><button onClick={() => handleGlobalTranspose(1)} className="w-8 h-8 rounded-lg border border-gray-300 bg-white font-black hover:bg-gray-100" aria-label="Up a semitone">+</button></Row>
+                  </Card>
+
+                  <Card id="text" icon="font" title="Chord text">
+                    <div data-testid="ctext-preview" className="my-2 rounded-lg border border-gray-200 bg-white px-3 py-2 flex items-end gap-6 overflow-x-auto" style={sheetFont !== 'auto' && CCS_FONTS[sheetFont] ? { fontFamily: CCS_FONTS[sheetFont].css } : undefined}>
+                      {['Bbm7', 'Csus4', 'Ebmaj7', 'F#m7b5', 'G7b9/B'].map(c => <span key={c} className={'shrink-0 h-14 flex items-center ' + (sheetLook === 'book' ? 'ccs-book' : '')}>{formatAndRenderChord(c, 1, 8)}</span>)}
+                    </div>
+                    <Row label="Start from" hint="A preset, then fine-tune below" scope="device"><Seg tid="ctext-preset" value={preset || ''} onChange={k => setCtext({ ...CCS_CTEXT_PRESETS[k] })} opts={[['classic', 'Classic'], ['balanced', 'Balanced'], ['matched', 'Even'], ['book', 'Book']]} /></Row>
+                    <Row label="Main chord letter" hint="C, D, E… (px)"><Num tid="ct-root" value={ctext.root} min={16} max={48} onChange={v => setCtext({ root: v })} /></Row>
+                    <Row label="Flat / sharp" hint="The ♭ or ♯ after the letter"><Num tid="ct-acc" value={ctext.acc} min={8} max={48} onChange={v => setCtext({ acc: v })} /><Seg tid="ct-accpos" value={ctext.accPos} onChange={v => setCtext({ accPos: v })} opts={POS} /></Row>
+                    <Row label="Chord type letters" hint="m, maj, sus, add, dim, aug"><Num tid="ct-ten" value={ctext.tension} min={8} max={40} onChange={v => setCtext({ tension: v })} /><Seg tid="ct-tenpos" value={ctext.tenPos} onChange={v => setCtext({ tenPos: v })} opts={POS} /></Row>
+                    <Row label="Numbers" hint="7, 9, 11, 13, ♭5, ♯9…"><Num tid="ct-num" value={ctext.number} min={8} max={40} onChange={v => setCtext({ number: v })} /><Seg tid="ct-numpos" value={ctext.numPos} onChange={v => setCtext({ numPos: v })} opts={POS} /></Row>
+                    <Row label="Bass note" hint="The note after the slash, as in G/B"><Num tid="ct-bass" value={ctext.bass} min={10} max={44} onChange={v => setCtext({ bass: v })} /></Row>
+                    <p className="text-[11px] text-gray-500 py-2">Sizes are for bars with one or two chords on a roomy page. Busy bars and denser pages shrink everything by the same amount.</p>
+                  </Card>
+
+                  <Card id="sheet" icon="file-image" title="Sheet & fonts">
+                    <Row label="Sheet look" hint="Standard or a handwritten Real Book page" scope="device"><Seg tid="look" value={sheetLook} onChange={setSheetLook} opts={[['standard', 'Standard'], ['book', 'Real Book']]} /></Row>
+                    <Row label="Font" hint="For chords, title and section names" scope="device"><Sel tid="font-select" value={sheetFont} onChange={setSheetFont} opts={Object.keys(CCS_FONTS).map(k => [k, CCS_FONTS[k].label])} /></Row>
+                    <Row label="Song title size" scope="song"><Num tid="sz-title" value={song.titleSize || 52} min={20} max={96} step={2} onChange={v => setSong(p => ({ ...p, titleSize: v }))} /></Row>
+                    <Row label="Artist size" scope="song"><Num tid="sz-artist" value={song.artistSize || 18} min={10} max={40} onChange={v => setSong(p => ({ ...p, artistSize: v }))} /></Row>
+                    <Row label="Section name size" scope="song"><Num tid="sz-sec" value={song.sectionTitleSize || 30} min={14} max={60} step={2} onChange={v => setSong(p => ({ ...p, sectionTitleSize: v }))} /></Row>
+                    <Row label="Bar numbers" scope="device"><Seg tid="barnums" value={barNums} onChange={setBarNums} opts={[['line', 'Line start'], ['all', 'Every bar'], ['off', 'Off']]} /></Row>
+                    <Row label="Section colours" hint="Colour section names by type" scope="device"><Tog tid="seccol-toggle" on={secCol} onChange={setSecCol} /></Row>
+                    {secCol && <div data-testid="sec-palette" className="pb-2">{CCS_SEC_TYPES.map(([k, l]) => <div key={k} className="flex items-center gap-2 py-1.5"><span className="w-28 shrink-0 text-[12px] font-bold" style={{ color: secPal[k] }}>{l}</span><div className="flex flex-wrap gap-1">{CCS_SWATCHES.map(c => <button key={c} data-swatch={k + c} onClick={() => setSecPal(k, c)} aria-label={l + ' colour'} className={'w-6 h-6 rounded-full border-2 ' + (secPal[k] === c ? 'border-gray-900 scale-110' : 'border-white shadow')} style={{ background: c }}></button>)}</div></div>)}</div>}
+                  </Card>
+
+                  <Card id="page" icon="table-cells" title="Page & layout">
+                    <Row label="Lines per page" hint="Fewer lines = bigger chords" scope="song"><Seg tid="density" value={String(song.linesPerPage || 8)} onChange={v => setSong(p => ({ ...p, linesPerPage: Number(v) }))} opts={[['8', '8 roomy'], ['12', '12'], ['16', '16 dense']]} /></Row>
+                    <Row label="Bars per line" hint="New lines start after this many bars" scope="song"><Seg tid="bpl" value={String(song.barsPerLine || 4)} onChange={v => setSong(p => ({ ...p, barsPerLine: Number(v) }))} opts={[['2', '2'], ['4', '4'], ['6', '6'], ['8', '8']]} /></Row>
+                    <Row label="Bars & meter sidebar" hint="Left strip with bars, meter and rhythm tools" scope="device"><Tog tid="sidebar-toggle" on={showTools} onChange={setShowTools} /></Row>
+                    <Row label="Gig mode colours" scope="device"><Seg tid="gigtheme" value={gigTheme} onChange={v => { setGigTheme(v); try { localStorage.setItem('ccs_gig_theme', v); } catch (e) {} }} opts={[['light', 'Light'], ['dark', 'Dark']]} /></Row>
+                  </Card>
+
+                  <Card id="keypad" icon="keyboard" title="Keypad & typing">
+                    <Row label="Show all chord types" hint="Keep the keypad's More row open. The keypad also remembers your last choice." scope="device"><Tog tid="kpmore-toggle" on={(() => { try { return localStorage.getItem('ccs_kp_more') !== '0'; } catch (e) { return true; } })()} onChange={v => { try { localStorage.setItem('ccs_kp_more', v ? '1' : '0'); } catch (e) {} setDialog(d => d); showToast(v ? 'Keypad opens with all chord types' : 'Keypad opens with the short list'); }} /></Row>
+                    <Row label="Auto jump to next bar" hint="After a short pause on the keypad" scope="device"><Tog tid="autojump-toggle" on={keypadAutoAdvance} onChange={setKeypadAutoAdvance} /></Row>
+                    {keypadAutoAdvance && <Row label="Pause before jumping"><Seg tid="jumpdelay" value={String(keypadAutoJumpDelay)} onChange={v => changeKeypadAutoJumpDelay(Number(v))} opts={[['1', '1 s'], ['2', '2 s'], ['3', '3 s']]} /></Row>}
+                    <Row label="MIDI input" hint="Play chords on a connected keyboard"><Tog tid="midi-toggle" on={midiEnabled} onChange={() => toolActs.midi()} /></Row>
+                    <p className="text-[11px] text-gray-500 py-2">Typing: Space adds another chord to the bar, Tab goes to the next bar, Shift+Tab goes back, Enter moves to the next chord.</p>
+                  </Card>
+
+                  <Card id="about" icon="circle-info" title="App">
+                    <Row label="Quick tour" hint="One-minute walk through the main features"><button onClick={() => { setShowSettings(false); ccsOpenTour(); }} className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-bold">Start</button></Row>
+                    <Row label="About Chord Chart Studio" hint={'Version ' + CCS_APP_VERSION}><button onClick={() => { setShowSettings(false); setShowAbout(true); }} className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-bold">Open</button></Row>
+                  </Card>
+                </div>
+              </div>
+            </div>);
+          })()}
 
           {/* About Modal */}
           {showAbout && (
@@ -7428,330 +7497,68 @@
 
           {/* All Tools & Functions Modal (Comprehensive Mobile & Desktop Action Hub - Item 1) */}
           {showAllToolsModal && (
-            <div className="fixed inset-0 bg-black/60 z-[70] flex items-center justify-center p-3 sm:p-4 backdrop-blur-xs">
-              <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col border border-gray-300 overflow-hidden animate-in fade-in zoom-in-95">
-                {/* Modal Header */}
-                <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 bg-gray-50">
-                  <div className="flex items-center gap-2">
-                    <img src="chordchartstudio_logo_concept_1790526518580.jpg" alt="Logo" className="w-5 h-5 object-contain rounded" />
-                    <h3 className="font-black text-sm uppercase tracking-wide text-gray-800">All Functions & Tools</h3>
-                  </div>
-                  <button onClick={() => setShowAllToolsModal(false)} className="p-1 hover:bg-gray-200 rounded text-gray-500 transition-colors">
-                    <Icons.X size={15} />
-                  </button>
-                </div>
-
-                {/* Modal Content - Categorized Grid */}
-                <div className="p-4 overflow-y-auto space-y-4 text-xs">
-                  {/* Category 1: File & Storage */}
-                  <div>
-                    <h4 className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-2 flex items-center gap-1.5">
-                      <Icons.FolderOpen size={10} /> Chart & File Storage
-                    </h4>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      <button onClick={() => { setShowAllToolsModal(false); resetSheet(); }} className="flex flex-col items-start p-2.5 rounded-lg border border-gray-200 bg-gray-50 hover:bg-red-50 hover:border-red-300 transition-colors text-left group">
-                        <div className="flex items-center gap-1.5 font-bold text-gray-800 group-hover:text-red-700">
-                          <Icons.FilePlus size={13} className="text-red-500" /> New Chart
-                        </div>
-                        <span className="text-[10px] text-gray-500 mt-0.5">Reset / clear sheet</span>
-                      </button>
-
-                      <button onClick={() => { setShowAllToolsModal(false); saveToCloud(); }} className="flex flex-col items-start p-2.5 rounded-lg border border-blue-200 bg-blue-50/50 hover:bg-blue-100 transition-colors text-left">
-                        <div className="flex items-center gap-1.5 font-black text-blue-700">
-                          <Icons.Cloud size={13} /> Save to Cloud
-                        </div>
-                        <span className="text-[10px] text-gray-500 mt-0.5">Device storage (Priority)</span>
-                      </button>
-
-                      <button onClick={() => { setShowAllToolsModal(false); saveJSON(); }} className="flex flex-col items-start p-2.5 rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 transition-colors text-left">
-                        <div className="flex items-center gap-1.5 font-bold text-gray-800">
-                          <Icons.Download size={13} className="text-gray-600" /> Save to PC
-                        </div>
-                        <span className="text-[10px] text-gray-500 mt-0.5">Download .ccs backup</span>
-                      </button>
-
-                      <button onClick={() => { setShowAllToolsModal(false); fileInputRef.current?.click(); }} className="flex flex-col items-start p-2.5 rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 transition-colors text-left">
-                        <div className="flex items-center gap-1.5 font-bold text-gray-800">
-                          <Icons.FolderOpen size={13} className="text-blue-600" /> Open file
-                        </div>
-                        <span className="text-[10px] text-gray-500 mt-0.5">Load chart from file</span>
-                      </button>
-
-                      <button onClick={() => {
-                        setShowAllToolsModal(false);
-                        setDialog({ 
-                          type: 'confirm', message: "Load the demo song? Your current chart stays safe in your library.", 
-                          onConfirm: () => { loadDemoAsNew(); } 
-                        });
-                      }} className="flex flex-col items-start p-2.5 rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 transition-colors text-left">
-                        <div className="flex items-center gap-1.5 font-bold text-gray-800">
-                          <Icons.Music size={13} className="text-purple-600" /> Load Demo
-                        </div>
-                        <span className="text-[10px] text-gray-500 mt-0.5">Try sample jazz standard</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Category 2: Performance & Input */}
-                  <div>
-                    <h4 className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-2 flex items-center gap-1.5">
-                      <Icons.Play size={10} /> Performance & Playback
-                    </h4>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      <button onClick={() => { setShowAllToolsModal(false); setIsGigMode(true); setShowTools(false); setGigFitMode('fit'); }} className="flex flex-col items-start p-2.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 transition-colors text-left">
-                        <div className="flex items-center gap-1.5 font-black text-amber-900">
-                          <Icons.Play size={12} className="text-amber-600" /> Gig Mode
-                        </div>
-                        <span className="text-[10px] text-gray-600 mt-0.5">Fullscreen stage viewer</span>
-                      </button>
-
-                      <button onClick={() => {
-                        setShowAllToolsModal(false);
-                        const next = !midiEnabled;
-                        setMidiEnabled(next);
-                        if (next) showToast("MIDI Input Activated. Play chords on your device!");
-                        else setMidiStatus('MIDI Off');
-                      }} className={`flex flex-col items-start p-2.5 rounded-lg border transition-colors text-left ${midiEnabled ? 'bg-emerald-50 border-emerald-300' : 'bg-gray-50 border-gray-200 hover:bg-gray-100'}`}>
-                        <div className="flex items-center gap-1.5 font-bold text-gray-800">
-                          <i className={`fas fa-plug ${midiEnabled ? 'text-emerald-600' : 'text-gray-500'}`}></i>
-                          <span>MIDI Input</span>
-                          <span className={`text-[9px] px-1 rounded uppercase font-black ${midiEnabled ? 'bg-emerald-200 text-emerald-900' : 'bg-gray-200 text-gray-600'}`}>{midiEnabled ? 'ON' : 'OFF'}</span>
-                        </div>
-                        <span className="text-[10px] text-gray-500 mt-0.5">Play chords from hardware</span>
-                      </button>
-
-                      <button onClick={() => { setShowAllToolsModal(false); setShowChordKeyboard(true); }} className={`flex flex-col items-start p-2.5 rounded-lg border transition-colors text-left ${showChordKeyboard ? 'bg-blue-50 border-blue-300' : 'bg-gray-50 border-gray-200 hover:bg-gray-100'}`}>
-                        <div className="flex items-center gap-1.5 font-bold text-gray-800">
-                          <Icons.Keyboard size={13} className="text-blue-600" /> Chord Keypad
-                        </div>
-                        <span className="text-[10px] text-gray-500 mt-0.5">12-pitch on-screen keys</span>
-                      </button>
-
-                      {true && (
-                        <>
-                          <button onClick={() => { setShowAllToolsModal(false); setShowLiveBandModal(true); }} className="flex flex-col items-start p-2.5 rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 transition-colors text-left">
-                            <div className="flex items-center gap-1.5 font-bold text-gray-800">
-                              <Icons.Link size={13} className="text-green-600" /> Share & Collaborate
-                            </div>
-                            <span className="text-[10px] text-gray-500 mt-0.5">Share and edit together</span>
-                          </button>
-
-                          <button onClick={() => { setShowAllToolsModal(false); setShowSetlistModal(true); loadCloudSongs(); }} className="flex flex-col items-start p-2.5 rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 transition-colors text-left">
-                            <div className="flex items-center gap-1.5 font-bold text-gray-800">
-                              <Icons.List size={13} className="text-blue-600" /> My Songs
-                            </div>
-                            <span className="text-[10px] text-gray-500 mt-0.5">Cloud library and shared songs</span>
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Category 3: Harmony, Notation & Tools */}
-                  <div>
-                    <h4 className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-2 flex items-center gap-1.5">
-                      <Icons.PenNib size={10} /> Harmony & Chart Layout
-                    </h4>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      <button onClick={() => { setShowAllToolsModal(false); setShowPagesModal(true); }} className="flex flex-col items-start p-2.5 rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 transition-colors text-left">
-                        <div className="flex items-center gap-1.5 font-bold text-gray-800">
-                          <Icons.FileAlt size={13} className="text-indigo-600" /> Pages ({pagesArray.length})
-                        </div>
-                        <span className="text-[10px] text-gray-500 mt-0.5">Manage multi-page charts</span>
-                      </button>
-
-                      <div className="flex flex-col items-start p-2.5 rounded-lg border border-gray-200 bg-gray-50 text-left">
-                        <div className="flex items-center justify-between w-full font-bold text-gray-800">
-                          <span className="flex items-center gap-1"><i className="fas fa-arrows-alt-v text-amber-600 text-[11px]"></i> Capo</span>
-                          <select value={capo} onChange={e=>setCapo(Number(e.target.value))} className="bg-white border rounded px-1.5 py-0.5 text-xs font-black min-w-0 max-w-[55%]">
-                            <option value={0}>0 (None)</option>
-                            {[1,2,3,4,5,6,7,8,9,10,11].map(n => <option key={n} value={n}>Fret {n}</option>)}
-                          </select>
-                        </div>
-                        <span className="text-[10px] text-gray-500 mt-0.5">Transpose chord chart</span>
-                      </div>
-
-                      <LayoutTile />
-                      <button data-testid="pdf-lib-open" onClick={() => { setShowTools(false); setPdfLibOpen(true); }} className="flex flex-col items-start p-2.5 rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 text-left"><span className="flex items-center gap-1 font-bold text-gray-800"><i className="fas fa-file-pdf text-red-600 text-[11px]"></i> PDF scores</span><span className="text-[10px] text-gray-500 mt-0.5">Read PDFs and photos full screen, write on them, put them in setlists.</span></button>
-                      <button data-testid="tour-open" onClick={() => ccsOpenTour()} className="flex flex-col items-start p-2.5 rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 text-left"><span className="flex items-center gap-1 font-bold text-gray-800"><i className="fas fa-circle-question text-amber-600 text-[11px]"></i> Quick tour</span><span className="text-[10px] text-gray-500 mt-0.5">A one-minute walk through the main features.</span></button>
-
-                      <div className="flex flex-col items-start p-2.5 rounded-lg border border-gray-200 bg-gray-50 text-left">
-                        <div className="flex items-center justify-between w-full font-bold text-gray-800 gap-2">
-                          <span className="flex items-center gap-1"><i className="fas fa-music text-amber-600 text-[11px]"></i> Instrument</span>
-                          <select data-testid="instr-select" value={instr} onChange={e => setInstr(e.target.value)} className="bg-white border rounded px-1.5 py-0.5 text-xs font-black min-w-0 max-w-[55%]">
-                            {Object.keys(CCS_INSTR).map(k => <option key={k} value={k}>{CCS_INSTR[k].short}</option>)}
-                          </select>
-                        </div>
-                        <span className="text-[10px] text-gray-500 mt-0.5">{instr === 'C' ? 'Concert pitch. Pick Bb, Eb or F to read in a horn key.' : 'Chords shown as written for ' + CCS_INSTR[instr].label}</span>
-                      </div>
-
-                      <div className="flex flex-col items-start p-2.5 rounded-lg border border-gray-200 bg-gray-50 text-left">
-                        <div className="flex items-center justify-between w-full font-bold text-gray-800 gap-2">
-                          <span className="flex items-center gap-1"><i className="fas fa-font text-amber-600 text-[11px]"></i> Chord style</span>
-                          <select data-testid="cstyle-select" value={chordStyle} onChange={e => setChordStyle(e.target.value)} className="bg-white border rounded px-1.5 py-0.5 text-xs font-black min-w-0 max-w-[55%]">
-                            <option value="std">Cmaj7 Cm7</option><option value="clean">C△7 Cm7 Cø7</option><option value="book">C△7 C−7 (Real Book)</option><option value="jazz">CΔ7 C-7</option><option value="words">Cmaj7 Cmin7</option>
-                          </select>
-                        </div>
-                        <span className="text-[10px] text-gray-500 mt-0.5">How chord qualities are drawn. Your chart data is unchanged.</span>
-                      </div>
-
-                      <div data-testid="appearance-tile" className="col-span-2 flex flex-col items-start p-2.5 rounded-lg border border-gray-200 bg-gray-50 text-left gap-1.5">
-                        <span className="flex items-center gap-1 font-bold text-gray-800"><i className="fas fa-sliders text-amber-600 text-[11px]"></i> Appearance</span>
-                        <div className="flex items-center justify-between w-full gap-2 text-xs font-bold text-gray-700"><span>Chord size</span>
-                          <span className="inline-flex items-center border rounded bg-white">
-                            <button data-testid="csize-minus" onClick={() => setChordSize(chordSize - 0.1)} className="px-2 py-0.5 hover:bg-gray-100" aria-label="Smaller chords">−</button>
-                            <span data-testid="csize-val" className="px-1.5 text-[11px] font-black tabular-nums">{Math.round(chordSize * 100)}%</span>
-                            <button data-testid="csize-plus" onClick={() => setChordSize(chordSize + 0.1)} className="px-2 py-0.5 hover:bg-gray-100" aria-label="Bigger chords">+</button>
-                          </span></div>
-                        <div className="flex items-center justify-between w-full gap-2 text-xs font-bold text-gray-700"><span>Sheet look</span>
-                          <span className="inline-flex border rounded bg-white overflow-hidden">
-                            {[['standard', 'Standard'], ['book', 'Real Book']].map(([v, l]) => <button key={v} data-testid={'look-' + v} onClick={() => setSheetLook(v)} className={'px-2 py-0.5 text-[11px] font-black ' + (sheetLook === v ? 'bg-amber-500 text-white' : 'hover:bg-gray-100')} style={v === 'book' ? { fontFamily: '"Petaluma Script", cursive', fontWeight: 400, fontSize: 13 } : undefined}>{l}</button>)}
-                          </span></div>
-                        <div className="flex items-center justify-between w-full gap-2 text-xs font-bold text-gray-700"><span>Bar numbers</span>
-                          <select data-testid="barnums-select" value={barNums} onChange={e => setBarNums(e.target.value)} className="bg-white border rounded px-1.5 py-0.5 text-xs font-black">
-                            <option value="line">Start of line</option><option value="all">Every bar</option><option value="off">Off</option>
-                          </select></div>
-                        <label className="flex items-center gap-2 w-full text-xs font-bold text-gray-700 cursor-pointer"><input data-testid="seccol-toggle" type="checkbox" checked={secCol} onChange={e => setSecCol(e.target.checked)} className="accent-amber-500" /> Section colours <span className="text-[10px] font-normal text-gray-500">(verse, chorus, bridge…)</span></label>
-                      </div>
-
-                      <button onClick={() => { const i = CCS_NOTATIONS.findIndex(n => n[0] === displayMode); setDisplayMode(CCS_NOTATIONS[(i + 1) % CCS_NOTATIONS.length][0]); }} className={`flex flex-col items-start p-2.5 rounded-lg border transition-colors text-left ${displayMode !== 'standard' ? 'bg-black text-white border-black' : 'bg-gray-50 border-gray-200 hover:bg-gray-100'}`}>
-                        <div className="flex items-center gap-1.5 font-bold">
-                          <span>Chord notation</span>
-                          <span className="text-[9px] px-1 rounded uppercase font-black bg-gray-200 text-gray-800">{(CCS_NOTATIONS.find(n => n[0] === displayMode) || CCS_NOTATIONS[0])[1]}</span>
-                        </div>
-                        <span className={`text-[10px] mt-0.5 ${displayMode !== 'standard' ? 'text-gray-300' : 'text-gray-500'}`}>Tap to cycle: letters, Nashville, Roman, Do Re Mi, Sargam</span>
-                      </button>
-
-                      <button onClick={() => setSimplifyMode(!simplifyMode)} className={`flex flex-col items-start p-2.5 rounded-lg border transition-colors text-left ${simplifyMode ? 'bg-blue-100 text-blue-900 border-blue-300' : 'bg-gray-50 border-gray-200 hover:bg-gray-100'}`}>
-                        <div className="flex items-center gap-1.5 font-bold">
-                          <span>EZ Mode</span>
-                          <span className="text-[9px] px-1 rounded uppercase font-black bg-blue-200 text-blue-900">{simplifyMode ? 'ON' : 'OFF'}</span>
-                        </div>
-                        <span className="text-[10px] text-gray-500 mt-0.5">Simplify extensions (e.g. 13th to 7th)</span>
-                      </button>
-
-                      <button onClick={() => { setShowAllToolsModal(false); setShowTools(t => !t); }} className="flex flex-col items-start p-2.5 rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 transition-colors text-left">
-                        <div className="flex items-center gap-1.5 font-bold text-gray-800">
-                          <Icons.Menu size={13} className="text-gray-600" /> Sidebar Tools
-                        </div>
-                        <span className="text-[10px] text-gray-500 mt-0.5">{showTools ? 'Hide sidebar' : 'Show bars & meter sidebar'}</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Category: Drawing & Handwriting Tools */}
-                  <div>
-                    <h4 className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-2 flex items-center gap-1.5">
-                      <Icons.Pencil size={10} /> Drawing & Handwriting Tools
-                    </h4>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      <button 
-                        onClick={() => {
-                          setShowAllToolsModal(false);
-                          setStylusMode(true);
-                          setFreehandMode(true);
-                          showToast("Pencil Draw ON");
-                        }} 
-                        className={`flex flex-col items-start p-2.5 rounded-lg border transition-colors text-left ${stylusMode && freehandMode ? 'bg-blue-50 border-blue-300' : 'bg-gray-50 border-gray-200 hover:bg-gray-100'}`}
-                      >
-                        <div className="flex items-center gap-1.5 font-bold text-gray-800">
-                          <Icons.Pencil size={13} className="text-blue-600" /> Pencil Draw
-                          <span className={`text-[9px] px-1 rounded uppercase font-black ${stylusMode && freehandMode ? 'bg-blue-200 text-blue-900' : 'bg-gray-200 text-gray-600'}`}>{stylusMode && freehandMode ? 'ON' : 'OFF'}</span>
-                        </div>
-                        <span className="text-[10px] text-gray-500 mt-0.5">Handwriting like a pencil</span>
-                      </button>
-
-                      <button 
-                        onClick={() => {
-                          setShowAllToolsModal(false);
-                          setStylusMode(true);
-                          setFreehandMode(false);
-                          showToast("Handwriting to Typing ON");
-                        }} 
-                        className={`flex flex-col items-start p-2.5 rounded-lg border transition-colors text-left ${stylusMode && !freehandMode ? 'bg-indigo-50 border-indigo-300' : 'bg-gray-50 border-gray-200 hover:bg-gray-100'}`}
-                      >
-                        <div className="flex items-center gap-1.5 font-bold text-gray-800">
-                          <Icons.PenNib size={13} className="text-indigo-600" /> Handwriting to Typing
-                          <span className={`text-[9px] px-1 rounded uppercase font-black ${stylusMode && !freehandMode ? 'bg-indigo-200 text-indigo-900' : 'bg-gray-200 text-gray-600'}`}>{stylusMode && !freehandMode ? 'ON' : 'OFF'}</span>
-                        </div>
-                        <span className="text-[10px] text-gray-500 mt-0.5">Stylus scribble chord input</span>
-                      </button>
-
-                      <button 
-                        onClick={() => {
-                          setShowAllToolsModal(false);
-                          if (confirm('Clear all handwritten notes?')) {
-                            setSong(p => ({ ...p, strokes: [] }));
-                            showToast("Handwritten notes cleared");
-                          }
-                        }} 
-                        className="flex flex-col items-start p-2.5 rounded-lg border border-gray-200 bg-gray-50 hover:bg-red-50 hover:border-red-200 transition-colors text-left"
-                      >
-                        <div className="flex items-center gap-1.5 font-bold text-gray-800">
-                          <Icons.Trash size={13} className="text-red-500" /> Clear Drawings
-                        </div>
-                        <span className="text-[10px] text-gray-500 mt-0.5">Erase all pencil strokes</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Category 4: Import, Export & App Settings */}
-                  <div>
-                    <h4 className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-2 flex items-center gap-1.5">
-                      <Icons.Download size={10} /> Import, Export & App
-                    </h4>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      <button onClick={() => { setShowAllToolsModal(false); setShowImportModal(true); }} className="flex flex-col items-start p-2.5 rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 transition-colors text-left">
-                        <div className="flex items-center gap-1.5 font-bold text-gray-800">
-                          <Icons.Upload size={13} className="text-emerald-600" /> Auto-Import Chords
-                        </div>
-                        <span className="text-[10px] text-gray-500 mt-0.5">Paste text / lyrics with chords</span>
-                      </button>
-
-                      <button onClick={() => { setShowAllToolsModal(false); exportPDF(); }} className="flex flex-col items-start p-2.5 rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 transition-colors text-left">
-                        <div className="flex items-center gap-1.5 font-bold text-gray-800">
-                          <Icons.Download size={13} className="text-red-600" /> Export PDF
-                        </div>
-                        <span className="text-[10px] text-gray-500 mt-0.5">Printable vector/raster PDF</span>
-                      </button>
-
-                      <button onClick={() => { setShowAllToolsModal(false); exportJPG(); }} className="flex flex-col items-start p-2.5 rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 transition-colors text-left">
-                        <div className="flex items-center gap-1.5 font-bold text-gray-800">
-                          <Icons.Image size={13} className="text-amber-600" /> Export JPG
-                        </div>
-                        <span className="text-[10px] text-gray-500 mt-0.5">High resolution sheet image</span>
-                      </button>
-
-                      <button onClick={() => { setShowAllToolsModal(false); setFocusMode(f => !f); }} className="flex flex-col items-start p-2.5 rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 transition-colors text-left">
-                        <div className="flex items-center gap-1.5 font-bold text-gray-800">
-                          <i className={`fas ${focusMode ? 'fa-expand' : 'fa-compress'} text-blue-600`}></i> Focus Mode
-                        </div>
-                        <span className="text-[10px] text-gray-500 mt-0.5">{focusMode ? 'Restore full toolbar' : 'Hide toolbar for max page size'}</span>
-                      </button>
-
-                      <button onClick={() => { setShowAllToolsModal(false); setShowSettings(true); }} className="flex flex-col items-start p-2.5 rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 transition-colors text-left">
-                        <div className="flex items-center gap-1.5 font-bold text-gray-800">
-                          <Icons.Settings size={13} className="text-gray-700" /> Preferences
-                        </div>
-                        <span className="text-[10px] text-gray-500 mt-0.5">Bars per line, colors, styling</span>
-                      </button>
-
-                      <button onClick={() => { setShowAllToolsModal(false); setShowAbout(true); }} className="flex flex-col items-start p-2.5 rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 transition-colors text-left">
-                        <div className="flex items-center gap-1.5 font-bold text-gray-800">
-                          <Icons.Info size={13} className="text-blue-500" /> About CCS Direct
-                        </div>
-                        <span className="text-[10px] text-gray-500 mt-0.5">Version & app information</span>
-                      </button>
-                    </div>
+            <div data-testid="tools-modal" className="no-print fixed inset-0 bg-black/50 z-[70] flex items-end sm:items-center justify-center sm:p-4" onPointerDown={e => { if (e.target === e.currentTarget) setShowAllToolsModal(false); }}>
+              <div className="bg-white w-full sm:max-w-2xl max-h-[92vh] sm:rounded-2xl rounded-t-2xl shadow-2xl flex flex-col overflow-hidden">
+                <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
+                  <div><h3 className="font-black text-base">Tools</h3><p className="text-[11px] text-gray-500">Things you can do with this chart. How it looks lives in Settings.</p></div>
+                  <div className="flex items-center gap-1.5">
+                    <button data-testid="tools-to-settings" onClick={() => { setShowAllToolsModal(false); setShowSettings(true); }} className="px-3 py-1.5 rounded-lg bg-gray-900 text-white text-xs font-black"><i className="fas fa-gear mr-1"></i>Settings</button>
+                    <button onClick={() => setShowAllToolsModal(false)} aria-label="Close" className="w-9 h-9 rounded-full hover:bg-gray-100 text-gray-500"><i className="fas fa-xmark"></i></button>
                   </div>
                 </div>
-
-                {/* Modal Footer */}
-                <div className="px-4 py-2.5 border-t border-gray-200 bg-gray-50 flex items-center justify-between text-xs text-gray-500">
-                  <span>Chord Chart Studio Direct • v{CCS_APP_VERSION}</span>
-                  <button onClick={() => setShowAllToolsModal(false)} className="px-3 py-1 bg-black text-white font-bold rounded hover:bg-gray-800 transition-colors">
-                    Done
-                  </button>
+                <div className="overflow-y-auto p-4 space-y-5">
+                  {[
+                    ['Song', [
+                      ['file-circle-plus', 'New chart', 'Start a blank sheet', toolActs.newChart],
+                      ['folder-open', 'Open file', '.ccs, PDF, picture, MusicXML…', toolActs.openFile],
+                      ['cloud-arrow-up', user ? 'Save to cloud' : 'Save on this device', user ? 'Your library, synced' : 'Keep it in My songs', toolActs.save],
+                      ['download', 'Download backup', '.ccs file', toolActs.backup],
+                      ['file-lines', 'Pages (' + pagesArray.length + ')', 'Page breaks and page list', toolActs.pages],
+                      ['music', 'Load demo', 'A sample jazz standard', toolActs.demo],
+                    ]],
+                    ['Import & export', [
+                      ['file-import', 'Import text', 'Chord sheets, iReal Pro links', toolActs.importText],
+                      ['layer-group', 'Import many', 'Lots of files at once', toolActs.bulk],
+                      ['file-pdf', 'Export PDF', 'Printable sheet', toolActs.pdf],
+                      ['image', 'Export JPG', 'Picture of the sheet', toolActs.jpg],
+                      ['file-export', 'Export text', 'ChordPro and plain text', toolActs.exportText],
+                      ['book-open', 'PDF scores', 'Open PDFs as they are', toolActs.pdfLib],
+                    ]],
+                    ['Play & practise', [
+                      ['guitar', 'Gig mode', 'Full-screen stage view', toolActs.gig, 'amber'],
+                      ['keyboard', 'Chord keypad', showChordKeyboard ? 'Open now' : 'On-screen chord keys', toolActs.keys, showChordKeyboard ? 'blue' : ''],
+                      ['plug', 'MIDI input', midiEnabled ? 'On: play chords in' : 'Play chords from a keyboard', toolActs.midi, midiEnabled ? 'blue' : ''],
+                      ['headphones', 'Practice audio', 'Play along with a track', toolActs.audio],
+                      ['expand', 'Focus mode', 'Hide the top bars', toolActs.focus],
+                    ]],
+                    ['Write & draw', [
+                      ['pencil', 'Pencil', 'Draw on the chart', toolActs.pencil],
+                      ['signature', 'Handwriting to chords', 'Write chords with a stylus', toolActs.handwriting],
+                      ['eraser', 'Clear drawings', 'Remove all pencil marks', toolActs.clearDraw],
+                    ]],
+                    ['Library & band', [
+                      ['folder-tree', 'My songs', 'Library and shared songs', toolActs.library],
+                      ['user-plus', 'Share', 'View link, band editing', toolActs.share],
+                      ...(user ? [['list-ol', 'Setlists', 'Order songs for a gig', toolActs.setlists]] : []),
+                      ...(cloudId ? [['clock-rotate-left', 'History', 'Earlier versions', toolActs.history]] : []),
+                    ]],
+                    ['Help', [
+                      ['circle-question', 'Quick tour', 'One-minute walk through', toolActs.tour],
+                      ['circle-info', 'About', 'Version and credits', toolActs.about],
+                    ]],
+                  ].map(([g, list]) => (
+                    <div key={g}>
+                      <div className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1.5">{g}</div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {list.map(([ic, label, sub, fn, tone]) => (
+                          <button key={label} data-tool={label} onClick={() => { setShowAllToolsModal(false); setTimeout(fn, 30); }} className={'flex items-start gap-2.5 p-2.5 rounded-xl border text-left transition-colors ' + (tone === 'amber' ? 'bg-amber-50 border-amber-300 hover:bg-amber-100' : tone === 'blue' ? 'bg-blue-50 border-blue-300' : 'bg-gray-50 border-gray-200 hover:bg-gray-100')}>
+                            <i className={'fas fa-' + ic + ' text-sm mt-0.5 w-4 text-center text-gray-700'}></i>
+                            <span className="min-w-0"><span className="block text-[13px] font-bold text-gray-900 leading-tight">{label}</span><span className="block text-[11px] text-gray-500 leading-tight mt-0.5">{sub}</span></span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
