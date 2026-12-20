@@ -908,10 +908,10 @@
     function MoreSheet({ onClose, signedIn, hasCloud, notesCount, items }) {
       useEffect(() => { const h = e => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, [onClose]);
       const Tile = ({ icon, label, onClick, hot, off }) => off ? null : (
-        <button onClick={() => { onClose(); setTimeout(onClick, 30); }} className={`flex flex-col items-center justify-center gap-1.5 py-3 px-1 rounded-xl border text-[11px] font-bold leading-tight text-center active:scale-95 transition ${hot ? 'bg-amber-400 border-amber-500 text-black' : 'bg-gray-50 border-gray-200 text-gray-800 hover:bg-gray-100'}`}>
+        <button onClick={() => { onClose(); setTimeout(onClick, 30); }} className={`flex flex-col items-center justify-center gap-1 py-2.5 px-0.5 min-h-[62px] rounded-xl border text-[10.5px] font-bold leading-tight text-center active:scale-95 transition ${hot ? 'bg-amber-400 border-amber-500 text-black' : 'bg-gray-50 border-gray-200 text-gray-800 hover:bg-gray-100'}`}>
           <i className={`fas fa-${icon} text-base`}></i><span>{label}</span>
         </button>);
-      const Group = ({ title, children }) => <div className="mb-4"><div className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-1.5 px-1">{title}</div><div className="grid grid-cols-3 gap-2">{children}</div></div>;
+      const Group = ({ title, children }) => <div className="mb-3"><div className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-1.5 px-1">{title}</div><div className="grid grid-cols-4 gap-1.5">{children}</div></div>;
       return ReactDOM.createPortal(
         <div className="no-print lg:hidden fixed inset-0 z-[110]" role="dialog" aria-label="More tools">
           <div className="absolute inset-0 bg-black/40" onClick={onClose}></div>
@@ -920,6 +920,9 @@
               <h3 className="text-sm font-black uppercase tracking-wider">Menu</h3>
               <button onClick={onClose} aria-label="Close menu" className="p-2 -mr-2 text-gray-500 hover:text-black"><i className="fas fa-xmark"></i></button>
             </div>
+            <Group title="New chart">
+              {CCS_TEMPLATES.map(([k, t, , ic]) => <Tile key={k} icon={ic} label={t} onClick={() => items.newTpl(k)} />)}
+            </Group>
             <Group title="Song">
               <Tile icon="house" label="Home" onClick={items.home} />
               <Tile icon="folder-open" label="Open file" onClick={items.openFile} />
@@ -3438,9 +3441,24 @@
       }))));
       return out.slice(0, 24);
     }
+    const CCS_KP_THEMES = [
+      ['classic', 'Classic', '#111827', '#1f2937', '#ffffff'],
+      ['light', 'Light', '#f1f5f9', '#ffffff', '#e2e8f0'],
+      ['midnight', 'Midnight', '#000000', '#1c1c1e', '#2c2c2e'],
+      ['ocean', 'Ocean', '#0b1f3a', '#123259', '#e0ecff'],
+      ['warm', 'Warm', '#2b1d12', '#4a3220', '#fde9cf'],
+      ['forest', 'Forest', '#0f2a1d', '#1c4430', '#e3f4e9'],
+      ['contrast', 'High contrast', '#000000', '#111111', '#ffffff'],
+    ];
+    const ccsKpTheme = () => { try { const v = localStorage.getItem('ccs_kp_theme'); return CCS_KP_THEMES.some(t => t[0] === v) ? v : 'classic'; } catch (e) { return 'classic'; } };
+    function CcsKpThemePicker({ value, onChange }) {
+      return <div data-testid="kp-themes" className="grid grid-cols-4 gap-2 py-2">{CCS_KP_THEMES.map(([k, label, bg, key, q]) => <button key={k} data-kpt-pick={k} onClick={() => onChange(k)} className={'rounded-xl border-2 p-1.5 text-[11px] font-bold text-center ' + (value === k ? 'border-blue-600 bg-blue-50' : 'border-gray-200 bg-white hover:border-gray-400')}>
+        <span className="flex gap-1 p-1.5 rounded-lg mb-1" style={{ background: bg }}><span className="flex-1 h-4 rounded" style={{ background: key }}></span><span className="flex-1 h-4 rounded" style={{ background: q }}></span><span className="flex-1 h-4 rounded" style={{ background: k === 'contrast' ? '#facc15' : k === 'ocean' ? '#f59e0b' : k === 'warm' ? '#ea580c' : k === 'forest' ? '#16a34a' : '#2563eb' }}></span></span>{label}</button>)}</div>;
+    }
     function CcsKeypad({ song, info, history, onClearHistory, onRemoveHistory, fmt, onRoot, onSet, onNextSlot, onPrevSlot, onNextBar, onSplit, onMod, onClose, autoJump, onAutoJump, pending, countdown, onJumpNow, onStay, onAfterEdit }) {
       const [more, setMoreS] = useState(() => { try { return localStorage.getItem('ccs_kp_more') !== '0'; } catch (e) { return true; } }); const setMore = f => setMoreS(prev => { const n = typeof f === 'function' ? f(prev) : f; try { localStorage.setItem('ccs_kp_more', n ? '1' : '0'); } catch (e) {} return n; }); const [slash, setSlash] = useState(false);
       const chipRef = useRef(null);
+      const [kpt, setKpt] = useState(ccsKpTheme); useEffect(() => { const f = () => setKpt(ccsKpTheme()); window.addEventListener('ccs-kptheme', f); return () => window.removeEventListener('ccs-kptheme', f); }, []);
       const [size, setSizeS] = useState(() => { try { return localStorage.getItem('ccs_kp_size') === 'compact' ? 'compact' : 'full'; } catch (e) { return 'full'; } });
       const setSize = v => { setSizeS(v); try { localStorage.setItem('ccs_kp_size', v); } catch (e) {} };
       const landQ = () => typeof window !== 'undefined' && window.innerWidth > window.innerHeight && window.innerHeight < 560;
@@ -3472,7 +3490,7 @@
       let where = 'Tap a bar';
       if (info) { let lineNo = 0, barNo = 0, secName = ''; for (const sc of song.sections) { if (sc.id === info.secId) { secName = sc.name || ''; for (let l = 0; l < info.lineIdx; l++) barNo += (sc.lines[l] || []).length; lineNo += info.lineIdx; break; } lineNo += sc.lines.length; sc.lines.forEach(l => { barNo += l.length; }); }
         where = (secName ? secName + ' · ' : '') + 'Line ' + (lineNo + 1) + ' · Bar ' + (barNo + info.barIdx + 1) + (bar && bar.slots.length > 1 ? ' · chord ' + ((info.slotIdx || 0) + 1) + '/' + bar.slots.length : ''); }
-      return <div data-testid="kp" className="no-print fixed bottom-0 left-0 right-0 z-50 bg-gray-900 text-white shadow-[0_-8px_24px_rgba(0,0,0,.35)] px-2 pt-1.5" style={{ paddingBottom: 'calc(8px + env(safe-area-inset-bottom))' }} onPointerDown={e => e.preventDefault()}>
+      return <div data-testid="kp" data-kpt={kpt !== 'classic' ? kpt : undefined} data-noinvert={kpt !== 'classic' ? '' : undefined} className="no-print fixed bottom-0 left-0 right-0 z-50 bg-gray-900 text-white shadow-[0_-8px_24px_rgba(0,0,0,.35)] px-2 pt-1.5" style={{ paddingBottom: 'calc(8px + env(safe-area-inset-bottom))' }} onPointerDown={e => e.preventDefault()}>
         <div className={(land ? 'max-w-5xl' : 'max-w-3xl md:max-w-4xl') + ' mx-auto flex flex-col gap-1.5'}>
           <div className="flex items-center gap-2 text-[11px] text-gray-300 min-h-[22px]">
             <span className="font-bold truncate">{where}</span>
@@ -4336,6 +4354,7 @@
       const [ctext, setCtextS] = useState(() => { let v = null; try { v = JSON.parse(localStorage.getItem('ccs_ctext') || 'null'); } catch (e) {} if (!v) { let k = 1; try { const o = parseFloat(localStorage.getItem('ccs_csize')); if (o >= 0.7 && o <= 1.5) k = o; } catch (e) {} v = { ...CCS_CTEXT_PRESETS.classic, root: Math.round(30 * k) }; } return { ...CCS_CTEXT_PRESETS.classic, ...v }; });
       const setCtext = patch => setCtextS(prev => { const n = typeof patch === 'function' ? patch(prev) : { ...prev, ...patch }; try { localStorage.setItem('ccs_ctext', JSON.stringify(n)); } catch (e) {} return n; });
       // next 5: dark editor (Settings > App). Gig mode keeps its own light/dark switch.
+      const [kpTheme, setKpThemeS] = useState(ccsKpTheme);
       const [uiTheme, setUiThemeS] = useState(() => { try { const v = localStorage.getItem('ccs_ui_theme'); return v === 'dark' || v === 'auto' ? v : 'light'; } catch (e) { return 'light'; } });
       const setUiTheme = v => { setUiThemeS(v); try { localStorage.setItem('ccs_ui_theme', v); } catch (e) {} };
       const [sysDark, setSysDark] = useState(() => !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches));
@@ -4667,7 +4686,7 @@
       };
       // next: one list of actions for the Tools window and the phone menu
       const toolActs = {
-        home: () => setShowHome(true), newChart: () => setShowHome(true), openFile: () => fileInputRef.current && fileInputRef.current.click(),
+        home: () => setShowHome(true), newChart: () => setShowHome(true), newTpl: k => newFromTemplate(k), openFile: () => fileInputRef.current && fileInputRef.current.click(),
         save: () => saveToCloud(), backup: () => saveJSON(),
         demo: () => setDialog({ type: 'confirm', message: "Load the demo song? Your current chart stays safe in your library.", onConfirm: () => { loadDemoAsNew(); } }),
         importText: () => setShowImportModal(true), bulk: () => setBulk({ entries: [] }), audio: () => setAudioOpen(true), pages: () => setShowPagesModal(true),
@@ -6346,6 +6365,7 @@
             <header data-ui="topbar" className="no-print bg-white border-b border-gray-200 z-30 flex-shrink-0">
               <div className="h-14 px-2 sm:px-3 flex items-center gap-1 sm:gap-2">
                 <button data-testid="tb-menu" onClick={() => (window.innerWidth < 1024 ? setShowMore(true) : setShowAllToolsModal(true))} className={ib(false)} aria-label="Menu"><i className="fas fa-bars"></i></button>
+                <button data-testid="tb-new" onClick={() => setShowHome(true)} className="hidden sm:inline-flex shrink-0 items-center gap-1.5 h-9 px-3 rounded-lg bg-blue-600 text-white text-[12px] font-black hover:bg-blue-700" title="New chart: blank or from a template"><i className="fas fa-plus"></i><span>New</span></button>
                 <button data-testid="tb-title" onClick={() => setShowSongInfo(true)} className="min-w-0 flex-1 sm:flex-none sm:max-w-[34%] text-left px-2 py-1 rounded-lg hover:bg-gray-100" title="Song details">
                   <div className="text-[14px] sm:text-[15px] font-black leading-tight truncate">{song.title && song.title !== 'UNTITLED SONG' ? song.title : 'Untitled song'}</div>
                   <div className="text-[11px] text-gray-500 leading-tight truncate">{[song.artist && song.artist !== 'ARTIST NAME' ? song.artist : '', song.key && ('Key ' + song.key.replace(/#/g, '♯').replace(/b/g, '♭')), song.tempo && ('♩ ' + song.tempo), song.timeSignature].filter(Boolean).join(' · ') || 'Tap to add details'}</div>
@@ -7001,6 +7021,7 @@
 
                   <Card id="keypad" icon="keyboard" title="Keypad & typing">
                     <Row label="Show all chord types" hint="Keep the keypad's More row open. The keypad also remembers your last choice." scope="device"><Tog tid="kpmore-toggle" on={(() => { try { return localStorage.getItem('ccs_kp_more') !== '0'; } catch (e) { return true; } })()} onChange={v => { try { localStorage.setItem('ccs_kp_more', v ? '1' : '0'); } catch (e) {} setDialog(d => d); showToast(v ? 'Keypad opens with all chord types' : 'Keypad opens with the short list'); }} /></Row>
+                    <div className="py-2 border-b border-gray-100"><div className="flex items-baseline gap-2"><span className="text-[13px] font-bold text-gray-900">Keypad colours</span><span className="text-[10px] font-bold uppercase text-gray-400">this device</span></div><CcsKpThemePicker value={kpTheme} onChange={v => { setKpThemeS(v); try { localStorage.setItem('ccs_kp_theme', v); } catch (e) {} window.dispatchEvent(new Event('ccs-kptheme')); }} /></div>
                     <Row label="Auto jump to next bar" hint="After a short pause on the keypad" scope="device"><Tog tid="autojump-toggle" on={keypadAutoAdvance} onChange={setKeypadAutoAdvance} /></Row>
                     {keypadAutoAdvance && <Row label="Pause before jumping"><Seg tid="jumpdelay" value={String(keypadAutoJumpDelay)} onChange={v => changeKeypadAutoJumpDelay(Number(v))} opts={[['1', '1 s'], ['2', '2 s'], ['3', '3 s']]} /></Row>}
                     <Row label="MIDI input" hint="Play chords on a connected keyboard"><Tog tid="midi-toggle" on={midiEnabled} onChange={() => toolActs.midi()} /></Row>
@@ -7095,7 +7116,7 @@
           )}
           {showAllToolsModal && (
             <div data-testid="tools-modal" className="no-print fixed inset-0 bg-black/50 z-[70] flex items-end sm:items-center justify-center sm:p-4" onPointerDown={e => { if (e.target === e.currentTarget) setShowAllToolsModal(false); }}>
-              <div className="bg-white w-full sm:max-w-2xl max-h-[92vh] sm:rounded-2xl rounded-t-2xl shadow-2xl flex flex-col overflow-hidden">
+              <div className="bg-white w-full sm:max-w-4xl max-h-[92vh] sm:rounded-2xl rounded-t-2xl shadow-2xl flex flex-col overflow-hidden">
                 <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
                   <div><h3 className="font-black text-base">Tools</h3><p className="text-[11px] text-gray-500">Things you can do with this chart. How it looks lives in Settings.</p></div>
                   <div className="flex items-center gap-1.5">
@@ -7105,9 +7126,9 @@
                 </div>
                 <div className="overflow-y-auto p-4 space-y-5">
                   {[
+                    ['New chart', CCS_TEMPLATES.map(([k, t, sub, ic]) => [ic, t, sub, () => toolActs.newTpl(k), k === 'blank' ? 'blue' : undefined])],
                     ['Song', [
                       ['house', 'Home', 'Recent songs, templates, import', toolActs.home],
-                      ['file-circle-plus', 'New chart', 'Blank or from a template', toolActs.newChart],
                       ['folder-open', 'Open file', '.ccs, PDF, picture, MusicXML…', toolActs.openFile],
                       ['cloud-arrow-up', user ? 'Save to cloud' : 'Save on this device', user ? 'Your library, synced' : 'Keep it in My songs', toolActs.save],
                       ['download', 'Download backup', '.ccs file', toolActs.backup],
@@ -7147,7 +7168,7 @@
                   ].map(([g, list]) => (
                     <div key={g}>
                       <div className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1.5">{g}</div>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
                         {list.map(([ic, label, sub, fn, tone]) => (
                           <button key={label} data-tool={label} onClick={() => { setShowAllToolsModal(false); setTimeout(fn, 30); }} className={'flex items-start gap-2.5 p-2.5 rounded-xl border text-left transition-colors ' + (tone === 'amber' ? 'bg-amber-50 border-amber-300 hover:bg-amber-100' : tone === 'blue' ? 'bg-blue-50 border-blue-300' : 'bg-gray-50 border-gray-200 hover:bg-gray-100')}>
                             <i className={'fas fa-' + ic + ' text-sm mt-0.5 w-4 text-center text-gray-700'}></i>

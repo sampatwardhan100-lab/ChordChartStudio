@@ -20,3 +20,22 @@
 /* next 5: dark editor. The whole app is inverted (with hues kept), pictures and PDFs are turned back. Exports are not affected. */
 html.ccs-dark{filter:invert(.92) hue-rotate(180deg);background:#111}
 html.ccs-dark img,html.ccs-dark video,html.ccs-dark canvas,html.ccs-dark [data-noinvert]{filter:invert(1) hue-rotate(180deg)}
+/* Keypad colour themes (Settings > Keypad & typing). Classic = the original dark keypad, no overrides. */
+[data-kpt=light]{--kp-bg:#f1f5f9;--kp-fg:#0f172a;--kp-root:#ffffff;--kp-rootfg:#0f172a;--kp-q:#e2e8f0;--kp-qfg:#0f172a;--kp-qbd:#cbd5e1;--kp-ut:#e2e8f0;--kp-ut2:#cbd5e1;--kp-dim:#475569;--kp-on:#2563eb;--kp-onfg:#fff}
+[data-kpt=midnight]{--kp-bg:#000;--kp-fg:#fff;--kp-root:#1c1c1e;--kp-rootfg:#fff;--kp-q:#2c2c2e;--kp-qfg:#fff;--kp-qbd:#3a3a3c;--kp-ut:#2c2c2e;--kp-ut2:#3a3a3c;--kp-dim:#a1a1aa;--kp-on:#0a84ff;--kp-onfg:#fff}
+[data-kpt=ocean]{--kp-bg:#0b1f3a;--kp-fg:#fff;--kp-root:#123259;--kp-rootfg:#fff;--kp-q:#e0ecff;--kp-qfg:#0b1f3a;--kp-qbd:#9cc0ff;--kp-ut:#1b4378;--kp-ut2:#24538f;--kp-dim:#a9c4ea;--kp-on:#f59e0b;--kp-onfg:#111}
+[data-kpt=warm]{--kp-bg:#2b1d12;--kp-fg:#fff7ed;--kp-root:#4a3220;--kp-rootfg:#fff7ed;--kp-q:#fde9cf;--kp-qfg:#2b1d12;--kp-qbd:#f3c995;--kp-ut:#5c3f28;--kp-ut2:#6e4c31;--kp-dim:#e9c9a8;--kp-on:#ea580c;--kp-onfg:#fff}
+[data-kpt=forest]{--kp-bg:#0f2a1d;--kp-fg:#fff;--kp-root:#1c4430;--kp-rootfg:#fff;--kp-q:#e3f4e9;--kp-qfg:#0f2a1d;--kp-qbd:#a7d8b9;--kp-ut:#245239;--kp-ut2:#2d6346;--kp-dim:#a8d5ba;--kp-on:#16a34a;--kp-onfg:#fff}
+[data-kpt=contrast]{--kp-bg:#000;--kp-fg:#fff;--kp-root:#000;--kp-rootfg:#fff;--kp-q:#fff;--kp-qfg:#000;--kp-qbd:#fff;--kp-ut:#1a1a1a;--kp-ut2:#333;--kp-dim:#fff;--kp-on:#facc15;--kp-onfg:#000}
+[data-kpt]{background:var(--kp-bg)!important;color:var(--kp-fg)!important}
+[data-kpt=contrast] .bg-gray-800{box-shadow:inset 0 0 0 2px #fff}
+[data-kpt] .bg-gray-900,[data-kpt] .bg-gray-800{background:var(--kp-root)!important;color:var(--kp-rootfg)!important}
+[data-kpt] .bg-white{background:var(--kp-q)!important;color:var(--kp-qfg)!important;border-color:var(--kp-qbd)!important}
+[data-kpt] .bg-gray-700{background:var(--kp-ut)!important;color:var(--kp-fg)!important}
+[data-kpt] .bg-gray-600{background:var(--kp-ut2)!important;color:var(--kp-fg)!important}
+[data-kpt] .border-gray-600,[data-kpt] .border-gray-700{border-color:var(--kp-ut2)!important}
+[data-kpt] .text-white{color:inherit}
+[data-kpt] .text-gray-200,[data-kpt] .text-gray-300,[data-kpt] .text-gray-400,[data-kpt] .text-gray-500{color:var(--kp-dim)!important}
+[data-kpt] .text-gray-900{color:var(--kp-qfg)!important}
+[data-kpt] .bg-blue-500,[data-kpt] .bg-blue-600,[data-kpt] .\!bg-blue-600{background:var(--kp-on)!important;color:var(--kp-onfg)!important;border-color:var(--kp-on)!important}
+[data-kpt=light] .text-amber-300{color:#b45309!important}[data-kpt=contrast] .text-amber-300{color:#facc15!important}
