@@ -53,3 +53,12 @@ html.ccs-dark img,html.ccs-dark video,html.ccs-dark canvas,html.ccs-dark [data-n
 [data-kpt] .kp-plain .bg-amber-400{background:#fbbf24!important;color:#000!important}
 [data-kpt] .kp-plain .bg-blue-50{background:#eff6ff!important}
 .kp-setopen > div > *:not(:first-child):not([data-testid=kp-setpanel]){display:none!important}
+/* iOS 26+/27 Home Screen apps blur the top of the page unless a fixed bar sits at the top edge: this solid strip is that bar (white, black in dark Gig mode) */
+#ccs-sat{position:fixed;top:0;left:0;right:0;height:calc(env(safe-area-inset-top) + 1px);background:#fff;z-index:2147483000;pointer-events:none}
+body:has(.gig-mode-dark) #ccs-sat{background:#000}
+body:has(.gig-mode-light) #ccs-sat{background:#f3f4f6}
+html.ccs-dark #ccs-sat{background:#fff}
+[data-kpt=light] .text-amber-200,[data-kpt=light] .text-amber-300{color:#92400e!important}
+[data-kpt=light] .fa-lightbulb{color:#d97706}
+[data-kpt=contrast] .text-amber-200{color:#facc15!important}
+[data-kpt] .text-gray-400{color:var(--kp-dim)!important}

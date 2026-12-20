@@ -3234,7 +3234,11 @@
       </>);
     }
     // next: bar menu as grouped tiles (ChordCharter style). Bottom sheet on phones, side panel on bigger screens.
-    function CcsBarMenu({ m, bar, hasClip, ops, onClose, pos: where, lineLen, canJoin, lineCount, hasLineClip, pageBreak }) {
+    // The bar menu closes after an action. If you come back for another action soon after, it stays open for that run of edits (Done closes it).
+    const CCS_BM = { last: 0, sticky: false };
+    function CcsBarMenu({ m, bar, hasClip, ops, onClose: closeMenu, pos: where, lineLen, canJoin, lineCount, hasLineClip, pageBreak }) {
+      const onClose = () => { CCS_BM.sticky = false; closeMenu(); };
+      const [, bump] = useState(0);
       const [tempo, setTempo] = useState(bar.tempo || ''); const [txt, setTxt] = useState(bar.topText || '');
       useEffect(() => { const k = e => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
       const phone = window.innerWidth < 640;
@@ -3249,7 +3253,7 @@
       const tile = (id, on, icon, label, fn, dis, extra) => <button key={id} data-testid={'bm-' + id} disabled={dis} className={T(on, extra)} onClick={fn}>{icon}<span>{label}</span></button>;
       const sym = t => <span className="font-serif text-lg font-black leading-none">{t}</span>;
       const ic = n => <i className={'fas fa-' + n + ' text-sm'}></i>;
-      const close = fn => () => { fn(); onClose(); };
+      const close = fn => () => { const now = Date.now(); if (CCS_BM.sticky && now - CCS_BM.last > 60000) CCS_BM.sticky = false; const again = CCS_BM.sticky || now - CCS_BM.last < 15000; CCS_BM.last = now; fn(); if (again) { CCS_BM.sticky = true; bump(x => x + 1); } else closeMenu(); };
       const applyTempo = () => { const v = String(tempo).replace(/[^0-9]/g, ''); if (v && (+v < 20 || +v > 400)) return; ops.patch({ tempo: v }); };
       const segno = <svg width="16" height="18" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M9.5 3C8 1 4.5 2 5.5 4.5S10 7.5 8.5 10 4 11.5 3 9.5" /><line x1="11" y1="1.5" x2="3" y2="12.5" /></svg>;
       const coda = <svg width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="7" cy="7" r="3.5" /><line x1="7" y1="0.5" x2="7" y2="13.5" /><line x1="0.5" y1="7" x2="13.5" y2="7" /></svg>;
@@ -3258,8 +3262,9 @@
         <div data-testid="bar-menu" role="menu" aria-label="Bar options" className="shadow-2xl border-l border-gray-200 bg-gray-50 text-gray-900 flex flex-col" style={{ position: 'fixed', ...pos }}>
           <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 bg-white" style={phone ? { borderRadius: '18px 18px 0 0' } : undefined}>
             <div><div className="text-sm font-black">Bar {where ? where.bar : m.barIdx + 1}</div><div className="text-[11px] text-gray-500 font-semibold">{where && where.name ? where.name + ' · ' : ''}Line {where ? where.line : m.lineIdx + 1}{bar.slots && bar.slots.filter(Boolean).length ? ' · ' + bar.slots.filter(Boolean).join('  ') : ''}</div></div>
-            <button aria-label="Close" data-testid="bm-close" onClick={onClose} className="w-9 h-9 rounded-full hover:bg-gray-100 text-gray-500"><i className="fas fa-xmark"></i></button>
+            {CCS_BM.sticky ? <button data-testid="bm-done" onClick={onClose} className="px-3 py-1.5 rounded-lg bg-gray-900 text-white text-xs font-black">Done</button> : <button aria-label="Close" data-testid="bm-close" onClick={onClose} className="w-9 h-9 rounded-full hover:bg-gray-100 text-gray-500"><i className="fas fa-xmark"></i></button>}
           </div>
+          {CCS_BM.sticky && <div data-testid="bm-sticky" className="px-4 py-1.5 text-[11px] font-semibold bg-blue-50 text-blue-800 border-b border-blue-100"><i className="fas fa-thumbtack mr-1"></i>Staying open while you make changes. Tap Done when finished.</div>}
           <div className="overflow-y-auto p-3 space-y-4">
             <div><div className={lab}>Repeats &amp; jumps</div><div className="grid grid-cols-4 gap-1.5">
               {tile('rep-start', bar.leftBar === '|:', sym('\u2016:'), 'Repeat start', () => ops.patch({ leftBar: bar.leftBar === '|:' ? '|' : '|:' }))}
@@ -4302,6 +4307,11 @@
       
       const [editingBarProps, setEditingBarProps] = useState(null);
       const [barMenu, setBarMenu] = useState(null); const lpRef = useRef(null);
+      const [lineGap, setLineGapS] = useState(() => { try { const v = localStorage.getItem('ccs_linegap'); return v === 'normal' || v === 'most' ? v : 'more'; } catch (e) { return 'more'; } });
+      const setLineGap = v => { setLineGapS(v); try { localStorage.setItem('ccs_linegap', v); } catch (e) {} };
+      const lineGapPx = lineGap === 'normal' ? 12 : lineGap === 'most' ? 32 : 22;
+      // keep an open bar menu pointing at a real bar after bars or lines were removed or moved
+      useEffect(() => { if (!barMenu) return; const sc = song.sections.find(x => x.id === barMenu.secId); if (!sc || !sc.lines.length) { setBarMenu(null); return; } const li = Math.min(barMenu.lineIdx, sc.lines.length - 1); const bi = Math.min(barMenu.barIdx, Math.max(0, sc.lines[li].length - 1)); if (li !== barMenu.lineIdx || bi !== barMenu.barIdx) setBarMenu({ ...barMenu, lineIdx: li, barIdx: bi }); }, [song, barMenu]);
       const openBarMenu = (x, y, secId, lineIdx, barIdx) => { if (isReadOnly) return; setBarMenu({ x, y, secId, lineIdx, barIdx }); };
       const barLpDown = (e, secId, lineIdx, barIdx) => {
         if (e.pointerType === 'mouse' || isGigMode || isReadOnly || (stylusMode && freehandMode)) return;
@@ -6143,10 +6153,11 @@
             }
         };
 
-        let lineCost = (stylusMode && !freehandMode) ? 140 : 87; 
+        let lineCost = ((stylusMode && !freehandMode) ? 140 : 87) + (lineGapPx - 12); 
         if (!stylusMode || freehandMode) {
           if (song.linesPerPage === 12) lineCost = 65;
           else if (song.linesPerPage === 16) lineCost = 50;
+          if (song.linesPerPage === 12 || song.linesPerPage === 16) lineCost += Math.round((lineGapPx - 12) * 0.6);
         }
 
         addNodeToPage({ type: 'header' }, 160);
@@ -6295,7 +6306,7 @@
         const isLineActive = activeBarInfo?.secId === section.id && activeBarInfo?.lineIdx === lineIdx;
 
         return (
-          <div data-ccs-line="1" className={`flex w-full relative group/line border-y transition-colors shrink-0 mb-3 z-10 ${isLineActive && !isGigMode ? 'border-blue-400 bg-blue-50/20' : 'border-transparent hover:border-gray-200'} ${lineContainerClass}`}>
+          <div data-ccs-line="1" style={{ marginBottom: (song.linesPerPage === 12 || song.linesPerPage === 16) ? 12 + Math.round((lineGapPx - 12) * 0.6) : lineGapPx }} className={`flex w-full relative group/line border-y transition-colors shrink-0 z-10 ${isLineActive && !isGigMode ? 'border-blue-400 bg-blue-50/20' : 'border-transparent hover:border-gray-200'} ${lineContainerClass}`}>
             {line[0]?.pageBreak && lineIdx > 0 && !isGigMode && (
               <div className="absolute -top-3 left-0 right-0 border-t-2 border-dashed border-blue-400 opacity-60 z-20 pointer-events-none flex justify-center no-print">
                 <span className="bg-white text-blue-600 text-[9px] font-black px-2 py-0.5 rounded-full -mt-2 uppercase tracking-widest border border-blue-300 shadow-sm flex items-center gap-1">
@@ -6314,7 +6325,7 @@
                   onContextMenu={(e) => { if (!isGigMode && (!stylusMode || !freehandMode)) { e.preventDefault(); e.stopPropagation(); openBarMenu(e.clientX, e.clientY, section.id, lineIdx, barIdx); } }} onPointerDown={(e) => barLpDown(e, section.id, lineIdx, barIdx)} onPointerMove={barLpMove} onPointerUp={barLpEnd} onPointerCancel={barLpEnd}
                   style={{ ...(bar.w && bar.w !== 1 ? { flexGrow: bar.w } : {}), borderLeftStyle: bar.leftBar === '||' || bar.leftBar === '|:' ? 'double' : 'solid', borderLeftWidth: bar.leftBar ? (bar.leftBar === '||' || bar.leftBar === '|:' ? '6px' : '2px') : '0', borderRightStyle: bar.rightBar === '||' || bar.rightBar === ':|' ? 'double' : 'solid', borderRightWidth: bar.rightBar ? (bar.rightBar === '||' || bar.rightBar === ':|' ? '6px' : '2px') : '0', marginLeft: bar.leftBar ? '-2px' : '0' }}
                 >
-                  {isLineActive && barIdx < line.length - 1 && !isGigMode && !isExporting && !isReadOnly && (!stylusMode || !freehandMode) && <div data-testid="bar-resize" className="no-print absolute top-0 bottom-0 -right-[9px] w-[18px] z-40 flex items-center justify-center cursor-col-resize touch-none" title="Drag to change bar widths. Double-tap to make these two equal." onClick={e => e.stopPropagation()} onDoubleClick={e => { e.stopPropagation(); resizeBars(section.id, lineIdx, barIdx, null); }} onPointerDown={e => startBarResize(e, section.id, lineIdx, barIdx)}><span className="w-[6px] h-9 rounded-full bg-blue-500 shadow ring-2 ring-white"></span></div>}
+                  {isLineActive && barIdx < line.length - 1 && !isGigMode && !isExporting && !isReadOnly && (!stylusMode || !freehandMode) && <div data-testid="bar-resize" className="no-print absolute top-[34%] bottom-0 -right-[9px] w-[18px] z-30 flex items-center justify-center cursor-col-resize touch-none" title="Drag to change bar widths. Double-tap to make these two equal." onClick={e => e.stopPropagation()} onDoubleClick={e => { e.stopPropagation(); resizeBars(section.id, lineIdx, barIdx, null); }} onPointerDown={e => startBarResize(e, section.id, lineIdx, barIdx)}><span className="w-[6px] h-9 rounded-full bg-blue-500 shadow ring-2 ring-white"></span></div>}
                   {!isGigMode && !isExporting && <BarOverlay bid={bar.bid} others={presence} nComments={commentCounts[bar.bid] || 0} hasPrivate={!!priv.notes[bar.bid]} />}
                   {(bar.topText || bar.tempo || bar.keyChange) && (
                       <div className={`absolute -top-4 left-0 font-bold text-[11px] px-1 z-20 flex items-center gap-1.5 whitespace-nowrap ${isGigMode ? (gigTheme === 'dark' ? 'bg-black text-gray-300' : 'bg-white text-gray-600') : 'bg-white text-gray-600'}`}>
@@ -6341,7 +6352,7 @@
                   {isBarActive && !isGigMode && !isReadOnly && !isExporting && (!stylusMode || !freehandMode) && <CcsTip id="barmenu" text="••• repeats, endings & more" arrow="down" className="bottom-full mb-6 right-0" side="right" zoom={scale ? Math.min(2.2, 1 / scale) : 1} />}
                   {/* next 5: one way into bar editing: tap = keypad, ••• = bar menu */}
                   {isBarActive && !isGigMode && !isReadOnly && (!stylusMode || !freehandMode) && (
-                    <button data-testid="bar-more" onPointerDown={e => e.preventDefault()} onClick={(e) => { e.stopPropagation(); openBarMenu(e.clientX, e.clientY, section.id, lineIdx, barIdx); }} className="no-print absolute -top-3 -right-3 z-40 w-8 h-8 rounded-full bg-blue-600 text-white shadow-lg flex items-center justify-center hover:bg-blue-700" title="Bar options" aria-label="Bar options"><i className="fas fa-ellipsis"></i></button>
+                    <button data-testid="bar-more" onPointerDown={e => e.preventDefault()} onClick={(e) => { e.stopPropagation(); openBarMenu(e.clientX, e.clientY, section.id, lineIdx, barIdx); }} className="no-print absolute -top-3 -right-3 z-50 w-8 h-8 rounded-full bg-blue-600 text-white shadow-lg flex items-center justify-center hover:bg-blue-700" title="Bar options" aria-label="Bar options"><i className="fas fa-ellipsis"></i></button>
                   )}
 
                   <div className="flex w-full h-full gap-1">
@@ -6993,8 +7004,8 @@
           )}
 
           {barMenu && (() => { const sc = song.sections.find(x => x.id === barMenu.secId); const bar = sc && sc.lines[barMenu.lineIdx] && sc.lines[barMenu.lineIdx][barMenu.barIdx]; if (!bar) return null; const m = barMenu;
-            const ops = { patch: f => patchBar(m.secId, m.lineIdx, m.barIdx, f), copy: () => copyBar(m.secId, m.lineIdx, m.barIdx), cut: () => cutBar(m.secId, m.lineIdx, m.barIdx), paste: mode => pasteBar(m.secId, m.lineIdx, m.barIdx, mode), move: d => moveBar(m.secId, m.lineIdx, m.barIdx, d), insert: after => insertBarAt(m.secId, m.lineIdx, m.barIdx, after), del: () => deleteBarAt(m.secId, m.lineIdx, m.barIdx), more: () => setEditingBarProps({ secId: m.secId, lineIdx: m.lineIdx, barIdx: m.barIdx, data: bar }), newRow: () => splitLineAt(m.secId, m.lineIdx, m.barIdx), joinUp: () => joinLineUp(m.secId, m.lineIdx),
-                lineUp: () => moveLine(m.secId, m.lineIdx, -1), lineDown: () => moveLine(m.secId, m.lineIdx, 1), lineCopy: () => copyLine(m.secId, m.lineIdx), lineCut: () => cutLine(m.secId, m.lineIdx), linePaste: () => pasteLine(m.secId, m.lineIdx, 'after'),
+            const ops = { patch: f => patchBar(m.secId, m.lineIdx, m.barIdx, f), copy: () => copyBar(m.secId, m.lineIdx, m.barIdx), cut: () => cutBar(m.secId, m.lineIdx, m.barIdx), paste: mode => pasteBar(m.secId, m.lineIdx, m.barIdx, mode), move: d => { moveBar(m.secId, m.lineIdx, m.barIdx, d); setBarMenu(b => b ? { ...b, barIdx: Math.max(0, b.barIdx + (d < 0 ? -1 : 1)) } : b); }, insert: after => insertBarAt(m.secId, m.lineIdx, m.barIdx, after), del: () => deleteBarAt(m.secId, m.lineIdx, m.barIdx), more: () => setEditingBarProps({ secId: m.secId, lineIdx: m.lineIdx, barIdx: m.barIdx, data: bar }), newRow: () => splitLineAt(m.secId, m.lineIdx, m.barIdx), joinUp: () => joinLineUp(m.secId, m.lineIdx),
+                lineUp: () => { moveLine(m.secId, m.lineIdx, -1); setBarMenu(b => b ? { ...b, lineIdx: Math.max(0, b.lineIdx - 1) } : b); }, lineDown: () => { moveLine(m.secId, m.lineIdx, 1); setBarMenu(b => b ? { ...b, lineIdx: b.lineIdx + 1 } : b); }, lineCopy: () => copyLine(m.secId, m.lineIdx), lineCut: () => cutLine(m.secId, m.lineIdx), linePaste: () => pasteLine(m.secId, m.lineIdx, 'after'),
                 lineEqual: () => setSong(p => ({ ...p, sections: p.sections.map(x => x.id === m.secId ? { ...x, lines: x.lines.map((l, i) => i === m.lineIdx ? l.map(b => { const nb = { ...b }; delete nb.w; return nb; }) : l) } : x) })),
                 lineAddBar: () => setSong(p => ({ ...p, sections: p.sections.map(x => x.id === m.secId ? { ...x, lines: x.lines.map((l, i) => i === m.lineIdx ? ccsFixEnds([...l, { leftBar: '|', rightBar: '|', slots: [''] }]) : l) } : x) })),
                 lineBreak: () => togglePageBreak(m.secId, m.lineIdx), lineDel: () => setSong(p => ({ ...p, sections: p.sections.map(x => x.id === m.secId ? { ...x, lines: x.lines.filter((_, i) => i !== m.lineIdx) } : x) })) };
@@ -7051,6 +7062,7 @@
                   </Card>
 
                   <Card id="page" icon="table-cells" title="Page & layout">
+                    <Row label="Space between lines" hint="More space makes bars easier to tap" scope="device"><Seg tid="linegap" value={lineGap} onChange={setLineGap} opts={[['normal', 'Normal'], ['more', 'More'], ['most', 'Most']]} /></Row>
                     <Row label="Lines per page" hint="Fewer lines = bigger chords" scope="song"><Seg tid="density" value={String(song.linesPerPage || 8)} onChange={v => setSong(p => ({ ...p, linesPerPage: Number(v) }))} opts={[['8', '8 roomy'], ['12', '12'], ['16', '16 dense']]} /></Row>
                     <Row label="Bars per line" hint="New lines start after this many bars" scope="song"><Seg tid="bpl" value={String(song.barsPerLine || 4)} onChange={v => setSong(p => ({ ...p, barsPerLine: Number(v) }))} opts={[['2', '2'], ['4', '4'], ['6', '6'], ['8', '8']]} /></Row>
                     <Row label="Bars & meter sidebar" hint="Left strip with bars, meter and rhythm tools" scope="device"><Tog tid="sidebar-toggle" on={showTools} onChange={setSidebarPref} /></Row>
