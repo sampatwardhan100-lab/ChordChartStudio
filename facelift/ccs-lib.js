@@ -279,7 +279,7 @@
         const n = sMeta(); n.ms = rms; n.dirty = false; n.st = 'ok'; n.at = Date.now(); sPut(n);
         if (!sessionStorage.getItem('ccs_sync_reload')) { sessionStorage.setItem('ccs_sync_reload', '1'); location.reload(); return; }
       } else if (m.dirty || !rd) { /* we have newer settings, or nothing is stored yet */
-        const ms = Date.now(); await f.setDoc(ref, { prefs: JSON.stringify(snap()), ms, updatedAt: f.serverTimestamp(), device: String(navigator.userAgent).slice(0, 80) });
+        const ms = Date.now(); await f.setDoc(ref, { prefs: JSON.stringify(snap()), ms, updatedAt: f.serverTimestamp(), device: String(navigator.userAgent).slice(0, 80) }, { merge: true }); /* merge: the main app keeps its own mainPrefs in the same document */
         const n = sMeta(); n.ms = ms; n.dirty = false; n.st = 'ok'; n.at = Date.now(); sPut(n);
       } else { const n = sMeta(); n.st = 'ok'; n.at = Date.now(); sPut(n); }
       if (manual) toast('Settings are in sync');

@@ -20,6 +20,14 @@ Still to do:
 - [ ] Home Screen app on iPhone: solid status-bar area (viewport-fit=cover + safe-area padding; theme colour white) — check the facelift for the same blurred top edge
 - [ ] Song details sheet from the title (title, artist, key, tempo, time, capo)
 - [ ] One-time tips instead of the auto tour; fewer routine pop-ups
+- [ ] Chord text style: Bold / Italic / Underline for all chords (Settings) and per bar (bar.fmt {b,i,u}); the facelift must keep bar.fmt when it saves
+- [ ] Section settings by holding a section name (or its ⋯): name chips, colour (section.color), size (section.size px), bold/italic/underline (section.fmt), move, duplicate, delete
+- [ ] Time signature tap opens only a time-signature picker (common meters, other n/d, remove); no second "all options" bar window
+- [ ] Line start/end: green handles on the first bar's left edge and last bar's right edge (bar.lead on the first bar, bar.tail on the last, in bar-widths, snapping to quarters and whole bars); line tools "Start a bar later / earlier" and "Fill the line" — e.g. a 2-bar line that starts under bar 3
+- [ ] Bar menu stays open for a run of edits (second action within 15 s), with Done
+- [ ] Space between lines setting (Normal / More / Most), page breaks follow it
+- [ ] Settings sync across devices for the main app's look/keypad/chord settings (ccs_users/<uid> mainPrefs/mainMs; the facelift now writes its own prefs with merge so both live in one document)
+- [ ] Top bar that fits every width (iPad portrait showed no account button before 12.1); labels drop to icons below 1024 px
 - [ ] Gig mode: tap left/right edge to turn pages (facelift has zones; check they match), next-song name in the info strip
 
 ## 2. Reference audio synced to the chart (7C: first version done)

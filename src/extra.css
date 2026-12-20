@@ -62,3 +62,7 @@ html.ccs-dark #ccs-sat{background:#fff}
 [data-kpt=light] .fa-lightbulb{color:#d97706}
 [data-kpt=contrast] .text-amber-200{color:#facc15!important}
 [data-kpt] .text-gray-400{color:var(--kp-dim)!important}
+/* chord text style (Settings > Chords, or one bar from the bar menu) */
+.cf-reg,.cf-reg *{font-weight:500!important}
+.cf-i,.cf-i *{font-style:italic!important}
+.cf-u .z-10,.cf-u>*>*{text-decoration:underline;text-decoration-thickness:.08em;text-underline-offset:.18em}

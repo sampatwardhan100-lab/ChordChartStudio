@@ -202,7 +202,7 @@
     // ============================================================================
     // CCS v8 core: data safety + three-way merge (spreadsheet-style live editing)
     // ============================================================================
-    const CCS_APP_VERSION = "12.0.0";
+    const CCS_APP_VERSION = "12.1.0";
     const ccsRid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
     const ccsEq = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
     const ccsClamp = (n, lo, hi, d) => (Number.isFinite(Number(n)) ? Math.min(hi, Math.max(lo, Number(n))) : d);
@@ -875,7 +875,7 @@
       const [open, setOpen] = useState(false); const [delOpen, setDelOpen] = useState(false);
       const u = auth.user;
       useEffect(() => { if (!open) return; const h = e => { if (e.key === 'Escape') setOpen(false); }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, [open]);
-      if (!signedIn) return <button onClick={onSignIn} className={`px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-black text-[11px] uppercase rounded-md shrink-0 ${wrapClass || ''}`}>Sign in</button>;
+      if (!signedIn) return <button onClick={onSignIn} aria-label="Sign in" title="Sign in" className={`px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-black text-[11px] uppercase rounded-md shrink-0 ${wrapClass || ''}`}><i className="fas fa-user lg:hidden"></i><span className="hidden lg:inline">Sign in</span></button>;
       const item = "w-full text-left px-3 py-3 sm:py-2 hover:bg-gray-100 rounded-md font-bold text-sm sm:text-xs flex items-center gap-3";
       const portal = n => ReactDOM.createPortal(n, document.body);
       return (
@@ -3236,7 +3236,7 @@
     // next: bar menu as grouped tiles (ChordCharter style). Bottom sheet on phones, side panel on bigger screens.
     // The bar menu closes after an action. If you come back for another action soon after, it stays open for that run of edits (Done closes it).
     const CCS_BM = { last: 0, sticky: false };
-    function CcsBarMenu({ m, bar, hasClip, ops, onClose: closeMenu, pos: where, lineLen, canJoin, lineCount, hasLineClip, pageBreak }) {
+    function CcsBarMenu({ m, bar, hasClip, ops, onClose: closeMenu, pos: where, lineLen, canJoin, lineCount, hasLineClip, pageBreak, gFmt, lineLead, lineTail }) {
       const onClose = () => { CCS_BM.sticky = false; closeMenu(); };
       const [, bump] = useState(0);
       const [tempo, setTempo] = useState(bar.tempo || ''); const [txt, setTxt] = useState(bar.topText || '');
@@ -3292,6 +3292,7 @@
             <div><div className={lab}>Meter, tempo &amp; key from this bar</div>
               <div className="flex flex-wrap gap-1">
                 {['4/4', '3/4', '2/4', '6/8', '5/4', '7/8', '12/8'].map(ts => <button key={ts} data-testid={'bm-ts-' + ts.replace('/', '-')} onClick={() => ops.patch({ timeSignature: bar.timeSignature === ts ? '' : ts })} className={'px-2.5 py-1.5 rounded-md border text-[12px] font-black ' + (bar.timeSignature === ts ? 'bg-blue-600 text-white border-blue-600' : 'bg-white border-gray-300')}>{ts}</button>)}
+                <input data-testid="bm-ts-custom" placeholder="Other: 9/8" defaultValue={bar.timeSignature && !['4/4', '3/4', '2/4', '6/8', '5/4', '7/8', '12/8'].includes(bar.timeSignature) ? bar.timeSignature : ''} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} onBlur={e => { const v = e.target.value.trim(); if (!v) return; if (/^\d{1,2}\/(1|2|4|8|16|32)$/.test(v)) ops.patch({ timeSignature: v }); else e.target.value = ''; }} className="w-24 border border-gray-300 rounded-md px-2 py-1 text-[12px] font-bold bg-white" style={{ fontSize: 16 }} />
               </div>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="font-serif text-lg font-black">{'\u2669'} =</span>
@@ -3299,6 +3300,9 @@
                 <select data-testid="bm-key" value={bar.keyChange || ''} onChange={e => ops.patch({ keyChange: e.target.value })} className="flex-1 border border-gray-300 rounded-md px-2 py-1 font-bold bg-white" style={{ fontSize: 16 }}>
                   <option value="">No key change</option>{KEYS.map(k => <option key={k} value={k}>Key: {k}</option>)}</select>
               </div></div>
+            <div><div className={lab}>Chord text style for this bar</div>
+              <div className="flex items-center gap-1.5">{[['b', 'B', 'font-black'], ['i', 'I', 'italic font-serif'], ['u', 'U', 'underline']].map(([k, l, c]) => { const on = bar.fmt && bar.fmt[k] != null ? !!bar.fmt[k] : !!(gFmt && gFmt[k]); return <button key={k} data-testid={'bm-fmt-' + k} aria-pressed={on} onClick={() => ops.patch({ fmt: { ...(bar.fmt || {}), [k]: !on } })} className={'w-10 h-9 rounded-lg border text-sm ' + c + ' ' + (on ? 'bg-gray-900 text-white border-gray-900' : 'bg-white border-gray-300 text-gray-700')}>{l}</button>; })}
+                {bar.fmt && <button data-testid="bm-fmt-reset" onClick={() => ops.patch({ fmt: '' })} className="px-2.5 h-9 rounded-lg border border-gray-300 bg-white text-[11px] font-bold text-gray-600">Same as all chords</button>}</div></div>
             <div><div className={lab}>Text above the bar</div>
               <div className="flex gap-1.5"><input data-testid="bm-text" value={txt} onChange={e => setTxt(e.target.value.slice(0, 40))} onKeyDown={e => { if (e.key === 'Enter') ops.patch({ topText: txt.trim() }); }} onBlur={() => { if (txt.trim() !== top) ops.patch({ topText: txt.trim() }); }} placeholder="e.g. Vamp, Solo, Band out" className="flex-1 border border-gray-300 rounded-md px-2 py-1 font-semibold bg-white" style={{ fontSize: 16 }} /></div></div>
             <div><div className={lab}>Whole line</div><div className="grid grid-cols-4 gap-1.5">
@@ -3309,6 +3313,9 @@
               {tile('l-paste', false, ic('paste'), 'Paste line below', close(ops.linePaste), !hasLineClip)}
               {tile('l-addbar', false, ic('plus'), 'Add a bar at the end', close(ops.lineAddBar))}
               {tile('l-equal', false, ic('arrows-left-right'), 'Equal bar widths', close(ops.lineEqual))}
+              {tile('l-later', false, ic('indent'), 'Start a bar later', close(ops.lineLater))}
+              {tile('l-earlier', false, ic('outdent'), 'Start a bar earlier', close(ops.lineEarlier), !(lineLead > 0))}
+              {tile('l-fill', false, ic('left-right'), 'Fill the line', close(ops.lineFill), !(lineLead > 0 || lineTail > 0))}
               {tile('l-break', !!pageBreak, ic('file-circle-plus'), pageBreak ? 'Page break above (on)' : 'New page here', close(ops.lineBreak), m.lineIdx === 0)}
               {tile('l-del', false, ic('trash'), 'Delete line', close(ops.lineDel), false, 'text-red-600')}
             </div></div>
@@ -3320,7 +3327,6 @@
               {tile('paste-before', false, ic('angles-left'), 'Paste before', close(() => ops.paste('insert-before')), !hasClip)}
               {tile('paste-after', false, ic('angles-right'), 'Paste after', close(() => ops.paste('insert-after')), !hasClip)}
               {tile('del', false, ic('trash'), 'Delete bar', close(ops.del), false, 'text-red-600')}
-              {tile('more', false, ic('sliders'), 'All options', close(ops.more))}
             </div></div>
           </div>
         </div></div>, document.body);
@@ -3454,6 +3460,101 @@
       if (!L[n - 1].rightBar) L[n - 1].rightBar = '|';
       return L;
     }
+    // Chord text style: Bold / Italic / Underline for all chords (Settings) or for one bar (bar menu). bar.fmt overrides the global choice.
+    const ccsReadFmt = () => { try { return { b: true, i: false, u: false, ...(JSON.parse(localStorage.getItem('ccs_chordfmt') || '{}')) }; } catch (e) { return { b: true, i: false, u: false }; } };
+    const ccsFmtCls = (g, bar) => { const f = { ...g, ...((bar && bar.fmt) || {}) }; return (f.b ? '' : ' cf-reg') + (f.i ? ' cf-i' : '') + (f.u ? ' cf-u' : ''); };
+    // Section (marker) settings: opened by holding or right-clicking a section name, or its ⋯ button
+    function CcsSecMenu({ sec, auto, defSize, onPatch, onMove, onDup, onDel, onClose, canUp, canDown }) {
+      const [name, setName] = useState(sec.name || ''); const [ask, setAsk] = useState(false);
+      useEffect(() => { const k = e => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
+      const f = sec.fmt || {}; const size = sec.size || defSize;
+      const lab = 'text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5';
+      const btn = on => 'px-2.5 h-9 rounded-lg border text-[12px] font-bold ' + (on ? 'bg-gray-900 text-white border-gray-900' : 'bg-white border-gray-300 text-gray-800');
+      return ReactDOM.createPortal(<div data-testid="sec-menu-backdrop" className="no-print fixed inset-0 z-[9000] bg-black/30 flex items-end sm:items-center justify-center" onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+        <div data-testid="sec-menu" className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl shadow-2xl p-4 space-y-4 max-h-[92vh] overflow-y-auto" style={{ paddingBottom: 'calc(16px + env(safe-area-inset-bottom))' }}>
+          <div className="flex items-center justify-between"><b className="text-sm">Section settings</b><button data-testid="sec-done" onClick={onClose} className="px-3 py-1.5 rounded-lg bg-gray-900 text-white text-xs font-black">Done</button></div>
+          <div><div className={lab}>Name</div><input data-testid="sec-name" value={name} onChange={e => setName(e.target.value)} onBlur={() => { if (name !== sec.name) onPatch({ name }); }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} className="w-full border border-gray-300 rounded-lg px-3 py-2 font-black" style={{ fontSize: 16 }} />
+            <div className="flex flex-wrap gap-1 mt-1.5">{['Intro', 'Verse', 'Pre-chorus', 'Chorus', 'Bridge', 'Solo', 'Outro', 'A', 'B'].map(n => <button key={n} onClick={() => { setName(n); onPatch({ name: n }); }} className="px-2 py-1 rounded-md border border-gray-200 bg-gray-50 text-[11px] font-bold">{n}</button>)}</div></div>
+          <div><div className={lab}>Colour</div><div className="flex flex-wrap gap-1.5 items-center">
+            <button data-testid="sec-col-auto" onClick={() => onPatch({ color: '' })} className={btn(!sec.color)}>{auto ? 'By type' : 'Black'}</button>
+            {CCS_SWATCHES.map(c => <button key={c} data-testid={'sec-col-' + c.slice(1)} aria-label={'Colour ' + c} onClick={() => onPatch({ color: c })} className={'w-8 h-8 rounded-full ' + (sec.color === c ? 'ring-2 ring-offset-2 ring-gray-900' : '')} style={{ background: c }}></button>)}</div></div>
+          <div><div className={lab}>Size</div><div className="flex flex-wrap gap-1.5 items-center">
+            {[['S', 20], ['M', 26], ['L', 30], ['XL', 38], ['XXL', 46]].map(([l, v]) => <button key={l} data-testid={'sec-size-' + l} onClick={() => onPatch({ size: v === defSize ? '' : v })} className={btn(size === v)}>{l}</button>)}
+            <span className="flex items-center gap-1 ml-1"><button onClick={() => onPatch({ size: Math.max(12, size - 2) })} className="w-9 h-9 rounded-lg border border-gray-300 font-black">−</button><b className="w-12 text-center text-sm">{size}px</b><button onClick={() => onPatch({ size: Math.min(72, size + 2) })} className="w-9 h-9 rounded-lg border border-gray-300 font-black">+</button></span></div></div>
+          <div><div className={lab}>Style</div><div className="flex gap-1.5">{[['b', 'Bold', 'font-black'], ['i', 'Italic', 'italic'], ['u', 'Underline', 'underline']].map(([k, l, c]) => { const on = k === 'b' ? f.b !== false : !!f[k]; return <button key={k} data-testid={'sec-fmt-' + k} onClick={() => onPatch({ fmt: { ...f, [k]: !on } })} className={btn(on) + ' ' + c}>{l}</button>; })}</div></div>
+          <div className="grid grid-cols-4 gap-1.5 pt-1 border-t border-gray-100">
+            <button disabled={!canUp} onClick={() => onMove(-1)} className="py-2 rounded-lg border border-gray-200 text-[11px] font-bold disabled:opacity-30"><i className="fas fa-arrow-up block mb-0.5"></i>Move up</button>
+            <button disabled={!canDown} onClick={() => onMove(1)} className="py-2 rounded-lg border border-gray-200 text-[11px] font-bold disabled:opacity-30"><i className="fas fa-arrow-down block mb-0.5"></i>Move down</button>
+            <button onClick={onDup} className="py-2 rounded-lg border border-gray-200 text-[11px] font-bold"><i className="fas fa-copy block mb-0.5"></i>Duplicate</button>
+            {ask ? <button data-testid="sec-del-yes" onClick={onDel} className="py-2 rounded-lg bg-red-600 text-white text-[11px] font-black">Delete?</button> : <button data-testid="sec-del" onClick={() => setAsk(true)} className="py-2 rounded-lg border border-red-200 text-red-600 text-[11px] font-bold"><i className="fas fa-trash block mb-0.5"></i>Delete</button>}
+          </div>
+        </div></div>, document.body);
+    }
+    // Tapping a time signature on the chart opens only this: pick a meter from this bar on, type another, or remove it
+    function CcsTsPop({ at, value, onSet, onClose }) {
+      const [num, setNum] = useState(() => (value.split('/')[0] || '')); const [den, setDen] = useState(() => (value.split('/')[1] || '4'));
+      useEffect(() => { const k = e => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
+      const phone = window.innerWidth < 640; const W = 300;
+      const pos = phone ? { left: 0, right: 0, bottom: 0, borderRadius: '18px 18px 0 0', paddingBottom: 'calc(14px + env(safe-area-inset-bottom))' } : { left: Math.max(8, Math.min(window.innerWidth - W - 8, at.x - 20)), top: Math.max(8, Math.min(window.innerHeight - 280, at.y + 16)), width: W, borderRadius: 16 };
+      const COMMON = ['2/4', '3/4', '4/4', '5/4', '6/8', '7/8', '9/8', '12/8', '2/2', '6/4'];
+      const pick = v => { onSet(v); onClose(); };
+      const custom = () => { const n = parseInt(num, 10), d = parseInt(den, 10); if (n >= 1 && n <= 32 && [1, 2, 4, 8, 16, 32].includes(d)) pick(n + '/' + d); };
+      return ReactDOM.createPortal(<div data-testid="ts-pop-backdrop" className="no-print fixed inset-0 z-[9000]" style={{ background: phone ? 'rgba(0,0,0,.3)' : 'transparent' }} onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+        <div data-testid="ts-pop" className="fixed bg-white shadow-2xl border border-gray-200 p-3" style={pos}>
+          <div className="flex items-center justify-between mb-2"><b className="text-sm">Time signature</b><button onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-full hover:bg-gray-100 text-gray-500"><i className="fas fa-xmark"></i></button></div>
+          <div className="grid grid-cols-5 gap-1.5">{COMMON.map(t => <button key={t} data-testid={'tsp-' + t.replace('/', '-')} onClick={() => pick(t)} className={'h-10 rounded-lg border font-serif font-black text-base ' + (value === t ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-gray-300 hover:bg-gray-50')}>{t}</button>)}</div>
+          <div className="flex items-center gap-1.5 mt-2.5"><span className="text-[11px] font-bold text-gray-500">Other</span>
+            <input data-testid="tsp-num" inputMode="numeric" value={num} onChange={e => setNum(e.target.value.replace(/[^0-9]/g, '').slice(0, 2))} className="w-12 h-9 border border-gray-300 rounded-lg text-center font-black" style={{ fontSize: 16 }} /><b>/</b>
+            <select data-testid="tsp-den" value={den} onChange={e => setDen(e.target.value)} className="h-9 border border-gray-300 rounded-lg px-1 font-black bg-white" style={{ fontSize: 16 }}>{['1', '2', '4', '8', '16', '32'].map(d => <option key={d}>{d}</option>)}</select>
+            <button data-testid="tsp-set" onClick={custom} className="ml-auto h-9 px-3 rounded-lg bg-gray-900 text-white text-xs font-black">Set</button></div>
+          <div className="flex items-center justify-between mt-2.5 pt-2 border-t border-gray-100"><span className="text-[11px] text-gray-500">Applies from this bar on</span><button data-testid="tsp-remove" onClick={() => pick('')} className="text-[12px] font-bold text-red-600 px-2 py-1 rounded hover:bg-red-50">Remove</button></div>
+        </div></div>, document.body);
+    }
+    // ---- Settings sync across devices (signed in): look, keypad, chord text and page preferences travel with the account.
+    // Stored in ccs_users/<uid> as mainPrefs/mainMs, next to the facelift's own fields (the same Firestore rule covers both).
+    const CCS_SYNC_KEYS = ['ccs_kp_theme', 'ccs_kp_more', 'ccs_kp_size', 'ccs_kp_auto', 'ccs_keypad_auto_jump_delay', 'ccs_gig_theme', 'ccs_ui_theme', 'ccs_secpal', 'ccs_seccol', 'ccs_look', 'ccs_linegap', 'ccs_font', 'ccs_ctext', 'ccs_cstyle', 'ccs_barnums', 'ccs_sidebar', 'ccs_pedal', 'ccs_halfpage', 'ccs_scroll_speed', 'ccs_countin', 'ccs_instr', 'ccs_chordfmt', 'ccs_notation', 'ccs_simplify'];
+    const CCS_MS = { uid: null, t: 0, busy: false, applying: false, loadedAt: Date.now(), listeners: new Set() };
+    const ccsSyncMeta = () => { try { return { ms: 0, dirty: false, off: false, st: '', at: 0, ...(JSON.parse(localStorage.getItem('ccs_msync') || '{}')) }; } catch (e) { return { ms: 0, dirty: false, off: false, st: '', at: 0 }; } };
+    const ccsSyncPut = m => { try { localStorage.setItem('ccs_msync', JSON.stringify(m)); } catch (e) {} CCS_MS.listeners.forEach(f => { try { f(m); } catch (e) {} }); };
+    (function () { try { const raw = Storage.prototype.setItem, rem = Storage.prototype.removeItem; const touch = k => { if (CCS_MS.applying || CCS_SYNC_KEYS.indexOf(k) < 0) return; const m = ccsSyncMeta(); if (m.off) return; m.dirty = true; try { raw.call(localStorage, 'ccs_msync', JSON.stringify(m)); } catch (e) {} clearTimeout(CCS_MS.t); CCS_MS.t = setTimeout(() => ccsSyncNow(), 2500); };
+      Storage.prototype.setItem = function (k, v) { raw.call(this, k, v); if (this === window.localStorage) touch(k); }; Storage.prototype.removeItem = function (k) { rem.call(this, k); if (this === window.localStorage) touch(k); }; CCS_MS.raw = raw; CCS_MS.rem = rem; } catch (e) {} })();
+    async function ccsSyncNow(manual) {
+      const f = window.ccsFb, uid = CCS_MS.uid; if (!f || !uid || CCS_MS.busy) return null; const m = ccsSyncMeta(); if (m.off && !manual) return null; CCS_MS.busy = true; let out = 'ok';
+      try {
+        const ref = f.doc(f.db, 'ccs_users', uid); const snap = await f.getDoc(ref); const rd = snap.exists() ? snap.data() : null; const rms = rd ? +rd.mainMs || 0 : 0;
+        if (rd && rd.mainPrefs && (m.ms === 0 || (rms > m.ms && !m.dirty))) { /* first sync on this device, or another device changed things: take the account's settings */
+          let o = {}; try { o = JSON.parse(rd.mainPrefs) || {}; } catch (e) {}
+          const changed = CCS_SYNC_KEYS.some(k => (o[k] == null ? null : String(o[k])) !== localStorage.getItem(k));
+          CCS_MS.applying = true; CCS_SYNC_KEYS.forEach(k => { if (o[k] != null) CCS_MS.raw.call(localStorage, k, String(o[k])); else CCS_MS.rem.call(localStorage, k); }); CCS_MS.applying = false;
+          ccsSyncPut({ ...ccsSyncMeta(), ms: rms, dirty: false, st: 'ok', at: Date.now() }); out = changed ? 'pulled' : 'ok';
+        } else if (m.dirty || !rd || !rd.mainPrefs) {
+          const o = {}; CCS_SYNC_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v != null) o[k] = v; }); const ms = Date.now();
+          await f.setDoc(ref, { mainPrefs: JSON.stringify(o), mainMs: ms, mainDevice: String(navigator.userAgent).slice(0, 80) }, { merge: true });
+          ccsSyncPut({ ...ccsSyncMeta(), ms, dirty: false, st: 'ok', at: Date.now() }); out = 'pushed';
+        } else ccsSyncPut({ ...ccsSyncMeta(), st: 'ok', at: Date.now() });
+      } catch (e) { ccsSyncPut({ ...ccsSyncMeta(), st: e && e.code === 'permission-denied' ? 'rule' : 'err', at: Date.now() }); out = 'err'; }
+      CCS_MS.busy = false; return out;
+    }
+    function CcsPrefSync({ user }) {
+      const [pending, setPending] = useState(false);
+      useEffect(() => {
+        CCS_MS.uid = user && user.uid ? user.uid : null; if (!CCS_MS.uid) return;
+        const run = async () => { const r = await ccsSyncNow(); if (r === 'pulled') { if (Date.now() - CCS_MS.loadedAt < 15000 && !sessionStorage.getItem('ccs_msync_rl')) { sessionStorage.setItem('ccs_msync_rl', '1'); location.reload(); } else setPending(true); } };
+        const t = setTimeout(run, 1200); const vis = () => { if (document.visibilityState === 'visible') run(); };
+        document.addEventListener('visibilitychange', vis); window.addEventListener('online', run);
+        return () => { clearTimeout(t); document.removeEventListener('visibilitychange', vis); window.removeEventListener('online', run); };
+      }, [user && user.uid]);
+      if (!pending) return null;
+      return <div data-testid="sync-banner" className="no-print fixed left-1/2 -translate-x-1/2 z-[80] bg-gray-900 text-white rounded-full shadow-2xl pl-4 pr-1.5 py-1.5 flex items-center gap-3 text-[12px] font-bold" style={{ top: 'calc(64px + env(safe-area-inset-top))' }}><i className="fas fa-rotate"></i>Settings changed on another device<button onClick={() => location.reload()} className="px-3 py-1 rounded-full bg-blue-600">Apply</button><button onClick={() => setPending(false)} aria-label="Later" className="px-2 text-gray-400">Later</button></div>;
+    }
+    function CcsSyncRow({ user, Row }) {
+      const [m, setM] = useState(ccsSyncMeta); const [busy, setBusy] = useState(false);
+      useEffect(() => { const f = x => setM(x); CCS_MS.listeners.add(f); return () => CCS_MS.listeners.delete(f); }, []);
+      const st = !user ? 'Sign in to keep your settings the same on your phone, iPad and computer.' : m.off ? 'Off: this device keeps its own settings.' : m.st === 'rule' ? 'Not allowed by the database rules yet (the facelift rule for ccs_users covers this).' : m.st === 'err' ? 'Could not reach the cloud. Will try again.' : m.at ? 'In sync · ' + new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Waiting to sync';
+      return <Row label="Sync settings across devices" hint={st + ' Covers chords, keypad, look and page settings.'} scope="account"><span className="flex gap-1">
+        <button data-testid="sync-toggle" disabled={!user} onClick={() => { const n = { ...ccsSyncMeta(), off: !m.off }; ccsSyncPut(n); setM(n); if (!n.off) ccsSyncNow(true); }} className={'px-2.5 py-1.5 rounded-lg border text-xs font-bold ' + (!m.off && user ? 'bg-gray-900 text-white border-gray-900' : 'bg-white border-gray-300')}>{m.off ? 'Off' : 'On'}</button>
+        <button data-testid="sync-now" disabled={!user || m.off || busy} onClick={async () => { setBusy(true); const r = await ccsSyncNow(true); setBusy(false); if (r === 'pulled') location.reload(); }} className="px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-bold disabled:opacity-40">{busy ? '…' : 'Sync now'}</button></span></Row>;
+    }
     const CCS_KP_THEMES = [
       ['classic', 'Classic', '#111827', '#1f2937', '#ffffff'],
       ['light', 'Light', '#f1f5f9', '#ffffff', '#e2e8f0'],
@@ -3581,7 +3682,7 @@
     }
     // next: building blocks for the Settings window (defined once so inputs keep focus while typing)
     const CCS_SET_UI = (() => {
-      const Row = ({ label, hint, scope, children, tid }) => <div data-row={tid || label} className="flex items-center justify-between gap-3 py-2.5 border-b border-gray-100 last:border-0"><div className="min-w-0"><div className="text-[13px] font-bold text-gray-900 leading-tight">{label}{scope && <span className={'ml-1.5 align-middle whitespace-nowrap text-[9px] font-black uppercase tracking-wide px-1.5 py-0.5 rounded ' + (scope === 'song' ? 'bg-blue-50 text-blue-700' : 'bg-gray-100 text-gray-500')}>{scope === 'song' ? 'This song' : 'This device'}</span>}</div>{hint && <div className="text-[11px] text-gray-500 leading-tight mt-0.5">{hint}</div>}</div><div className="shrink-0 flex items-center gap-1.5">{children}</div></div>;
+      const Row = ({ label, hint, scope, children, tid }) => <div data-row={tid || label} className="flex items-center justify-between gap-3 py-2.5 border-b border-gray-100 last:border-0"><div className="min-w-0"><div className="text-[13px] font-bold text-gray-900 leading-tight">{label}{scope && <span className={'ml-1.5 align-middle whitespace-nowrap text-[9px] font-black uppercase tracking-wide px-1.5 py-0.5 rounded ' + (scope === 'song' ? 'bg-blue-50 text-blue-700' : 'bg-gray-100 text-gray-500')}>{scope === 'song' ? 'This song' : scope === 'account' ? 'Your account' : (CCS_MS.uid && !ccsSyncMeta().off && CCS_SYNC_KEYS.length ? 'Synced' : 'This device')}</span>}</div>{hint && <div className="text-[11px] text-gray-500 leading-tight mt-0.5">{hint}</div>}</div><div className="shrink-0 flex items-center gap-1.5">{children}</div></div>;
       const Seg = ({ value, opts, onChange, tid }) => <span className="inline-flex border border-gray-300 rounded-lg overflow-hidden bg-white">{opts.map(([v, l]) => <button key={v} data-testid={tid ? tid + '-' + v : undefined} onClick={() => onChange(v)} className={'px-2.5 py-1 text-[12px] font-bold ' + (value === v ? 'bg-gray-900 text-white' : 'hover:bg-gray-100 text-gray-700')}>{l}</button>)}</span>;
       const Num = ({ value, onChange, min, max, step = 1, tid }) => <span className="inline-flex items-center border border-gray-300 rounded-lg bg-white overflow-hidden"><button onClick={() => onChange(Math.max(min, value - step))} className="px-2 py-1 hover:bg-gray-100 font-black" aria-label="Smaller">−</button><input data-testid={tid} type="number" inputMode="numeric" min={min} max={max} value={value} onChange={e => { const v = parseInt(e.target.value, 10); if (!isNaN(v)) onChange(Math.min(max, Math.max(min, v))); }} className="w-12 text-center text-[13px] font-black outline-none py-1" style={{ fontSize: 16 }} /><button onClick={() => onChange(Math.min(max, value + step))} className="px-2 py-1 hover:bg-gray-100 font-black" aria-label="Bigger">+</button></span>;
       const Sel = ({ value, onChange, opts, tid }) => <select data-testid={tid} value={value} onChange={e => onChange(e.target.value)} className="border border-gray-300 rounded-lg px-2 py-1 font-bold bg-white max-w-[12rem]" style={{ fontSize: 14 }}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>;
@@ -4305,8 +4406,9 @@
       const activeBarInfoRef = useRef(null);
       useEffect(() => { activeBarInfoRef.current = activeBarInfo; }, [activeBarInfo]);
       
-      const [editingBarProps, setEditingBarProps] = useState(null);
+      const [editingBarProps, setEditingBarProps] = useState(null); const [tsPop, setTsPop] = useState(null);
       const [barMenu, setBarMenu] = useState(null); const lpRef = useRef(null);
+      const [secMenu, setSecMenu] = useState(null); const secLp = useRef(null);
       const [lineGap, setLineGapS] = useState(() => { try { const v = localStorage.getItem('ccs_linegap'); return v === 'normal' || v === 'most' ? v : 'more'; } catch (e) { return 'more'; } });
       const setLineGap = v => { setLineGapS(v); try { localStorage.setItem('ccs_linegap', v); } catch (e) {} };
       const lineGapPx = lineGap === 'normal' ? 12 : lineGap === 'most' ? 32 : 22;
@@ -4331,11 +4433,23 @@
       const patchBar = (secId, lineIdx, barIdx, f) => setSong(prev => ({ ...prev, sections: prev.sections.map(sc => sc.id !== secId ? sc : { ...sc, lines: sc.lines.map((l, li) => li !== lineIdx ? l : l.map((b, bi) => { if (bi !== barIdx) return b; const nb = { ...b, ...f }; Object.keys(f).forEach(k => { if (f[k] === '' || f[k] == null) delete nb[k]; }); return nb; })) }) }));
       // drag the handle between two bars to give one more room and the other less (bar.w = share of the line, 1 = normal)
       const resizeBars = (secId, lineIdx, barIdx, ws) => setSong(prev => ({ ...prev, sections: prev.sections.map(sc => sc.id !== secId ? sc : { ...sc, lines: sc.lines.map((l, li) => li !== lineIdx ? l : l.map((b, bi) => { if (bi !== barIdx && bi !== barIdx + 1) return b; const nb = { ...b }; const w = ws ? ws[bi - barIdx] : null; if (w == null || Math.abs(w - 1) < 0.04) delete nb.w; else nb.w = Math.round(w * 100) / 100; if (!ws) delete nb.w; return nb; })) }) }));
+      // drag the green handle on the first bar's left edge (start the line later) or the last bar's right edge (end it earlier); snaps to quarter bars and whole bars
+      const startEdgeResize = (e, secId, lineIdx, edge) => {
+        e.preventDefault(); e.stopPropagation(); const h = e.currentTarget; const lineEl = h.closest('[data-ccs-line]'); if (!lineEl) return;
+        const list = [...lineEl.querySelectorAll(':scope > .group\\/bar')]; const first = list[0], last = list[list.length - 1]; if (!first) return;
+        const line = ((songRef.current.sections.find(x => x.id === secId) || {}).lines || [])[lineIdx] || []; if (!line.length) return;
+        const Sb = line.reduce((p, b) => p + (b.w || 1), 0); let lead = line[0].lead || 0, tail = line[line.length - 1].tail || 0; const base = edge === 'lead' ? lead : tail;
+        const px = lineEl.getBoundingClientRect().width || 1; const x0 = e.clientX; try { h.setPointerCapture(e.pointerId); } catch (x) {}
+        const paint = () => { const S = Sb + lead + tail; first.style.marginLeft = lead > 0 ? 'calc(' + (lead / S * 100) + '% - 2px)' : ''; last.style.marginRight = tail > 0 ? (tail / S * 100) + '%' : '0'; };
+        const mv = ev => { const S0 = Sb + (line[0].lead || 0) + (line[line.length - 1].tail || 0); let v = base + (edge === 'lead' ? 1 : -1) * (ev.clientX - x0) * S0 / px; v = Math.max(0, Math.min(Sb * 3, v)); const r = Math.round(v); v = Math.abs(v - r) < 0.15 ? r : Math.round(v * 4) / 4; if (edge === 'lead') lead = v; else tail = v; paint(); };
+        const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); first.style.marginLeft = ''; last.style.marginRight = ''; const v = edge === 'lead' ? lead : tail; if (Math.abs(v - base) > 0.01) patchBar(secId, lineIdx, edge === 'lead' ? 0 : line.length - 1, { [edge]: v > 0 ? v : '' }); };
+        h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+      };
       const startBarResize = (e, secId, lineIdx, barIdx) => {
         e.preventDefault(); e.stopPropagation(); const h = e.currentTarget; const lineEl = h.closest('[data-ccs-line]'); if (!lineEl) return;
         const list = [...lineEl.querySelectorAll(':scope > .group\\/bar')]; const a = list[barIdx], b = list[barIdx + 1]; if (!a || !b) return;
         const line = ((songRef.current.sections.find(x => x.id === secId) || {}).lines || [])[lineIdx] || [];
-        const W = line.map(x => x.w || 1); const S = W.reduce((p, c) => p + c, 0); const px = lineEl.getBoundingClientRect().width || 1; const pair = W[barIdx] + W[barIdx + 1];
+        const W = line.map(x => x.w || 1); const S = W.reduce((p, c) => p + c, 0) + ((line[0] && line[0].lead) || 0) + ((line[line.length - 1] && line[line.length - 1].tail) || 0); const px = lineEl.getBoundingClientRect().width || 1; const pair = W[barIdx] + W[barIdx + 1];
         const x0 = e.clientX; let wa = W[barIdx], wb = W[barIdx + 1]; try { h.setPointerCapture(e.pointerId); } catch (x) {}
         const mv = ev => { const d = (ev.clientX - x0) * S / px; wa = Math.max(0.35, Math.min(pair - 0.35, W[barIdx] + d)); wb = pair - wa; a.style.flexGrow = wa; b.style.flexGrow = wb; };
         const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); a.style.flexGrow = ''; b.style.flexGrow = ''; if (Math.abs(wa - W[barIdx]) > 0.01) resizeBars(secId, lineIdx, barIdx, [wa, wb]); };
@@ -4346,7 +4460,7 @@
       const joinLineUp = (secId, lineIdx) => { if (lineIdx < 1) return; let at = 0; setSong(prev => ({ ...prev, sections: prev.sections.map(sc => { if (sc.id !== secId) return sc; const lines = [...sc.lines]; const up = lines[lineIdx - 1].map(b => ({ ...b })); at = up.length; const lu = up[up.length - 1]; if (lu.rightBar === '|') delete lu.rightBar; lines.splice(lineIdx - 1, 2, up.concat(lines[lineIdx])); return { ...sc, lines }; }) })); setActiveBarInfo(null); };
       const deleteBarAt = (secId, lineIdx, barIdx) => setSong(prev => ({ ...prev, sections: prev.sections.map(sc => { if (sc.id !== secId) return sc; let lines = [...sc.lines]; if (lines[lineIdx].length > 1) { const line = [...lines[lineIdx]]; line.splice(barIdx, 1); lines[lineIdx] = ccsFixEnds(line); } else if (lines.length > 1) lines.splice(lineIdx, 1); else lines[lineIdx] = [{ leftBar: '|', rightBar: '', slots: [''] }]; return { ...sc, lines }; }) }));
       // next 5: the bars & meter sidebar is off unless turned on in Settings (everything in it is also in the keypad and the bar menu)
-      const [showTools, setShowToolsS] = useState(() => { try { return localStorage.getItem('ccs_sidebar') === '1'; } catch (e) { return false; } });
+      const [showTools, setShowToolsS] = useState(false);
       const sidebarPref = useRef(showTools); const setShowTools = v => setShowToolsS(prev => { const n = typeof v === 'function' ? v(prev) : v; return n; });
       const setSidebarPref = v => { sidebarPref.current = v; try { localStorage.setItem('ccs_sidebar', v ? '1' : '0'); } catch (e) {} setShowToolsS(v); };
       const [showSettings, setShowSettings] = useState(false);
@@ -4388,6 +4502,7 @@
       const [capo, setCapo] = useState(0);
       const [displayMode, setDisplayMode] = useState('standard'); const [instr, setInstrS] = useState(() => { try { const v = localStorage.getItem('ccs_instr'); return CCS_INSTR[v] ? v : 'C'; } catch (e) { return 'C'; } }); const setInstr = v => { setInstrS(v); try { localStorage.setItem('ccs_instr', v); } catch (e) {} }; const [chordStyle, setChordStyleS] = useState(() => { try { const v = localStorage.getItem('ccs_cstyle'); return v === 'jazz' || v === 'words' || v === 'clean' || v === 'book' || v === 'std' ? v : 'clean'; } catch (e) { return 'clean'; } }); const setChordStyle = v => { setChordStyleS(v); try { localStorage.setItem('ccs_cstyle', v); } catch (e) {} }; 
       // next: appearance options (per device)
+      const [chordFmt, setChordFmtS] = useState(ccsReadFmt); const setChordFmt = f => { setChordFmtS(f); try { localStorage.setItem('ccs_chordfmt', JSON.stringify(f)); } catch (e) {} };
       const [sheetLook, setSheetLookS] = useState(() => { try { return localStorage.getItem('ccs_look') === 'book' ? 'book' : 'standard'; } catch (e) { return 'standard'; } });
       const setSheetLook = v => { setSheetLookS(v); try { localStorage.setItem('ccs_look', v); } catch (e) {} if (v === 'book' && document.fonts && document.fonts.load) document.fonts.load('40px "Petaluma Script"').catch(() => {}); };
       useEffect(() => { if (sheetLook === 'book' && document.fonts && document.fonts.load) document.fonts.load('40px "Petaluma Script"').catch(() => {}); }, []);
@@ -6304,6 +6419,7 @@
         }
 
         const isLineActive = activeBarInfo?.secId === section.id && activeBarInfo?.lineIdx === lineIdx;
+        const lineS = line.reduce((p, b) => p + (b.w || 1), 0) + ((line[0] && line[0].lead) || 0) + ((line[line.length - 1] && line[line.length - 1].tail) || 0);
 
         return (
           <div data-ccs-line="1" style={{ marginBottom: (song.linesPerPage === 12 || song.linesPerPage === 16) ? 12 + Math.round((lineGapPx - 12) * 0.6) : lineGapPx }} className={`flex w-full relative group/line border-y transition-colors shrink-0 z-10 ${isLineActive && !isGigMode ? 'border-blue-400 bg-blue-50/20' : 'border-transparent hover:border-gray-200'} ${lineContainerClass}`}>
@@ -6323,8 +6439,9 @@
                   data-bid={bar.bid} onClick={(e) => { e.stopPropagation(); if(!isGigMode && (!stylusMode || !freehandMode)) setActiveBarInfo({ secId: section.id, lineIdx, barIdx, slotIdx: 0 }); }}
                   onDoubleClick={(e) => { if (!isGigMode && (!stylusMode || !freehandMode)) { e.stopPropagation(); openBarMenu(e.clientX, e.clientY, section.id, lineIdx, barIdx); } }}
                   onContextMenu={(e) => { if (!isGigMode && (!stylusMode || !freehandMode)) { e.preventDefault(); e.stopPropagation(); openBarMenu(e.clientX, e.clientY, section.id, lineIdx, barIdx); } }} onPointerDown={(e) => barLpDown(e, section.id, lineIdx, barIdx)} onPointerMove={barLpMove} onPointerUp={barLpEnd} onPointerCancel={barLpEnd}
-                  style={{ ...(bar.w && bar.w !== 1 ? { flexGrow: bar.w } : {}), borderLeftStyle: bar.leftBar === '||' || bar.leftBar === '|:' ? 'double' : 'solid', borderLeftWidth: bar.leftBar ? (bar.leftBar === '||' || bar.leftBar === '|:' ? '6px' : '2px') : '0', borderRightStyle: bar.rightBar === '||' || bar.rightBar === ':|' ? 'double' : 'solid', borderRightWidth: bar.rightBar ? (bar.rightBar === '||' || bar.rightBar === ':|' ? '6px' : '2px') : '0', marginLeft: bar.leftBar ? '-2px' : '0' }}
+                  style={{ ...(bar.w && bar.w !== 1 ? { flexGrow: bar.w } : {}), ...(barIdx === line.length - 1 && bar.tail > 0 ? { marginRight: (bar.tail / lineS * 100) + '%' } : {}), borderLeftStyle: bar.leftBar === '||' || bar.leftBar === '|:' ? 'double' : 'solid', borderLeftWidth: bar.leftBar ? (bar.leftBar === '||' || bar.leftBar === '|:' ? '6px' : '2px') : '0', borderRightStyle: bar.rightBar === '||' || bar.rightBar === ':|' ? 'double' : 'solid', borderRightWidth: bar.rightBar ? (bar.rightBar === '||' || bar.rightBar === ':|' ? '6px' : '2px') : '0', marginLeft: barIdx === 0 && bar.lead > 0 ? 'calc(' + (bar.lead / lineS * 100) + '% - 2px)' : (bar.leftBar ? '-2px' : '0') }}
                 >
+                  {isLineActive && (barIdx === 0 || barIdx === line.length - 1) && !isGigMode && !isExporting && !isReadOnly && (!stylusMode || !freehandMode) && [barIdx === 0 ? 'lead' : null, barIdx === line.length - 1 ? 'tail' : null].filter(Boolean).map(edge => <div key={edge} data-testid={'bar-edge-' + edge} className={'no-print absolute top-[34%] bottom-0 w-[18px] z-30 flex items-center justify-center cursor-col-resize touch-none ' + (edge === 'lead' ? '-left-[9px]' : '-right-[9px]')} title={edge === 'lead' ? 'Drag right to start this line later' : 'Drag left to end this line earlier'} onClick={e => e.stopPropagation()} onDoubleClick={e => { e.stopPropagation(); patchBar(section.id, lineIdx, barIdx, { [edge]: '' }); }} onPointerDown={e => startEdgeResize(e, section.id, lineIdx, edge)}><span className="w-[6px] h-9 rounded-full bg-emerald-500 shadow ring-2 ring-white"></span></div>)}
                   {isLineActive && barIdx < line.length - 1 && !isGigMode && !isExporting && !isReadOnly && (!stylusMode || !freehandMode) && <div data-testid="bar-resize" className="no-print absolute top-[34%] bottom-0 -right-[9px] w-[18px] z-30 flex items-center justify-center cursor-col-resize touch-none" title="Drag to change bar widths. Double-tap to make these two equal." onClick={e => e.stopPropagation()} onDoubleClick={e => { e.stopPropagation(); resizeBars(section.id, lineIdx, barIdx, null); }} onPointerDown={e => startBarResize(e, section.id, lineIdx, barIdx)}><span className="w-[6px] h-9 rounded-full bg-blue-500 shadow ring-2 ring-white"></span></div>}
                   {!isGigMode && !isExporting && <BarOverlay bid={bar.bid} others={presence} nComments={commentCounts[bar.bid] || 0} hasPrivate={!!priv.notes[bar.bid]} />}
                   {(bar.topText || bar.tempo || bar.keyChange) && (
@@ -6345,7 +6462,7 @@
                   {bar.leftBar === '|:' && <div className="absolute left-1.5 top-1/2 -translate-y-1/2 font-serif text-2xl font-black z-10 pointer-events-none">:</div>}
                   {bar.rightBar === ':|' && <div className="absolute right-1.5 top-1/2 -translate-y-1/2 font-serif text-2xl font-black z-10 pointer-events-none">:</div>}
                   
-                  {bar.timeSignature && <div onClick={(e) => { if(!isGigMode){ e.stopPropagation(); setEditingBarProps({ secId: section.id, lineIdx, barIdx, data: bar }); } }} className={`absolute -left-6 md:-left-8 top-1/2 -translate-y-1/2 flex flex-col items-center justify-center z-20 font-serif font-black text-xl md:text-2xl leading-[0.8] cursor-pointer hover:scale-110 transition-transform select-none ${isGigMode ? (gigTheme === 'dark' ? 'text-white bg-black' : 'text-black bg-white') : 'text-black bg-white'} px-0.5 rounded shadow-sm hover:shadow-md`}><span>{bar.timeSignature.split('/')[0] || ''}</span><span>{bar.timeSignature.split('/')[1] || ''}</span></div>}
+                  {bar.timeSignature && <div data-testid="ts-mark" title="Change the time signature" onClick={(e) => { if (!isGigMode && !isReadOnly) { e.stopPropagation(); setTsPop({ secId: section.id, lineIdx, barIdx, x: e.clientX, y: e.clientY }); } }} className={`absolute -left-6 md:-left-8 top-1/2 -translate-y-1/2 flex flex-col items-center justify-center z-20 font-serif font-black text-xl md:text-2xl leading-[0.8] cursor-pointer hover:scale-110 transition-transform select-none ${isGigMode ? (gigTheme === 'dark' ? 'text-white bg-black' : 'text-black bg-white') : 'text-black bg-white'} px-0.5 rounded shadow-sm hover:shadow-md`}><span>{bar.timeSignature.split('/')[0] || ''}</span><span>{bar.timeSignature.split('/')[1] || ''}</span></div>}
                   {startingBarNumber && sheetLook !== 'book' && (barNums === 'all' || (barNums === 'line' && barIdx === 0)) && <div data-testid="bar-num" className={`absolute -bottom-4 left-0 text-[10px] font-bold ${isGigMode ? (gigTheme === 'dark' ? 'text-gray-600' : 'text-gray-400') : 'text-gray-400'} z-10 pointer-events-none select-none ${(stylusMode && !freehandMode) ? 'ml-2' : ''}`}>{startingBarNumber + barIdx}</div>}
                   
                   {!isGigMode && !isReadOnly && !isExporting && !activeBarInfo && section === song.sections[0] && lineIdx === 0 && barIdx === 0 && !song.sections.some(sc => sc.lines.some(l => l.some(b => b.slots.some(Boolean)))) && <CcsTip id="tapbar" text="Tap a bar to add chords" className="bottom-full mb-2 left-2" zoom={scale ? Math.min(2.2, 1 / scale) : 1} />}
@@ -6362,7 +6479,7 @@
 
                       return (
                         <div key={slotIdx} className={`flex-1 relative h-full flex items-center group/slot border-r border-transparent hover:border-gray-200 ${(stylusMode && !freehandMode) ? 'border-none' : ''} ${isSlotActive && !isGigMode ? 'bg-blue-100/50' : ''}`}>
-                          <div className={`absolute inset-0 flex items-center justify-start pl-4 pointer-events-none ${slot ? 'opacity-100' : 'opacity-0'} group-focus-within:opacity-0 transition-opacity`}>
+                          <div className={`absolute inset-0 flex items-center justify-start pl-4 pointer-events-none ${slot ? 'opacity-100' : 'opacity-0'} group-focus-within:opacity-0 transition-opacity${ccsFmtCls(chordFmt, bar)}`}>
                             <CcsFit>{formatAndRenderChord(slot, bar.slots.length, (stylusMode && !freehandMode) ? 8 : song.linesPerPage)}</CcsFit>
                           </div>
                           <input id={`input-${section.id}-${lineIdx}-${barIdx}-${slotIdx}`} type="text" inputMode={(stylusMode && !freehandMode) || showChordKeyboard ? "none" : "search"} autoCapitalize="characters" spellCheck="false" autoComplete="off" value={slot}
@@ -6412,20 +6529,20 @@
             <header data-ui="topbar" className="no-print bg-white border-b border-gray-200 z-30 flex-shrink-0">
               <div className="h-14 px-2 sm:px-3 flex items-center gap-1 sm:gap-2">
                 <button data-testid="tb-menu" onClick={() => (window.innerWidth < 1024 ? setShowMore(true) : setShowAllToolsModal(true))} className={ib(false)} aria-label="Menu"><i className="fas fa-bars"></i></button>
-                <button data-testid="tb-new" onClick={() => setShowHome(true)} className="hidden sm:inline-flex shrink-0 items-center gap-1.5 h-9 px-3 rounded-lg bg-blue-600 text-white text-[12px] font-black hover:bg-blue-700" title="New chart: blank or from a template"><i className="fas fa-plus"></i><span>New</span></button>
+                <button data-testid="tb-new" onClick={() => setShowHome(true)} className="hidden sm:inline-flex shrink-0 items-center gap-1.5 h-9 px-3 rounded-lg bg-blue-600 text-white text-[12px] font-black hover:bg-blue-700" title="New chart: blank or from a template" aria-label="New chart"><i className="fas fa-plus"></i><span className="hidden lg:inline">New</span></button>
                 <button data-testid="tb-title" onClick={() => setShowSongInfo(true)} className="min-w-0 flex-1 sm:flex-none sm:max-w-[34%] text-left px-2 py-1 rounded-lg hover:bg-gray-100" title="Song details">
                   <div className="text-[14px] sm:text-[15px] font-black leading-tight truncate">{song.title && song.title !== 'UNTITLED SONG' ? song.title : 'Untitled song'}</div>
                   <div className="text-[11px] text-gray-500 leading-tight truncate">{[song.artist && song.artist !== 'ARTIST NAME' ? song.artist : '', song.key && ('Key ' + song.key.replace(/#/g, '♯').replace(/b/g, '♭')), song.tempo && ('♩ ' + song.tempo), song.timeSignature].filter(Boolean).join(' · ') || 'Tap to add details'}</div>
                 </button>
                 <button data-testid="tb-save" onClick={() => { if (!cloudId && user) saveToCloud(); else if (!cloudId) saveToDevice(); }} className={'shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-full border text-[11px] font-bold ' + chip[0]} role="status" aria-live="polite" title={chip[2]}>
-                  <i className={'fas fa-' + chip[1] + (st === 'saving' && cloudId ? ' fa-spin' : '')}></i><span className="hidden md:inline">{chip[2]}</span><span className="md:hidden hidden sm:inline">{chip[3]}</span>
+                  <i className={'fas fa-' + chip[1] + (st === 'saving' && cloudId ? ' fa-spin' : '')}></i><span className="hidden xl:inline">{chip[2]}</span><span className="xl:hidden hidden lg:inline">{chip[3]}</span>
                 </button>
                 {presence.length > 0 && <span className="hidden sm:inline-flex items-center -space-x-1.5" title={presence.map(p => p.name).join(', ') + ' here now'}>{presence.slice(0, 4).map(p => <Avatar key={p.uid} name={p.name} color={p.color} size={22} />)}</span>}
                 {remoteNotice && <span className="hidden lg:block text-[11px] text-blue-700 font-semibold truncate max-w-[14rem]">{remoteNotice}</span>}
                 <span className="flex-1 hidden sm:block"></span>
                 <button data-testid="tb-undo" onClick={undo} disabled={songState.past.length === 0} className={ib(false) + ' disabled:opacity-30'} title="Undo" aria-label="Undo"><i className="fas fa-rotate-left"></i></button>
                 <button data-testid="tb-redo" onClick={redo} disabled={songState.future.length === 0} className={ib(false) + ' disabled:opacity-30 hidden sm:inline-flex'} title="Redo" aria-label="Redo"><i className="fas fa-rotate-right"></i></button>
-                <label className="hidden md:inline-flex items-center gap-1 h-9 px-2 rounded-lg border border-gray-200 text-[12px] font-bold text-gray-600" title="Capo">Capo
+                <label className="hidden xl:inline-flex items-center gap-1 h-9 px-2 rounded-lg border border-gray-200 text-[12px] font-bold text-gray-600" title="Capo">Capo
                   <select data-testid="tb-capo" value={capo} onChange={e => setCapo(Number(e.target.value))} className="bg-transparent font-black text-gray-900 outline-none">{[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(n => <option key={n} value={n}>{n || '–'}</option>)}</select></label>
                 {!isReadOnly && <button data-testid="tb-keys" onClick={() => setShowChordKeyboard(v => !v)} className={ib(showChordKeyboard) + ' hidden sm:inline-flex'} title="Chord keypad"><i className="fas fa-keyboard"></i><span className="hidden lg:inline">Keys</span></button>}
                 <button data-testid="tb-notes" onClick={() => setShowNotes(v => !v)} className={ib(showNotes) + ' relative'} title="Notes and comments" aria-label="Notes"><i className="fas fa-comment"></i>{notesCount > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-blue-600 text-white text-[9px] font-black leading-4">{notesCount}</span>}</button>
@@ -6620,18 +6737,16 @@
                                 </div>
                             );
                             if (item.type === 'section-header') return (
-                                <div key={itemIdx} data-cb="sec" className="relative w-full shrink-0 z-10 mt-1 mb-1 flex items-center justify-between group/header">
-                                    <div className="flex items-center gap-2 w-full pr-4" style={secCol ? { borderLeft: '6px solid ' + ccsSecColor(item.section.name, secPal), paddingLeft: 8, color: ccsSecColor(item.section.name, secPal) } : undefined}>
-                                        <input type="text" size={sheetLook === "book" ? Math.max(1, (item.section.name || "").length) : undefined} value={item.section.name} onChange={(e) => setSong(p=>({...p, sections: p.sections.map(s => s.id===item.section.id ? {...s, name: e.target.value} : s)}))} className={`font-black outline-none border-b-2 border-transparent focus:border-black transition-colors w-auto bg-transparent ${secCol ? 'placeholder-gray-500' : isGigMode && gigTheme === 'dark' ? 'text-white placeholder-gray-500' : 'text-black placeholder-gray-500'}`} style={{ fontSize: `${song.sectionTitleSize || 30}px`, color: secCol ? 'inherit' : undefined }} placeholder="SECTION NAME" readOnly={isGigMode || isReadOnly}/>
+                                <div key={itemIdx} data-cb="sec" className="relative w-full shrink-0 z-10 mt-1 mb-1 flex items-center justify-between group/header"
+                                    onContextMenu={e => { if (isGigMode || isReadOnly) return; e.preventDefault(); setSecMenu(item.section.id); }}
+                                    onPointerDown={e => { if (isGigMode || isReadOnly || e.pointerType === 'mouse') return; const x = e.clientX, y = e.clientY; clearTimeout(secLp.current && secLp.current.t); secLp.current = { x, y, t: setTimeout(() => { try { document.activeElement && document.activeElement.blur(); } catch (er) {} setSecMenu(item.section.id); }, 520) }; }}
+                                    onPointerMove={e => { const L = secLp.current; if (L && Math.hypot(e.clientX - L.x, e.clientY - L.y) > 10) { clearTimeout(L.t); secLp.current = null; } }}
+                                    onPointerUp={() => { if (secLp.current) clearTimeout(secLp.current.t); secLp.current = null; }} onPointerCancel={() => { if (secLp.current) clearTimeout(secLp.current.t); secLp.current = null; }}>
+                                    {(() => { const sc0 = item.section; const col = sc0.color || (secCol ? ccsSecColor(sc0.name, secPal) : ''); item.__col = col; return null; })()}
+                                    <div className="flex items-center gap-2 w-full pr-4" style={item.__col ? { borderLeft: '6px solid ' + item.__col, paddingLeft: 8, color: item.__col } : undefined}>
+                                        <input type="text" size={sheetLook === "book" ? Math.max(1, (item.section.name || "").length) : undefined} value={item.section.name} onChange={(e) => setSong(p=>({...p, sections: p.sections.map(s => s.id===item.section.id ? {...s, name: e.target.value} : s)}))} className={`font-black outline-none border-b-2 border-transparent focus:border-black transition-colors w-auto bg-transparent ${secCol ? 'placeholder-gray-500' : isGigMode && gigTheme === 'dark' ? 'text-white placeholder-gray-500' : 'text-black placeholder-gray-500'}`} style={{ fontSize: `${item.section.size || song.sectionTitleSize || 30}px`, color: item.__col ? 'inherit' : undefined, fontWeight: item.section.fmt && item.section.fmt.b === false ? 500 : undefined, fontStyle: item.section.fmt && item.section.fmt.i ? 'italic' : undefined, textDecoration: item.section.fmt && item.section.fmt.u ? 'underline' : undefined }} placeholder="SECTION NAME" readOnly={isGigMode || isReadOnly}/>
                                     </div>
-                                    {!isGigMode && !isReadOnly && (
-                                        <div className="flex items-center gap-1 opacity-0 group-hover/header:opacity-100 flex-shrink-0">
-                                            <button onClick={()=>moveSection(item.section.id, -1)} className="p-1 hover:bg-gray-200 rounded" title="Move Section Up"><Icons.ArrowUp /></button>
-                                            <button onClick={()=>moveSection(item.section.id, 1)} className="p-1 hover:bg-gray-200 rounded" title="Move Section Down"><Icons.ArrowDown /></button>
-                                            <button onClick={()=>duplicateSection(item.section.id)} className="p-1 hover:bg-gray-200 rounded" title="Duplicate Section"><Icons.Copy /></button>
-                                            <button onClick={()=>setSong(p=>({...p, sections: p.sections.filter(s=>s.id!==item.section.id)}))} className="p-1 hover:bg-red-100 text-red-500 rounded" title="Delete Section"><Icons.Trash /></button>
-                                        </div>
-                                    )}
+                                    {!isGigMode && !isReadOnly && <button data-testid="sec-more" onClick={() => setSecMenu(item.section.id)} className="no-print flex-shrink-0 w-9 h-9 rounded-full text-gray-400 hover:text-gray-900 hover:bg-gray-100" title="Section settings: colour, size, move, duplicate, delete (or hold the name)" aria-label="Section settings"><i className="fas fa-ellipsis"></i></button>}
                                 </div>
                             );
                             if (item.type === 'line') return <React.Fragment key={itemIdx}>{renderLine(item.section, item.secIdx, item.line, item.lineIdx, item.startingBarNumber)}</React.Fragment>;
@@ -6840,176 +6955,21 @@
             onDeleteLocal={(e) => setDialog({ type: 'confirm', message: `Delete “${e.title || 'Untitled'}” from this device?`, onConfirm: () => { const rest = ccsReadLocalLib().filter(x => x.localId !== e.localId); ccsWriteLocalLib(rest); setLocalLib(rest); } })}
             onUploadLocal={async (e) => { try { await ccsOps.create(user, e.song); const rest = ccsReadLocalLib().filter(x => x.localId !== e.localId); ccsWriteLocalLib(rest); setLocalLib(rest); showToast('Moved to your cloud library'); } catch (er) { setDialog({ type: 'alert', message: friendlyError(er) }); } }} />}
           {/* Bar Layout & Options Modal (with Copy/Cut/Paste/Move) */}
-          {editingBarProps && (
-            <div className="no-print fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-              <div className="bg-white p-6 w-full max-w-sm shadow-2xl border-4 border-black max-h-[90vh] overflow-y-auto">
-                <h3 className="text-base font-black mb-4 uppercase border-b-2 border-black pb-2 flex items-center gap-2"><Icons.Settings size={16} /> Bar Layout & Actions</h3>
-                <div className="space-y-4">
-                  
-                  {/* Clipboard & Move Bar Actions (Item 5) */}
-                  <div className="bg-gray-50 p-2.5 rounded border border-gray-200">
-                    <label className="block text-[10px] font-black text-gray-500 mb-1.5 uppercase tracking-widest">Bar Actions</label>
-                    <div className="flex gap-1.5 mb-1.5">
-                      <button onClick={() => copyBar(editingBarProps.secId, editingBarProps.lineIdx, editingBarProps.barIdx)} className="flex-1 py-1.5 bg-white hover:bg-black hover:text-white border border-gray-300 text-xs font-bold uppercase rounded transition-colors flex items-center justify-center gap-1">
-                        <Icons.Copy size={11} /> Copy
-                      </button>
-                      <button onClick={() => { cutBar(editingBarProps.secId, editingBarProps.lineIdx, editingBarProps.barIdx); setEditingBarProps(null); }} className="flex-1 py-1.5 bg-white hover:bg-red-600 hover:text-white border border-gray-300 text-xs font-bold uppercase rounded transition-colors flex items-center justify-center gap-1">
-                        <Icons.Scissors size={11} /> Cut
-                      </button>
-                      {barClipboard && (
-                        <button onClick={() => { pasteBar(editingBarProps.secId, editingBarProps.lineIdx, editingBarProps.barIdx, 'replace'); setEditingBarProps(null); }} className="flex-1 py-1.5 bg-green-50 hover:bg-green-600 hover:text-white border border-green-300 text-green-800 text-xs font-bold uppercase rounded transition-colors flex items-center justify-center gap-1">
-                          <Icons.Paste size={11} /> Paste
-                        </button>
-                      )}
-                    </div>
-                    <div className="flex gap-1.5">
-                      <button onClick={() => moveBar(editingBarProps.secId, editingBarProps.lineIdx, editingBarProps.barIdx, -1)} disabled={editingBarProps.barIdx === 0} className="flex-1 py-1 bg-white hover:bg-black hover:text-white border border-gray-300 disabled:opacity-30 text-[10px] font-bold uppercase rounded transition-colors flex items-center justify-center gap-1">
-                        <Icons.ArrowLeft size={10} /> Move Left
-                      </button>
-                      <button onClick={() => moveBar(editingBarProps.secId, editingBarProps.lineIdx, editingBarProps.barIdx, 1)} className="flex-1 py-1 bg-white hover:bg-black hover:text-white border border-gray-300 text-[10px] font-bold uppercase rounded transition-colors flex items-center justify-center gap-1">
-                        Move Right <Icons.ArrowRight size={10} />
-                      </button>
-                    </div>
-                  </div>
+          {tsPop && (() => { const sc = song.sections.find(x => x.id === tsPop.secId); const b = sc && sc.lines[tsPop.lineIdx] && sc.lines[tsPop.lineIdx][tsPop.barIdx]; if (!b) return null; return <CcsTsPop key={tsPop.secId + ':' + tsPop.lineIdx + ':' + tsPop.barIdx} at={tsPop} value={b.timeSignature || ''} onSet={v => patchBar(tsPop.secId, tsPop.lineIdx, tsPop.barIdx, { timeSignature: v })} onClose={() => setTsPop(null)} />; })()}
 
-                  <div>
-                    <label className="block text-[10px] font-bold text-gray-500 mb-1.5 uppercase tracking-widest">Time Signature</label>
-                    <div className="flex flex-col gap-2">
-                        <input type="text" value={editingBarProps.data.timeSignature || ''} onChange={(e) => setEditingBarProps({...editingBarProps, data: {...editingBarProps.data, timeSignature: e.target.value}})} className="w-full border-2 border-gray-300 p-1.5 text-sm font-bold outline-none focus:border-black bg-gray-50 placeholder-gray-400" placeholder="e.g. 4/4 or leave blank" />
-                        <div className="flex flex-wrap gap-1">
-                          {['4/4', '3/4', '6/8', '2/4', '12/8'].map(ts => (
-                            <button key={ts} onClick={() => setEditingBarProps({...editingBarProps, data: {...editingBarProps.data, timeSignature: ts}})} className="px-2 py-1 bg-gray-100 hover:bg-black hover:text-white border border-gray-200 rounded text-[10px] font-bold transition-colors">{ts}</button>
-                          ))}
-                          <button onClick={() => setEditingBarProps({...editingBarProps, data: {...editingBarProps.data, timeSignature: ''}})} className="px-2 py-1 bg-red-50 hover:bg-red-500 hover:text-white border border-red-100 text-red-500 rounded text-[10px] font-bold transition-colors">Clear</button>
-                        </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-bold text-gray-500 mb-1.5 uppercase tracking-widest">Text Above Bar</label>
-                    <div className="flex flex-col gap-2">
-                        <input 
-                          type="text" 
-                          value={editingBarProps.data.topText || ''} 
-                          onChange={(e) => setEditingBarProps({...editingBarProps, data: {...editingBarProps.data, topText: e.target.value}})} 
-                          className="w-full border-2 border-gray-300 p-1.5 text-sm font-bold outline-none focus:border-black bg-gray-50 placeholder-gray-400" 
-                          placeholder="e.g. Vamp, To Coda, D.S." 
-                        />
-                        <NavChips value={editingBarProps.data.topText || ''} onChange={v => setEditingBarProps({...editingBarProps, data: {...editingBarProps.data, topText: v}})} />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-bold text-gray-500 mb-1.5 uppercase tracking-widest">Left Barline</label>
-                    <select value={editingBarProps.data.leftBar || ''} onChange={(e) => setEditingBarProps({...editingBarProps, data: {...editingBarProps.data, leftBar: e.target.value}})} className="w-full border-2 border-gray-300 p-1.5 text-sm font-bold outline-none focus:border-black bg-gray-50">
-                      <option value="">None</option><option value="|">Single ( | )</option><option value="||">Double Start ( || )</option><option value="|:">Repeat Start ( |: )</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-bold text-gray-500 mb-1.5 uppercase tracking-widest">Right Barline</label>
-                    <div className="flex flex-col gap-2">
-                      <select value={editingBarProps.data.rightBar || ''} onChange={(e) => setEditingBarProps({...editingBarProps, data: {...editingBarProps.data, rightBar: e.target.value}})} className="w-full border-2 border-gray-300 p-1.5 text-sm font-bold outline-none focus:border-black bg-gray-50">
-                        <option value="">None</option><option value="|">Single ( | )</option><option value="||">Double End ( || )</option><option value=":|">Repeat End ( :| )</option>
-                      </select>
-                      
-                      {editingBarProps.data.rightBar === ':|' && (
-                        <div className="flex items-center gap-1 bg-blue-50 p-1.5 border border-blue-100 rounded">
-                           <span className="text-[10px] font-black text-blue-800 uppercase tracking-widest px-1">Plays:</span>
-                           {['x2', 'x3', 'x4', 'x8'].map(rt => (
-                              <button key={rt} onClick={() => setEditingBarProps({...editingBarProps, data: {...editingBarProps.data, repeatCount: rt}})} className={`px-2 py-1 ${editingBarProps.data.repeatCount === rt ? 'bg-blue-600 text-white shadow-inner' : 'bg-white hover:bg-blue-100 text-blue-700'} border border-blue-200 rounded text-[10px] font-bold transition-colors`}>{rt}</button>
-                           ))}
-                           <button onClick={() => setEditingBarProps({...editingBarProps, data: {...editingBarProps.data, repeatCount: ''}})} className={`px-2 py-1 ${!editingBarProps.data.repeatCount ? 'bg-blue-600 text-white shadow-inner' : 'bg-white hover:bg-blue-100 text-blue-700'} border border-blue-200 rounded text-[10px] font-bold transition-colors`}>None</button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-4 pt-4 border-t border-gray-200 grid grid-cols-2 gap-2">
-                  <div><label className="block text-[10px] font-bold text-gray-500 mb-1 uppercase tracking-widest">Tempo from this bar</label><input data-testid="barprops-tempo" type="text" inputMode="numeric" value={editingBarProps.data.tempo || ''} onChange={(e) => setEditingBarProps({...editingBarProps, data: {...editingBarProps.data, tempo: e.target.value.replace(/[^0-9]/g, '').slice(0, 3)}})} className="w-full border-2 border-gray-300 p-1.5 text-sm font-bold outline-none focus:border-black bg-gray-50" placeholder="e.g. 140" /></div>
-                  <div><label className="block text-[10px] font-bold text-gray-500 mb-1 uppercase tracking-widest">Key from this bar</label><input data-testid="barprops-key" type="text" value={editingBarProps.data.keyChange || ''} onChange={(e) => setEditingBarProps({...editingBarProps, data: {...editingBarProps.data, keyChange: e.target.value.slice(0, 4)}})} className="w-full border-2 border-gray-300 p-1.5 text-sm font-bold outline-none focus:border-black bg-gray-50" placeholder="e.g. G or Em" /></div>
-                </div>
-
-                <div className="mt-4 pt-4 border-t border-gray-200">
-                  <label className="block text-[10px] font-bold text-gray-500 mb-2 uppercase tracking-widest">Structural Actions</label>
-                  <div className="flex flex-col gap-2">
-                    <div className="flex gap-2">
-                      <button onClick={() => {
-                        setSong(prev => {
-                          const newSections = [...prev.sections];
-                          const sIdx = newSections.findIndex(s => s.id === editingBarProps.secId);
-                          const newLines = [...newSections[sIdx].lines];
-                          newLines[editingBarProps.lineIdx] = [...newLines[editingBarProps.lineIdx]];
-                          newLines[editingBarProps.lineIdx].splice(editingBarProps.barIdx, 0, { leftBar: '|', rightBar: '', slots: [''] }); newLines[editingBarProps.lineIdx] = ccsFixEnds(newLines[editingBarProps.lineIdx]);
-                          newSections[sIdx] = { ...newSections[sIdx], lines: newLines };
-                          return { ...prev, sections: newSections };
-                        });
-                        setEditingBarProps(null);
-                      }} className="flex-1 py-1.5 bg-gray-100 hover:bg-gray-200 text-black text-[10px] font-bold uppercase rounded border border-gray-300 transition-colors">+ Insert Before</button>
-                      <button onClick={() => {
-                        setSong(prev => {
-                          const newSections = [...prev.sections];
-                          const sIdx = newSections.findIndex(s => s.id === editingBarProps.secId);
-                          const newLines = [...newSections[sIdx].lines];
-                          newLines[editingBarProps.lineIdx] = [...newLines[editingBarProps.lineIdx]];
-                          newLines[editingBarProps.lineIdx].splice(editingBarProps.barIdx + 1, 0, { leftBar: '|', rightBar: '', slots: [''] }); newLines[editingBarProps.lineIdx] = ccsFixEnds(newLines[editingBarProps.lineIdx]);
-                          newSections[sIdx] = { ...newSections[sIdx], lines: newLines };
-                          return { ...prev, sections: newSections };
-                        });
-                        setEditingBarProps(null);
-                      }} className="flex-1 py-1.5 bg-gray-100 hover:bg-gray-200 text-black text-[10px] font-bold uppercase rounded border border-gray-300 transition-colors">+ Insert After</button>
-                    </div>
-                    <button onClick={() => {
-                        setSong(prev => {
-                          const newSections = [...prev.sections];
-                          const sIdx = newSections.findIndex(s => s.id === editingBarProps.secId);
-                          const newLines = [...newSections[sIdx].lines];
-                          if (newLines[editingBarProps.lineIdx].length > 1) {
-                            newLines[editingBarProps.lineIdx] = [...newLines[editingBarProps.lineIdx]];
-                            newLines[editingBarProps.lineIdx].splice(editingBarProps.barIdx, 1);
-                          } else {
-                            newLines.splice(editingBarProps.lineIdx, 1);
-                          }
-                          newSections[sIdx] = { ...newSections[sIdx], lines: newLines };
-                          return { ...prev, sections: newSections };
-                        });
-                        setEditingBarProps(null);
-                    }} className="w-full py-1.5 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-[10px] font-bold uppercase rounded flex items-center justify-center gap-1 transition-colors"><Icons.Trash /> Delete This Bar</button>
-                  </div>
-                </div>
-
-                <div className="mt-6 flex justify-end gap-2 border-t border-gray-200 pt-4">
-                  <button onClick={() => setEditingBarProps(null)} className="px-3 py-1.5 font-bold text-gray-500 hover:text-black text-xs">CANCEL</button>
-                  <button onClick={() => {
-                      setSong(prevSong => {
-                        return {
-                          ...prevSong,
-                          sections: prevSong.sections.map(s => {
-                            if (s.id !== editingBarProps.secId) return s;
-                            const newLines = [...s.lines];
-                            newLines[editingBarProps.lineIdx] = [...newLines[editingBarProps.lineIdx]];
-                            newLines[editingBarProps.lineIdx][editingBarProps.barIdx] = editingBarProps.data;
-                            return { ...s, lines: newLines };
-                          })
-                        }
-                      });
-                      setEditingBarProps(null);
-                    }} 
-                    className="px-4 py-1.5 bg-black text-white font-bold text-xs hover:bg-gray-800 uppercase tracking-widest rounded"
-                  >APPLY</button>
-                </div>
-              </div>
-            </div>
-          )}
-
+          {secMenu && (() => { const idx = song.sections.findIndex(x => x.id === secMenu); const sc = song.sections[idx]; if (!sc) return null;
+            const patch = f => setSong(p => ({ ...p, sections: p.sections.map(x => { if (x.id !== secMenu) return x; const n = { ...x, ...f }; Object.keys(f).forEach(k => { if (f[k] === '' || f[k] == null) delete n[k]; }); return n; }) }));
+            return <CcsSecMenu key={secMenu} sec={sc} auto={secCol} defSize={song.sectionTitleSize || 30} onPatch={patch} canUp={idx > 0} canDown={idx < song.sections.length - 1} onMove={d => moveSection(secMenu, d)} onDup={() => { duplicateSection(secMenu); setSecMenu(null); }} onDel={() => { setSong(p => ({ ...p, sections: p.sections.filter(x => x.id !== secMenu) })); setSecMenu(null); }} onClose={() => setSecMenu(null)} />; })()}
           {barMenu && (() => { const sc = song.sections.find(x => x.id === barMenu.secId); const bar = sc && sc.lines[barMenu.lineIdx] && sc.lines[barMenu.lineIdx][barMenu.barIdx]; if (!bar) return null; const m = barMenu;
             const ops = { patch: f => patchBar(m.secId, m.lineIdx, m.barIdx, f), copy: () => copyBar(m.secId, m.lineIdx, m.barIdx), cut: () => cutBar(m.secId, m.lineIdx, m.barIdx), paste: mode => pasteBar(m.secId, m.lineIdx, m.barIdx, mode), move: d => { moveBar(m.secId, m.lineIdx, m.barIdx, d); setBarMenu(b => b ? { ...b, barIdx: Math.max(0, b.barIdx + (d < 0 ? -1 : 1)) } : b); }, insert: after => insertBarAt(m.secId, m.lineIdx, m.barIdx, after), del: () => deleteBarAt(m.secId, m.lineIdx, m.barIdx), more: () => setEditingBarProps({ secId: m.secId, lineIdx: m.lineIdx, barIdx: m.barIdx, data: bar }), newRow: () => splitLineAt(m.secId, m.lineIdx, m.barIdx), joinUp: () => joinLineUp(m.secId, m.lineIdx),
                 lineUp: () => { moveLine(m.secId, m.lineIdx, -1); setBarMenu(b => b ? { ...b, lineIdx: Math.max(0, b.lineIdx - 1) } : b); }, lineDown: () => { moveLine(m.secId, m.lineIdx, 1); setBarMenu(b => b ? { ...b, lineIdx: b.lineIdx + 1 } : b); }, lineCopy: () => copyLine(m.secId, m.lineIdx), lineCut: () => cutLine(m.secId, m.lineIdx), linePaste: () => pasteLine(m.secId, m.lineIdx, 'after'),
+                lineLater: () => setSong(p => ({ ...p, sections: p.sections.map(x => x.id === m.secId ? { ...x, lines: x.lines.map((l, i) => i === m.lineIdx ? l.map((b, bi) => bi === 0 ? { ...b, lead: Math.round(((b.lead || 0) + 1) * 4) / 4 } : b) : l) } : x) })),
+                lineEarlier: () => setSong(p => ({ ...p, sections: p.sections.map(x => x.id === m.secId ? { ...x, lines: x.lines.map((l, i) => i === m.lineIdx ? l.map((b, bi) => { if (bi !== 0) return b; const nb = { ...b }; const v = Math.max(0, (b.lead || 0) - 1); if (v > 0.01) nb.lead = v; else delete nb.lead; return nb; }) : l) } : x) })),
+                lineFill: () => setSong(p => ({ ...p, sections: p.sections.map(x => x.id === m.secId ? { ...x, lines: x.lines.map((l, i) => i === m.lineIdx ? l.map(b => { const nb = { ...b }; delete nb.lead; delete nb.tail; return nb; }) : l) } : x) })),
                 lineEqual: () => setSong(p => ({ ...p, sections: p.sections.map(x => x.id === m.secId ? { ...x, lines: x.lines.map((l, i) => i === m.lineIdx ? l.map(b => { const nb = { ...b }; delete nb.w; return nb; }) : l) } : x) })),
                 lineAddBar: () => setSong(p => ({ ...p, sections: p.sections.map(x => x.id === m.secId ? { ...x, lines: x.lines.map((l, i) => i === m.lineIdx ? ccsFixEnds([...l, { leftBar: '|', rightBar: '|', slots: [''] }]) : l) } : x) })),
                 lineBreak: () => togglePageBreak(m.secId, m.lineIdx), lineDel: () => setSong(p => ({ ...p, sections: p.sections.map(x => x.id === m.secId ? { ...x, lines: x.lines.filter((_, i) => i !== m.lineIdx) } : x) })) };
-            return <CcsBarMenu key={m.secId + ':' + m.lineIdx + ':' + m.barIdx} m={m} bar={bar} pos={(() => { let ln = 0, bn = 0; for (const x of song.sections) { if (x.id === m.secId) { for (let l = 0; l < m.lineIdx; l++) bn += (x.lines[l] || []).length; ln += m.lineIdx; break; } ln += x.lines.length; x.lines.forEach(l => { bn += l.length; }); } return { name: sc.name || '', line: ln + 1, bar: bn + m.barIdx + 1 }; })()} lineLen={sc.lines[m.lineIdx].length} canJoin={m.barIdx === 0 && m.lineIdx > 0} lineCount={sc.lines.length} hasLineClip={!!lineClipboard} pageBreak={!!(sc.lines[m.lineIdx][0] && sc.lines[m.lineIdx][0].pageBreak)} hasClip={!!barClipboard} ops={ops} onClose={() => setBarMenu(null)} />; })()}
+            return <CcsBarMenu key={m.secId + ':' + m.lineIdx + ':' + m.barIdx} m={m} bar={bar} pos={(() => { let ln = 0, bn = 0; for (const x of song.sections) { if (x.id === m.secId) { for (let l = 0; l < m.lineIdx; l++) bn += (x.lines[l] || []).length; ln += m.lineIdx; break; } ln += x.lines.length; x.lines.forEach(l => { bn += l.length; }); } return { name: sc.name || '', line: ln + 1, bar: bn + m.barIdx + 1 }; })()} lineLen={sc.lines[m.lineIdx].length} canJoin={m.barIdx === 0 && m.lineIdx > 0} lineCount={sc.lines.length} hasLineClip={!!lineClipboard} pageBreak={!!(sc.lines[m.lineIdx][0] && sc.lines[m.lineIdx][0].pageBreak)} hasClip={!!barClipboard} ops={ops} gFmt={chordFmt} lineLead={(sc.lines[m.lineIdx][0] || {}).lead || 0} lineTail={(sc.lines[m.lineIdx][sc.lines[m.lineIdx].length - 1] || {}).tail || 0} onClose={() => setBarMenu(null)} />; })()}
 
           {/* Preferences Settings Modal */}
           {showSettings && (() => {
@@ -7031,6 +6991,7 @@
                   <Card id="chords" icon="music" title="Chords">
                     <Row label="Chord symbols" hint="How chord types are written. Your chords are not changed." scope="device"><Sel tid="cstyle-select" value={chordStyle} onChange={setChordStyle} opts={[['std', 'Cmaj7 Cm7'], ['clean', 'C△7 Cm7 Cø7'], ['book', 'C△7 C−7 (Real Book)'], ['jazz', 'CΔ7 C-7'], ['words', 'Cmaj7 Cmin7']]} /></Row>
                     <Row label="Show chords as" hint="Letters, numbers or syllables" scope="device"><Sel tid="notation-select" value={displayMode} onChange={setDisplayMode} opts={CCS_NOTATIONS.map(n => [n[0], n[2]])} /></Row>
+                    <Row label="Chord text style" hint="For all chords. One bar can differ: ••• → Text style." scope="device"><span className="flex gap-1">{[['b', 'B', 'font-black'], ['i', 'I', 'italic font-serif'], ['u', 'U', 'underline']].map(([k, l, c]) => <button key={k} data-testid={'cfmt-' + k} aria-pressed={!!chordFmt[k]} onClick={() => setChordFmt({ ...chordFmt, [k]: !chordFmt[k] })} className={'w-9 h-9 rounded-lg border text-sm ' + c + ' ' + (chordFmt[k] ? 'bg-gray-900 text-white border-gray-900' : 'bg-white border-gray-300 text-gray-700')}>{l}</button>)}</span></Row>
                     <Row label="Simplify chords" hint="Show 13ths and 9ths as plain 7ths (EZ)"><Tog tid="ez-toggle" on={simplifyMode} onChange={setSimplifyMode} /></Row>
                     <Row label="Instrument" hint="Shows chords for transposing instruments" scope="device"><Sel tid="instr-select" value={instr} onChange={setInstr} opts={Object.keys(CCS_INSTR).map(k => [k, CCS_INSTR[k].label])} /></Row>
                     <Row label="Capo" hint="Shows the shapes to play with a capo"><Sel tid="capo-select" value={String(capo)} onChange={v => setCapo(Number(v))} opts={[['0', 'None'], ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(n => [String(n), 'Fret ' + n])]} /></Row>
@@ -7065,7 +7026,7 @@
                     <Row label="Space between lines" hint="More space makes bars easier to tap" scope="device"><Seg tid="linegap" value={lineGap} onChange={setLineGap} opts={[['normal', 'Normal'], ['more', 'More'], ['most', 'Most']]} /></Row>
                     <Row label="Lines per page" hint="Fewer lines = bigger chords" scope="song"><Seg tid="density" value={String(song.linesPerPage || 8)} onChange={v => setSong(p => ({ ...p, linesPerPage: Number(v) }))} opts={[['8', '8 roomy'], ['12', '12'], ['16', '16 dense']]} /></Row>
                     <Row label="Bars per line" hint="New lines start after this many bars" scope="song"><Seg tid="bpl" value={String(song.barsPerLine || 4)} onChange={v => setSong(p => ({ ...p, barsPerLine: Number(v) }))} opts={[['2', '2'], ['4', '4'], ['6', '6'], ['8', '8']]} /></Row>
-                    <Row label="Bars & meter sidebar" hint="Left strip with bars, meter and rhythm tools" scope="device"><Tog tid="sidebar-toggle" on={showTools} onChange={setSidebarPref} /></Row>
+                    {/* the old Bars & meter sidebar is retired: everything in it is in the keypad, the bar menu and Page & layout */}
                     <Row label="Gig mode colours" scope="device"><Seg tid="gigtheme" value={gigTheme} onChange={v => { setGigTheme(v); try { localStorage.setItem('ccs_gig_theme', v); } catch (e) {} }} opts={[['light', 'Light'], ['dark', 'Dark']]} /></Row>
                   </Card>
 
@@ -7079,6 +7040,7 @@
                   </Card>
 
                   <Card id="about" icon="circle-info" title="App">
+                    <CcsSyncRow user={user} Row={Row} />
                     <Row label="App colours" hint="Dark works well on stage and at night. Exports always print on white." scope="device"><Seg tid="uitheme" value={uiTheme} onChange={setUiTheme} opts={[['light', 'Light'], ['dark', 'Dark'], ['auto', 'Match device']]} /></Row>
                     <Row label="Quick tour" hint="One-minute walk through the main features"><button onClick={() => { setShowSettings(false); ccsOpenTour(); }} className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-bold">Start</button></Row>
                     <Row label="About Chord Chart Studio" hint={'Version ' + CCS_APP_VERSION}><button onClick={() => { setShowSettings(false); setShowAbout(true); }} className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-bold">Open</button></Row>
@@ -7148,6 +7110,7 @@
               </div>
             </div>);
           })()}
+          <CcsPrefSync user={user} />
           {showMore && <MoreSheet onClose={() => setShowMore(false)} signedIn={!!user} hasCloud={!!cloudId} items={toolActs} />}
           {showSongInfo && (
             <div data-testid="songinfo" className="no-print fixed inset-0 bg-black/50 z-[70] flex items-end sm:items-center justify-center sm:p-4" onPointerDown={e => { if (e.target === e.currentTarget) setShowSongInfo(false); }}>
@@ -7158,7 +7121,7 @@
                   <label className="block"><span className="block text-[11px] font-black uppercase tracking-wide text-gray-500 mb-1">Key</span><select data-testid="si-key" disabled={isReadOnly} value={song.key || 'C'} onChange={e => { const v = e.target.value; setSong(p => ({ ...p, key: v })); }} className="w-full border border-gray-300 rounded-lg px-2 py-2 font-bold bg-white" style={{ fontSize: 16 }}>{['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B', 'Cm', 'C#m', 'Dm', 'D#m', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'Bbm', 'Bm'].concat(song.key && !['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B', 'Cm', 'C#m', 'Dm', 'D#m', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'Bbm', 'Bm'].includes(song.key) ? [song.key] : []).map(k => <option key={k} value={k}>{k.replace(/#/g, '♯').replace(/b/g, '♭')}</option>)}</select></label>
                   <label className="block"><span className="block text-[11px] font-black uppercase tracking-wide text-gray-500 mb-1">Tempo</span><input data-testid="si-tempo" disabled={isReadOnly} inputMode="numeric" value={song.tempo || ''} placeholder="BPM" onChange={e => { const v = e.target.value.replace(/[^0-9]/g, '').slice(0, 3); setSong(p => ({ ...p, tempo: v })); }} className="w-full border border-gray-300 rounded-lg px-3 py-2 font-bold" style={{ fontSize: 16 }} /></label>
                   <label className="block"><span className="block text-[11px] font-black uppercase tracking-wide text-gray-500 mb-1">Time</span><select data-testid="si-time" disabled={isReadOnly} value={song.timeSignature || '4/4'} onChange={e => { const v = e.target.value; setSong(p => ({ ...p, timeSignature: v })); }} className="w-full border border-gray-300 rounded-lg px-2 py-2 font-bold bg-white" style={{ fontSize: 16 }}>{['4/4', '3/4', '2/4', '6/8', '5/4', '7/8', '12/8', '2/2'].map(t => <option key={t} value={t}>{t}</option>)}</select></label>
-                  <label className="block sm:hidden"><span className="block text-[11px] font-black uppercase tracking-wide text-gray-500 mb-1">Capo</span><select data-testid="si-capo" value={capo} onChange={e => setCapo(Number(e.target.value))} className="w-full border border-gray-300 rounded-lg px-2 py-2 font-bold bg-white" style={{ fontSize: 16 }}>{[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(n => <option key={n} value={n}>{n ? 'Capo ' + n : 'No capo'}</option>)}</select></label>
+                  <label className="block xl:hidden"><span className="block text-[11px] font-black uppercase tracking-wide text-gray-500 mb-1">Capo</span><select data-testid="si-capo" value={capo} onChange={e => setCapo(Number(e.target.value))} className="w-full border border-gray-300 rounded-lg px-2 py-2 font-bold bg-white" style={{ fontSize: 16 }}>{[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(n => <option key={n} value={n}>{n ? 'Capo ' + n : 'No capo'}</option>)}</select></label>
                 </div>
                 <p className="text-[11px] text-gray-500 mt-3">Transposing, capo and fonts are in <button onClick={() => { setShowSongInfo(false); setShowSettings(true); }} className="font-bold text-blue-700 underline">Settings</button>.</p>
               </div>
