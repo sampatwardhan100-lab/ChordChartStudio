@@ -3303,6 +3303,7 @@
               {tile('l-cut', false, ic('scissors'), 'Cut line', close(ops.lineCut))}
               {tile('l-paste', false, ic('paste'), 'Paste line below', close(ops.linePaste), !hasLineClip)}
               {tile('l-addbar', false, ic('plus'), 'Add a bar at the end', close(ops.lineAddBar))}
+              {tile('l-equal', false, ic('arrows-left-right'), 'Equal bar widths', close(ops.lineEqual))}
               {tile('l-break', !!pageBreak, ic('file-circle-plus'), pageBreak ? 'Page break above (on)' : 'New page here', close(ops.lineBreak), m.lineIdx === 0)}
               {tile('l-del', false, ic('trash'), 'Delete line', close(ops.lineDel), false, 'text-red-600')}
             </div></div>
@@ -3441,6 +3442,13 @@
       }))));
       return out.slice(0, 24);
     }
+    // After bars are added or removed: the last bar of a line closes it with a bar line, and a plain line between two bars is drawn once.
+    function ccsFixEnds(line) {
+      const L = line.map(b => ({ ...b })); const n = L.length; if (!n) return L;
+      for (let i = 0; i < n - 1; i++) if (L[i].rightBar === '|' && (!L[i + 1].leftBar || L[i + 1].leftBar === '|')) L[i].rightBar = '';
+      if (!L[n - 1].rightBar) L[n - 1].rightBar = '|';
+      return L;
+    }
     const CCS_KP_THEMES = [
       ['classic', 'Classic', '#111827', '#1f2937', '#ffffff'],
       ['light', 'Light', '#f1f5f9', '#ffffff', '#e2e8f0'],
@@ -3455,7 +3463,8 @@
       return <div data-testid="kp-themes" className="grid grid-cols-4 gap-2 py-2">{CCS_KP_THEMES.map(([k, label, bg, key, q]) => <button key={k} data-kpt-pick={k} onClick={() => onChange(k)} className={'rounded-xl border-2 p-1.5 text-[11px] font-bold text-center ' + (value === k ? 'border-blue-600 bg-blue-50' : 'border-gray-200 bg-white hover:border-gray-400')}>
         <span className="flex gap-1 p-1.5 rounded-lg mb-1" style={{ background: bg }}><span className="flex-1 h-4 rounded" style={{ background: key }}></span><span className="flex-1 h-4 rounded" style={{ background: q }}></span><span className="flex-1 h-4 rounded" style={{ background: k === 'contrast' ? '#facc15' : k === 'ocean' ? '#f59e0b' : k === 'warm' ? '#ea580c' : k === 'forest' ? '#16a34a' : '#2563eb' }}></span></span>{label}</button>)}</div>;
     }
-    function CcsKeypad({ song, info, history, onClearHistory, onRemoveHistory, fmt, onRoot, onSet, onNextSlot, onPrevSlot, onNextBar, onSplit, onMod, onClose, autoJump, onAutoJump, pending, countdown, onJumpNow, onStay, onAfterEdit }) {
+    function CcsKeypad({ song, info, history, onClearHistory, onRemoveHistory, fmt, onRoot, onSet, onNextSlot, onPrevSlot, onNextBar, onSplit, onMod, onClose, autoJump, onAutoJump, pending, countdown, onJumpNow, onStay, onAfterEdit, jumpDelay, onJumpDelay, midiOn, onMidi, onOpenSettings }) {
+      const [kpSet, setKpSet] = useState(false);
       const [more, setMoreS] = useState(() => { try { return localStorage.getItem('ccs_kp_more') !== '0'; } catch (e) { return true; } }); const setMore = f => setMoreS(prev => { const n = typeof f === 'function' ? f(prev) : f; try { localStorage.setItem('ccs_kp_more', n ? '1' : '0'); } catch (e) {} return n; }); const [slash, setSlash] = useState(false);
       const chipRef = useRef(null);
       const [kpt, setKpt] = useState(ccsKpTheme); useEffect(() => { const f = () => setKpt(ccsKpTheme()); window.addEventListener('ccs-kptheme', f); return () => window.removeEventListener('ccs-kptheme', f); }, []);
@@ -3490,7 +3499,7 @@
       let where = 'Tap a bar';
       if (info) { let lineNo = 0, barNo = 0, secName = ''; for (const sc of song.sections) { if (sc.id === info.secId) { secName = sc.name || ''; for (let l = 0; l < info.lineIdx; l++) barNo += (sc.lines[l] || []).length; lineNo += info.lineIdx; break; } lineNo += sc.lines.length; sc.lines.forEach(l => { barNo += l.length; }); }
         where = (secName ? secName + ' · ' : '') + 'Line ' + (lineNo + 1) + ' · Bar ' + (barNo + info.barIdx + 1) + (bar && bar.slots.length > 1 ? ' · chord ' + ((info.slotIdx || 0) + 1) + '/' + bar.slots.length : ''); }
-      return <div data-testid="kp" data-kpt={kpt !== 'classic' ? kpt : undefined} data-noinvert={kpt !== 'classic' ? '' : undefined} className="no-print fixed bottom-0 left-0 right-0 z-50 bg-gray-900 text-white shadow-[0_-8px_24px_rgba(0,0,0,.35)] px-2 pt-1.5" style={{ paddingBottom: 'calc(8px + env(safe-area-inset-bottom))' }} onPointerDown={e => e.preventDefault()}>
+      return <div data-testid="kp" data-kpt={kpt !== 'classic' ? kpt : undefined} data-noinvert={kpt !== 'classic' ? '' : undefined} className={(kpSet ? 'kp-setopen ' : '') + "no-print fixed bottom-0 left-0 right-0 z-50 bg-gray-900 text-white shadow-[0_-8px_24px_rgba(0,0,0,.35)] px-2 pt-1.5"} style={{ paddingBottom: 'calc(8px + env(safe-area-inset-bottom))' }} onPointerDown={e => e.preventDefault()}>
         <div className={(land ? 'max-w-5xl' : 'max-w-3xl md:max-w-4xl') + ' mx-auto flex flex-col gap-1.5'}>
           <div className="flex items-center gap-2 text-[11px] text-gray-300 min-h-[22px]">
             <span className="font-bold truncate">{where}</span>
@@ -3498,9 +3507,23 @@
             <span className="flex-1"></span>
             {autoJump && pending && <span className="flex items-center gap-1 text-amber-300 font-bold"><i className="fas fa-stopwatch"></i>{countdown}s<button onClick={onJumpNow} className="px-1.5 rounded bg-blue-600 text-white">Jump</button><button onClick={onStay} className="px-1.5 rounded bg-gray-700">Stay</button></span>}
             <button data-testid="kp-autojump" onClick={onAutoJump} title="Auto jump to the next bar after a short pause" className={'px-1.5 py-0.5 rounded font-black ' + (autoJump ? 'bg-amber-400 text-black' : 'bg-gray-700 text-gray-300')}><i className={'fas ' + (autoJump ? 'fa-bolt' : 'fa-pause')}></i> Auto</button>
+            <button data-testid="kp-settings" onClick={() => setKpSet(v => !v)} title="Keypad settings" aria-label="Keypad settings" className={'px-1.5 py-0.5 rounded font-black ' + (kpSet ? 'bg-blue-600 text-white' : 'bg-gray-700 text-gray-200')}><i className="fas fa-sliders"></i></button>
             {!land && <button data-testid="kp-size" onClick={() => setSize(compact ? 'full' : 'compact')} title={compact ? 'Show the full keypad' : 'Make the keypad smaller'} className="px-1.5 py-0.5 rounded font-black bg-gray-700 text-gray-200"><i className={'fas ' + (compact ? 'fa-up-right-and-down-left-from-center' : 'fa-down-left-and-up-right-to-center')}></i> {compact ? 'Full' : 'Compact'}</button>}
             <button data-testid="kp-close" onClick={onClose} aria-label="Hide keypad" className="px-1.5 text-gray-300 hover:text-white"><i className="fas fa-xmark"></i></button>
           </div>
+          {kpSet && <div data-testid="kp-setpanel" className="kp-plain rounded-xl bg-white text-gray-900 p-3 shadow-xl max-h-[62vh] overflow-y-auto" data-noinvert="">
+            <div className="flex items-center justify-between mb-1"><b className="text-sm">Keypad settings</b><button onClick={() => setKpSet(false)} className="px-2.5 py-1 rounded-lg bg-gray-900 text-white text-xs font-black">Done</button></div>
+            <div className="text-[11px] font-black uppercase tracking-wide text-gray-500 mt-1">Colours</div>
+            <CcsKpThemePicker value={kpt} onChange={v => { try { localStorage.setItem('ccs_kp_theme', v); } catch (e) {} setKpt(v); window.dispatchEvent(new Event('ccs-kptheme')); }} />
+            {[
+              ['Size', <span className="flex gap-1">{[['full', 'Full'], ['compact', 'Compact']].map(([k, l]) => <button key={k} data-kps-size={k} onClick={() => setSize(k)} className={'px-2.5 py-1 rounded-lg text-xs font-bold border ' + (size === k ? 'bg-gray-900 text-white border-gray-900' : 'bg-white border-gray-300')}>{l}</button>)}</span>],
+              ['All chord types', <button data-kps-more onClick={() => setMore(v => !v)} className={'px-2.5 py-1 rounded-lg text-xs font-bold border ' + (more ? 'bg-gray-900 text-white border-gray-900' : 'bg-white border-gray-300')}>{more ? 'Shown' : 'Hidden'}</button>],
+              ['Auto jump to next bar', <span className="flex gap-1"><button data-kps-auto onClick={onAutoJump} className={'px-2.5 py-1 rounded-lg text-xs font-bold border ' + (autoJump ? 'bg-amber-400 border-amber-400 text-black' : 'bg-white border-gray-300')}>{autoJump ? 'On' : 'Off'}</button>{autoJump && onJumpDelay && [1, 2, 3].map(n => <button key={n} onClick={() => onJumpDelay(n)} className={'px-2 py-1 rounded-lg text-xs font-bold border ' + (jumpDelay === n ? 'bg-gray-900 text-white border-gray-900' : 'bg-white border-gray-300')}>{n}s</button>)}</span>],
+              ['Chord history', <button data-kps-clear disabled={!chips.length} onClick={onClearHistory} className="px-2.5 py-1 rounded-lg text-xs font-bold border border-gray-300 bg-white disabled:opacity-40">Clear ({chips.length})</button>],
+              onMidi ? ['MIDI keyboard input', <button onClick={onMidi} className={'px-2.5 py-1 rounded-lg text-xs font-bold border ' + (midiOn ? 'bg-gray-900 text-white border-gray-900' : 'bg-white border-gray-300')}>{midiOn ? 'On' : 'Off'}</button>] : null
+            ].filter(Boolean).map(([l, c]) => <div key={l} className="flex items-center justify-between gap-2 py-2 border-t border-gray-100"><span className="text-[13px] font-bold">{l}</span>{c}</div>)}
+            {onOpenSettings && <button onClick={onOpenSettings} className="mt-1 w-full py-2 rounded-lg bg-gray-100 text-xs font-black"><i className="fas fa-gear mr-1"></i>All settings</button>}
+          </div>}
           <div className="relative flex items-center gap-1">
             <div ref={chipRef} data-testid="kp-chips" className="flex-1 flex gap-1 overflow-x-auto no-scrollbar pb-0.5 min-h-[36px] items-center">
               {chips.length ? chips.map(c => <button key={c} onPointerDown={() => chipDown(c)} onPointerUp={chipUp} onPointerLeave={chipUp} onContextMenu={e => e.preventDefault()} onClick={() => { if (lp.current && lp.current.fired) { lp.current = null; return; } onSet(c); onNextSlot(); }} className="shrink-0 h-9 px-2.5 rounded-lg bg-gray-700 hover:bg-gray-600 text-white font-black text-sm" title={'Tap to insert ' + c + ', hold to remove it from history'}>{fmt ? fmt(c) : c}</button>) : <span className="text-[11px] text-gray-400 px-1">Chords you enter show up here for one-tap reuse.</span>}
@@ -4296,10 +4319,22 @@
       const barLpMove = e => { const L = lpRef.current; if (L && !L.fired && Math.hypot(e.clientX - L.x, e.clientY - L.y) > 10) { clearTimeout(L.t); lpRef.current = null; } };
       const barLpEnd = () => { const L = lpRef.current; if (L && !L.fired) clearTimeout(L.t); lpRef.current = null; };
       const patchBar = (secId, lineIdx, barIdx, f) => setSong(prev => ({ ...prev, sections: prev.sections.map(sc => sc.id !== secId ? sc : { ...sc, lines: sc.lines.map((l, li) => li !== lineIdx ? l : l.map((b, bi) => { if (bi !== barIdx) return b; const nb = { ...b, ...f }; Object.keys(f).forEach(k => { if (f[k] === '' || f[k] == null) delete nb[k]; }); return nb; })) }) }));
-      const insertBarAt = (secId, lineIdx, barIdx, after) => setSong(prev => ({ ...prev, sections: prev.sections.map(sc => { if (sc.id !== secId) return sc; const lines = [...sc.lines]; const line = [...lines[lineIdx]]; line.splice(barIdx + (after ? 1 : 0), 0, { leftBar: '|', rightBar: '', slots: [''] }); lines[lineIdx] = line; return { ...sc, lines }; }) }));
+      // drag the handle between two bars to give one more room and the other less (bar.w = share of the line, 1 = normal)
+      const resizeBars = (secId, lineIdx, barIdx, ws) => setSong(prev => ({ ...prev, sections: prev.sections.map(sc => sc.id !== secId ? sc : { ...sc, lines: sc.lines.map((l, li) => li !== lineIdx ? l : l.map((b, bi) => { if (bi !== barIdx && bi !== barIdx + 1) return b; const nb = { ...b }; const w = ws ? ws[bi - barIdx] : null; if (w == null || Math.abs(w - 1) < 0.04) delete nb.w; else nb.w = Math.round(w * 100) / 100; if (!ws) delete nb.w; return nb; })) }) }));
+      const startBarResize = (e, secId, lineIdx, barIdx) => {
+        e.preventDefault(); e.stopPropagation(); const h = e.currentTarget; const lineEl = h.closest('[data-ccs-line]'); if (!lineEl) return;
+        const list = [...lineEl.querySelectorAll(':scope > .group\\/bar')]; const a = list[barIdx], b = list[barIdx + 1]; if (!a || !b) return;
+        const line = ((songRef.current.sections.find(x => x.id === secId) || {}).lines || [])[lineIdx] || [];
+        const W = line.map(x => x.w || 1); const S = W.reduce((p, c) => p + c, 0); const px = lineEl.getBoundingClientRect().width || 1; const pair = W[barIdx] + W[barIdx + 1];
+        const x0 = e.clientX; let wa = W[barIdx], wb = W[barIdx + 1]; try { h.setPointerCapture(e.pointerId); } catch (x) {}
+        const mv = ev => { const d = (ev.clientX - x0) * S / px; wa = Math.max(0.35, Math.min(pair - 0.35, W[barIdx] + d)); wb = pair - wa; a.style.flexGrow = wa; b.style.flexGrow = wb; };
+        const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); a.style.flexGrow = ''; b.style.flexGrow = ''; if (Math.abs(wa - W[barIdx]) > 0.01) resizeBars(secId, lineIdx, barIdx, [wa, wb]); };
+        h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+      };
+      const insertBarAt = (secId, lineIdx, barIdx, after) => setSong(prev => ({ ...prev, sections: prev.sections.map(sc => { if (sc.id !== secId) return sc; const lines = [...sc.lines]; const line = [...lines[lineIdx]]; const nb = { leftBar: '|', rightBar: '', slots: [''] }; if (!after && barIdx === 0 && lineIdx === 0 && prev.sections[0] && prev.sections[0].id === secId && line[0] && line[0].timeSignature) { nb.timeSignature = line[0].timeSignature; line[0] = { ...line[0] }; delete line[0].timeSignature; } line.splice(barIdx + (after ? 1 : 0), 0, nb); lines[lineIdx] = ccsFixEnds(line); return { ...sc, lines }; }) }));
       const splitLineAt = (secId, lineIdx, barIdx) => { if (barIdx < 1) return; setSong(prev => ({ ...prev, sections: prev.sections.map(sc => { if (sc.id !== secId) return sc; const lines = [...sc.lines]; const line = lines[lineIdx]; const a = line.slice(0, barIdx).map(b => ({ ...b })), b = line.slice(barIdx).map(x => ({ ...x })); const la = a[a.length - 1]; if (!la.rightBar) la.rightBar = '|'; if (!b[0].leftBar) b[0].leftBar = '|'; lines.splice(lineIdx, 1, a, b); return { ...sc, lines }; }) })); setActiveBarInfo({ secId, lineIdx: lineIdx + 1, barIdx: 0, slotIdx: 0 }); };
       const joinLineUp = (secId, lineIdx) => { if (lineIdx < 1) return; let at = 0; setSong(prev => ({ ...prev, sections: prev.sections.map(sc => { if (sc.id !== secId) return sc; const lines = [...sc.lines]; const up = lines[lineIdx - 1].map(b => ({ ...b })); at = up.length; const lu = up[up.length - 1]; if (lu.rightBar === '|') delete lu.rightBar; lines.splice(lineIdx - 1, 2, up.concat(lines[lineIdx])); return { ...sc, lines }; }) })); setActiveBarInfo(null); };
-      const deleteBarAt = (secId, lineIdx, barIdx) => setSong(prev => ({ ...prev, sections: prev.sections.map(sc => { if (sc.id !== secId) return sc; let lines = [...sc.lines]; if (lines[lineIdx].length > 1) { const line = [...lines[lineIdx]]; line.splice(barIdx, 1); lines[lineIdx] = line; } else if (lines.length > 1) lines.splice(lineIdx, 1); else lines[lineIdx] = [{ leftBar: '|', rightBar: '', slots: [''] }]; return { ...sc, lines }; }) }));
+      const deleteBarAt = (secId, lineIdx, barIdx) => setSong(prev => ({ ...prev, sections: prev.sections.map(sc => { if (sc.id !== secId) return sc; let lines = [...sc.lines]; if (lines[lineIdx].length > 1) { const line = [...lines[lineIdx]]; line.splice(barIdx, 1); lines[lineIdx] = ccsFixEnds(line); } else if (lines.length > 1) lines.splice(lineIdx, 1); else lines[lineIdx] = [{ leftBar: '|', rightBar: '', slots: [''] }]; return { ...sc, lines }; }) }));
       // next 5: the bars & meter sidebar is off unless turned on in Settings (everything in it is also in the keypad and the bar menu)
       const [showTools, setShowToolsS] = useState(() => { try { return localStorage.getItem('ccs_sidebar') === '1'; } catch (e) { return false; } });
       const sidebarPref = useRef(showTools); const setShowTools = v => setShowToolsS(prev => { const n = typeof v === 'function' ? v(prev) : v; return n; });
@@ -6260,7 +6295,7 @@
         const isLineActive = activeBarInfo?.secId === section.id && activeBarInfo?.lineIdx === lineIdx;
 
         return (
-          <div className={`flex w-full relative group/line border-y transition-colors shrink-0 mb-3 z-10 ${isLineActive && !isGigMode ? 'border-blue-400 bg-blue-50/20' : 'border-transparent hover:border-gray-200'} ${lineContainerClass}`}>
+          <div data-ccs-line="1" className={`flex w-full relative group/line border-y transition-colors shrink-0 mb-3 z-10 ${isLineActive && !isGigMode ? 'border-blue-400 bg-blue-50/20' : 'border-transparent hover:border-gray-200'} ${lineContainerClass}`}>
             {line[0]?.pageBreak && lineIdx > 0 && !isGigMode && (
               <div className="absolute -top-3 left-0 right-0 border-t-2 border-dashed border-blue-400 opacity-60 z-20 pointer-events-none flex justify-center no-print">
                 <span className="bg-white text-blue-600 text-[9px] font-black px-2 py-0.5 rounded-full -mt-2 uppercase tracking-widest border border-blue-300 shadow-sm flex items-center gap-1">
@@ -6277,8 +6312,9 @@
                   data-bid={bar.bid} onClick={(e) => { e.stopPropagation(); if(!isGigMode && (!stylusMode || !freehandMode)) setActiveBarInfo({ secId: section.id, lineIdx, barIdx, slotIdx: 0 }); }}
                   onDoubleClick={(e) => { if (!isGigMode && (!stylusMode || !freehandMode)) { e.stopPropagation(); openBarMenu(e.clientX, e.clientY, section.id, lineIdx, barIdx); } }}
                   onContextMenu={(e) => { if (!isGigMode && (!stylusMode || !freehandMode)) { e.preventDefault(); e.stopPropagation(); openBarMenu(e.clientX, e.clientY, section.id, lineIdx, barIdx); } }} onPointerDown={(e) => barLpDown(e, section.id, lineIdx, barIdx)} onPointerMove={barLpMove} onPointerUp={barLpEnd} onPointerCancel={barLpEnd}
-                  style={{ borderLeftStyle: bar.leftBar === '||' || bar.leftBar === '|:' ? 'double' : 'solid', borderLeftWidth: bar.leftBar ? (bar.leftBar === '||' || bar.leftBar === '|:' ? '6px' : '2px') : '0', borderRightStyle: bar.rightBar === '||' || bar.rightBar === ':|' ? 'double' : 'solid', borderRightWidth: bar.rightBar ? (bar.rightBar === '||' || bar.rightBar === ':|' ? '6px' : '2px') : '0', marginLeft: bar.leftBar ? '-2px' : '0' }}
+                  style={{ ...(bar.w && bar.w !== 1 ? { flexGrow: bar.w } : {}), borderLeftStyle: bar.leftBar === '||' || bar.leftBar === '|:' ? 'double' : 'solid', borderLeftWidth: bar.leftBar ? (bar.leftBar === '||' || bar.leftBar === '|:' ? '6px' : '2px') : '0', borderRightStyle: bar.rightBar === '||' || bar.rightBar === ':|' ? 'double' : 'solid', borderRightWidth: bar.rightBar ? (bar.rightBar === '||' || bar.rightBar === ':|' ? '6px' : '2px') : '0', marginLeft: bar.leftBar ? '-2px' : '0' }}
                 >
+                  {isLineActive && barIdx < line.length - 1 && !isGigMode && !isExporting && !isReadOnly && (!stylusMode || !freehandMode) && <div data-testid="bar-resize" className="no-print absolute top-0 bottom-0 -right-[9px] w-[18px] z-40 flex items-center justify-center cursor-col-resize touch-none" title="Drag to change bar widths. Double-tap to make these two equal." onClick={e => e.stopPropagation()} onDoubleClick={e => { e.stopPropagation(); resizeBars(section.id, lineIdx, barIdx, null); }} onPointerDown={e => startBarResize(e, section.id, lineIdx, barIdx)}><span className="w-[6px] h-9 rounded-full bg-blue-500 shadow ring-2 ring-white"></span></div>}
                   {!isGigMode && !isExporting && <BarOverlay bid={bar.bid} others={presence} nComments={commentCounts[bar.bid] || 0} hasPrivate={!!priv.notes[bar.bid]} />}
                   {(bar.topText || bar.tempo || bar.keyChange) && (
                       <div className={`absolute -top-4 left-0 font-bold text-[11px] px-1 z-20 flex items-center gap-1.5 whitespace-nowrap ${isGigMode ? (gigTheme === 'dark' ? 'bg-black text-gray-300' : 'bg-white text-gray-600') : 'bg-white text-gray-600'}`}>
@@ -6346,7 +6382,7 @@
       };
 
       return (
-        <div className={`h-screen flex flex-col font-sans selection:bg-gray-300 overflow-hidden ${isExporting ? 'is-exporting' : ''} ${isGigMode ? `gig-mode ${gigTheme === 'dark' ? 'gig-mode-dark bg-black text-white' : 'gig-mode-light bg-gray-100 text-black'}` : 'bg-gray-200 text-black'}`}>
+        <div data-ccs-root="1" className={`h-screen flex flex-col font-sans selection:bg-gray-300 overflow-hidden ${isExporting ? 'is-exporting' : ''} ${isGigMode ? `gig-mode ${gigTheme === 'dark' ? 'gig-mode-dark bg-black text-white' : 'gig-mode-light bg-gray-100 text-black'}` : 'bg-gray-200 text-black'}`}>
           
           {/* file picker for Open file */}
           <input type="file" ref={fileInputRef} onChange={loadJSON} accept=".json,.ccs,.gp,.gp3,.gp4,.gp5,.gpx,.mid,.midi,.cho,.chordpro,.crd,.chopro,.txt,.pdf,.xml,.musicxml,.mxl,.jpg,.jpeg,.png,.webp,image/*,text/plain,text/xml,application/xml,application/json,application/pdf" multiple className="hidden" />
@@ -6652,7 +6688,8 @@
                 onMod={m => toggleModifier(m)}
                 onClose={() => { clearKeypadJumpTimer(); setShowChordKeyboard(false); }}
                 autoJump={keypadAutoAdvance} onAutoJump={() => setKeypadAutoAdvance(prev => { const n = !prev; if (!n) clearKeypadJumpTimer(); showToast(n ? `Auto jump on (${keypadAutoJumpDelay}s pause)` : 'Auto jump off'); return n; })}
-                pending={keypadPendingJump} countdown={keypadCountdown} onJumpNow={triggerKeypadJumpNow} onStay={clearKeypadJumpTimer} />
+                pending={keypadPendingJump} countdown={keypadCountdown} onJumpNow={triggerKeypadJumpNow} onStay={clearKeypadJumpTimer}
+                jumpDelay={keypadAutoJumpDelay} onJumpDelay={n => changeKeypadAutoJumpDelay(n)} midiOn={midiEnabled} onMidi={() => toolActs.midi()} onOpenSettings={() => setShowSettings(true)} />
             )}
           </div>
 
@@ -6893,7 +6930,7 @@
                           const sIdx = newSections.findIndex(s => s.id === editingBarProps.secId);
                           const newLines = [...newSections[sIdx].lines];
                           newLines[editingBarProps.lineIdx] = [...newLines[editingBarProps.lineIdx]];
-                          newLines[editingBarProps.lineIdx].splice(editingBarProps.barIdx, 0, { leftBar: '|', rightBar: '', slots: [''] });
+                          newLines[editingBarProps.lineIdx].splice(editingBarProps.barIdx, 0, { leftBar: '|', rightBar: '', slots: [''] }); newLines[editingBarProps.lineIdx] = ccsFixEnds(newLines[editingBarProps.lineIdx]);
                           newSections[sIdx] = { ...newSections[sIdx], lines: newLines };
                           return { ...prev, sections: newSections };
                         });
@@ -6905,7 +6942,7 @@
                           const sIdx = newSections.findIndex(s => s.id === editingBarProps.secId);
                           const newLines = [...newSections[sIdx].lines];
                           newLines[editingBarProps.lineIdx] = [...newLines[editingBarProps.lineIdx]];
-                          newLines[editingBarProps.lineIdx].splice(editingBarProps.barIdx + 1, 0, { leftBar: '|', rightBar: '', slots: [''] });
+                          newLines[editingBarProps.lineIdx].splice(editingBarProps.barIdx + 1, 0, { leftBar: '|', rightBar: '', slots: [''] }); newLines[editingBarProps.lineIdx] = ccsFixEnds(newLines[editingBarProps.lineIdx]);
                           newSections[sIdx] = { ...newSections[sIdx], lines: newLines };
                           return { ...prev, sections: newSections };
                         });
@@ -6958,7 +6995,8 @@
           {barMenu && (() => { const sc = song.sections.find(x => x.id === barMenu.secId); const bar = sc && sc.lines[barMenu.lineIdx] && sc.lines[barMenu.lineIdx][barMenu.barIdx]; if (!bar) return null; const m = barMenu;
             const ops = { patch: f => patchBar(m.secId, m.lineIdx, m.barIdx, f), copy: () => copyBar(m.secId, m.lineIdx, m.barIdx), cut: () => cutBar(m.secId, m.lineIdx, m.barIdx), paste: mode => pasteBar(m.secId, m.lineIdx, m.barIdx, mode), move: d => moveBar(m.secId, m.lineIdx, m.barIdx, d), insert: after => insertBarAt(m.secId, m.lineIdx, m.barIdx, after), del: () => deleteBarAt(m.secId, m.lineIdx, m.barIdx), more: () => setEditingBarProps({ secId: m.secId, lineIdx: m.lineIdx, barIdx: m.barIdx, data: bar }), newRow: () => splitLineAt(m.secId, m.lineIdx, m.barIdx), joinUp: () => joinLineUp(m.secId, m.lineIdx),
                 lineUp: () => moveLine(m.secId, m.lineIdx, -1), lineDown: () => moveLine(m.secId, m.lineIdx, 1), lineCopy: () => copyLine(m.secId, m.lineIdx), lineCut: () => cutLine(m.secId, m.lineIdx), linePaste: () => pasteLine(m.secId, m.lineIdx, 'after'),
-                lineAddBar: () => setSong(p => ({ ...p, sections: p.sections.map(x => x.id === m.secId ? { ...x, lines: x.lines.map((l, i) => i === m.lineIdx ? [...l, { leftBar: '|', rightBar: '|', slots: [''] }] : l) } : x) })),
+                lineEqual: () => setSong(p => ({ ...p, sections: p.sections.map(x => x.id === m.secId ? { ...x, lines: x.lines.map((l, i) => i === m.lineIdx ? l.map(b => { const nb = { ...b }; delete nb.w; return nb; }) : l) } : x) })),
+                lineAddBar: () => setSong(p => ({ ...p, sections: p.sections.map(x => x.id === m.secId ? { ...x, lines: x.lines.map((l, i) => i === m.lineIdx ? ccsFixEnds([...l, { leftBar: '|', rightBar: '|', slots: [''] }]) : l) } : x) })),
                 lineBreak: () => togglePageBreak(m.secId, m.lineIdx), lineDel: () => setSong(p => ({ ...p, sections: p.sections.map(x => x.id === m.secId ? { ...x, lines: x.lines.filter((_, i) => i !== m.lineIdx) } : x) })) };
             return <CcsBarMenu key={m.secId + ':' + m.lineIdx + ':' + m.barIdx} m={m} bar={bar} pos={(() => { let ln = 0, bn = 0; for (const x of song.sections) { if (x.id === m.secId) { for (let l = 0; l < m.lineIdx; l++) bn += (x.lines[l] || []).length; ln += m.lineIdx; break; } ln += x.lines.length; x.lines.forEach(l => { bn += l.length; }); } return { name: sc.name || '', line: ln + 1, bar: bn + m.barIdx + 1 }; })()} lineLen={sc.lines[m.lineIdx].length} canJoin={m.barIdx === 0 && m.lineIdx > 0} lineCount={sc.lines.length} hasLineClip={!!lineClipboard} pageBreak={!!(sc.lines[m.lineIdx][0] && sc.lines[m.lineIdx][0].pageBreak)} hasClip={!!barClipboard} ops={ops} onClose={() => setBarMenu(null)} />; })()}
 

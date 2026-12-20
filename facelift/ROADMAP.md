@@ -2,6 +2,26 @@
 
 Goal: reference-audio practice with chart sync (not a playback band), OnSong-style sets and stage tools, forScore-style score tools, then a faster way to build the song library. Re-rate with the same scorecard after each step. Last rating: Classic 7.1, Facelift 8.0.
 
+## From Classic v12: to bring into the facelift (list started Dec 20 2026)
+Things the main (Classic v12) app has now that the facelift doesn't, or does differently. Tick them off as they come over.
+
+Already brought over in 9A: chord history chips, song-wide bar/line in the keypad header, templates, view links, chord text / font / section colours / bar numbers, auto-fit of long chords, Gig clock + song timer, guest start, Page view (A4 sheets).
+
+Still to do:
+- [ ] Keypad colour themes (Classic, Light, Midnight, Ocean, Warm, Forest, High contrast) — Settings → Keypad & typing and the keypad's own settings button
+- [ ] Keypad settings button on the keypad itself (colours, size, all chord types, auto jump + delay, clear history, MIDI, All settings)
+- [ ] Keypad Compact / Full size and a two-column layout on a phone turned sideways
+- [ ] Bar widths: drag the handle between two bars to give one more room; "Equal bar widths" in the line tools; saved with the song (bar.w; the facelift must at least keep this field when it saves)
+- [ ] Bar lines after adding or removing bars: the last bar of a line always closes it; a plain line between bars is drawn once (Classic's insert-before/after, delete and "add bar at the end" now do this)
+- [ ] Grouped bar menu with a "Whole line" group: move line up/down, copy, cut, paste below, add a bar at the end, page break, delete line
+- [ ] Start screen (Home) with New chart templates, Open / Paste / Import many and recent songs; "New chart" group at the top of the Menu; "+ New" button in the top bar on iPad/computer
+- [ ] Menu and Tools at 4 tiles per row
+- [ ] Light app colours by default (dark only when picked)
+- [ ] Home Screen app on iPhone: solid status-bar area (viewport-fit=cover + safe-area padding; theme colour white) — check the facelift for the same blurred top edge
+- [ ] Song details sheet from the title (title, artist, key, tempo, time, capo)
+- [ ] One-time tips instead of the auto tour; fewer routine pop-ups
+- [ ] Gig mode: tap left/right edge to turn pages (facelift has zones; check they match), next-song name in the info strip
+
 ## 2. Reference audio synced to the chart (7C: first version done)
 - [x] Repeat-aware bar timeline (repeats, endings, D.S./Coda) from BPM plus first bar, or from tapped bar marks
 - [x] Moving playhead with sweeping cursor, auto-scroll, mini player, count-in, loop selected bars, jump to selected bar

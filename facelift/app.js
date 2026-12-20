@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.9A';
+  const VERSION = '12.0.0-alpha.9B';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -540,6 +540,14 @@
   const allTags = () => { const m = new Map(); (S.songs || []).forEach(x => (x.tags || []).forEach(t => { const k = t.toLowerCase(); const o = m.get(k) || { t, n: 0 }; if (o.t === o.t.toLowerCase() && t !== t.toLowerCase()) o.t = t; o.n++; m.set(k, o); })); return [...m.values()].sort((a, b) => b.n - a.n || a.t.localeCompare(b.t)); };
   function libHTML(compact) {
     let h = '';
+    if (!S.user && S.auth === 'loading' && (() => { try { return !!localStorage.getItem('ccs_wasin'); } catch (e) { return false; } })()) {
+      /* draw the last known library exactly as it will look once signed in, but not tappable yet, so nothing jumps */
+      let c = null; try { c = JSON.parse(localStorage.getItem('ccs_libcache2') || 'null'); } catch (e) {}
+      if (!c || !c.uid || !Array.isArray(c.list)) return cachedLibHTML('signing in');
+      const keepS = S.songs, keepL = S.libLoading; S.user = { uid: c.uid, cached: true }; S.songs = c.list.map(x => ({ id: x.id, title: x.t, artist: x.a, key: x.k, ownerUid: x.o, members: {}, tags: x.g || [], updatedAt: x.u, content: null })); S.libLoading = false;
+      try { h = libHTML(compact); } finally { S.user = null; S.songs = keepS; S.libLoading = keepL; }
+      return '<div class="libwaiting">' + h + '</div>';
+    }
     if (!S.user) {
       h += '<div class="card"><h3>Draft on this device</h3><div class="itemrow"><button class="item' + (S.cur && S.cur.mode === 'draft' ? ' cur' : '') + '" data-draft="1"><span class="art"><i class="fas fa-mobile-screen"></i></span><span class="t"><b>' + esc((loadDraftTitle()) || 'Untitled draft') + '</b><small>Stored only on this device</small></span></button><button class="more" data-dm="1" aria-label="Draft options">⋯</button></div></div>' +
         '<div class="empty-note">Sign in to see your cloud songs and share live with your band.<br><button class="btn" data-goauth="1" style="margin-top:12px">Sign in or create account</button></div>';
@@ -562,10 +570,16 @@
     h += '<div class="card' + (S.libView === 'tiles' && !compact ? ' tiles' : '') + (S.sort === 'custom' && !compact ? ' custom' : '') + '"><h3>Songs' + (S.libLoading ? ' · loading' : '') + '</h3>';
     if (S.libErr) h += '<div class="err" style="margin:8px">' + esc(S.libErr) + '</div>';
     const SORTS = [['recent', 'Recent'], ['title', 'Title A–Z'], ['artist', 'Artist A–Z'], ['key', 'Key'], ['tempo', 'Tempo'], ['mine', 'Mine first'], ['shared', 'Shared first'], ['oldest', 'Oldest first'], ['opened', 'Recently opened'], ['size', 'Size (largest)'], ['custom', 'My order']];
-    h += list.length ? list.map(x => '<div class="itemrow swp" data-swfull="1" data-sid="' + esc(x.id) + '">' + (S.sort === 'custom' && !compact ? '<button class="grip" data-grip="' + esc(x.id) + '" aria-label="Drag to reorder" title="Drag to reorder"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>' : '') + (window.__fl.swBg ? window.__fl.swBg(x) : '<div class="swbg"><button data-lm="' + esc(x.id) + '"><i class="fas fa-ellipsis"></i> Options</button></div>') + '<div class="swfg"><button class="item' + (S.cur && S.cur.id === x.id ? ' cur' : '') + (window.__fl.rowCls ? window.__fl.rowCls(x) : '') + '" data-song="' + esc(x.id) + '">' + (window.__fl.rowArt ? window.__fl.rowArt(x) : '<span class="art">' + esc((x.title || '?')[0]) + '</span>') + '<span class="t"><b>' + esc(x.title || 'Untitled') + (x.ownerUid !== S.user.uid ? '<span class="badge">' + esc(myRole(x)) + '</span>' : '') + '</b><small>' + esc(x.artist || '') + (x.updatedAt ? ' · ' + ago(x.updatedAt) : '') + '</small>' + ((x.tags || []).length ? '<small class="tgs">' + x.tags.map(t => '#' + esc(t)).join(' ') + '</small>' : '') + '</span><span class="k">' + esc(x.key || '') + '</span></button><button class="more" data-lm="' + esc(x.id) + '" aria-label="Song options">⋯</button></div></div>').join('') : '<div class="list-empty">' + (S.libLoading ? 'Loading your songs…' : 'No songs yet. Tap New song to start.') + '</div>';
+    h += list.length ? list.map(x => '<div class="itemrow swp" data-swfull="1" data-sid="' + esc(x.id) + '">' + (S.sort === 'custom' && !compact ? '<button class="grip" data-grip="' + esc(x.id) + '" aria-label="Drag to reorder" title="Drag to reorder"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>' : '') + (window.__fl.swBg ? window.__fl.swBg(x) : '<div class="swbg"><button data-lm="' + esc(x.id) + '"><i class="fas fa-ellipsis"></i> Options</button></div>') + '<div class="swfg"><button class="item' + (S.cur && S.cur.id === x.id ? ' cur' : '') + (window.__fl.rowCls ? window.__fl.rowCls(x) : '') + '" data-song="' + esc(x.id) + '">' + (window.__fl.rowArt ? window.__fl.rowArt(x) : '<span class="art">' + esc((x.title || '?')[0]) + '</span>') + '<span class="t"><b>' + esc(x.title || 'Untitled') + (x.ownerUid !== S.user.uid ? '<span class="badge">' + esc(myRole(x)) + '</span>' : '') + '</b><small>' + esc(x.artist || '') + (x.updatedAt ? ' · ' + ago(x.updatedAt) : '') + '</small>' + ((x.tags || []).length ? '<small class="tgs">' + x.tags.map(t => '#' + esc(t)).join(' ') + '</small>' : '') + '</span><span class="k">' + esc(x.key || '') + '</span></button><button class="more" data-lm="' + esc(x.id) + '" aria-label="Song options">⋯</button></div></div>').join('') : (S.libLoading && !q && !tsel.length ? cachedLibHTML('loading').replace(/^<div class="card libwait"><h3>[^<]*<\/h3>/, '').replace(/<\/div>$/, '') : '<div class="list-empty">' + (S.libLoading ? 'Loading your songs…' : 'No songs yet. Tap New song to start.') + '</div>');
     h += '</div>';
     if (S.user) h += '<div class="card"><h3>This device</h3><div class="itemrow"><button class="item' + (S.cur && S.cur.mode === 'draft' ? ' cur' : '') + '" data-draft="1"><span class="art"><i class="fas fa-mobile-screen"></i></span><span class="t"><b>' + esc(loadDraftTitle() || 'Draft') + '</b><small>Draft saved on this device</small></span></button><button class="more" data-dm="1" aria-label="Draft options">⋯</button></div></div><div class="legend">Long-press or right-click a song for more options.</div>';
     return h;
+  }
+  /* last known song list, shown while sign-in and the first sync are on their way, so the Library doesn't jump on app open */
+  function cachedLibHTML(note) {
+    let L = []; try { L = JSON.parse(localStorage.getItem('ccs_libcache') || '[]') || []; } catch (e) {}
+    const rows = L.slice(0, 40).map(x => '<div class="itemrow"><button class="item wait" disabled><span class="art">' + esc((x.t || '?')[0]) + '</span><span class="t"><b>' + esc(x.t || 'Untitled') + '</b><small>' + esc(x.a || '') + '</small></span><span class="k">' + esc(x.k || '') + '</span></button></div>').join('');
+    return '<div class="card libwait"><h3>Songs · ' + note + '</h3>' + (rows || '<div class="list-empty">Loading your songs…</div>') + '</div>';
   }
   function loadDraftTitle() { try { const raw = localStorage.getItem(DRAFT_KEY); return raw ? (JSON.parse(raw).title || '') : ''; } catch (e) { return ''; } }
   function paintLists() { $('#v-lib').innerHTML = libHTML(false); const l = $('#left'); l.innerHTML = '<button class="rtbtn" data-lt="hide" aria-label="Hide this panel"><i class="fas fa-angles-left"></i> Hide panel</button><div class="panel-h">Library</div>' + libHTML(true); const q = $('#q'); }
@@ -578,7 +592,7 @@
     const q = f.query(f.collection(f.db, C.SONGS), f.where('memberUids', 'array-contains', u.uid));
     libUnsubs.push(f.onSnapshot(q, snap => {
       const list = []; snap.forEach(d => { const x = d.data(); list.push({ id: d.id, content: x.content, tags: tagsOf(x.content), title: x.title, artist: x.artist, key: x.key, ownerUid: x.ownerUid, ownerName: x.ownerName, members: x.members || {}, linkRole: x.linkRole || 'off', rev: x.rev || 0, updatedAt: x.updatedAt }); });
-      list.sort((a, b) => tsMs(b.updatedAt) - tsMs(a.updatedAt)); S.songs = list; S.libLoading = false; S.libErr = ''; paintLists(); if (window.__fl.smartSchedule) window.__fl.smartSchedule();
+      list.sort((a, b) => tsMs(b.updatedAt) - tsMs(a.updatedAt)); S.songs = list; S.libLoading = false; try { localStorage.setItem('ccs_libcache', JSON.stringify(list.slice(0, 40).map(x => ({ t: x.title, a: x.artist, k: x.key })))); localStorage.setItem('ccs_libcache2', JSON.stringify({ uid: u.uid, list: list.slice(0, 80).map(x => ({ id: x.id, t: x.title, a: x.artist, k: x.key, o: x.ownerUid, g: x.tags, u: tsMs(x.updatedAt) })) })); } catch (e) {} S.libErr = ''; paintLists(); if (window.__fl.smartSchedule) window.__fl.smartSchedule();
     }, e => { S.libLoading = false; S.libErr = C.friendlyError(e); paintLists(); }));
     const em = C.cleanEmail(u.email);
     if (em) libUnsubs.push(f.onSnapshot(f.query(f.collection(f.db, 'ccs_invites'), f.where('email', '==', em)), snap => { const l = []; snap.forEach(d => l.push({ id: d.id, ...d.data() })); S.invites = l; paintLists(); }, () => {}));

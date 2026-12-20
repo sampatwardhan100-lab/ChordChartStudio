@@ -39,3 +39,17 @@ html.ccs-dark img,html.ccs-dark video,html.ccs-dark canvas,html.ccs-dark [data-n
 [data-kpt] .text-gray-900{color:var(--kp-qfg)!important}
 [data-kpt] .bg-blue-500,[data-kpt] .bg-blue-600,[data-kpt] .\!bg-blue-600{background:var(--kp-on)!important;color:var(--kp-onfg)!important;border-color:var(--kp-on)!important}
 [data-kpt=light] .text-amber-300{color:#b45309!important}[data-kpt=contrast] .text-amber-300{color:#facc15!important}
+/* Home Screen app on iPhone/iPad: keep the status bar area solid (no content sliding under it, no blurred edge) and clear of the notch in landscape */
+[data-ccs-root]{padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);box-sizing:border-box}
+[data-ccs-root]:not(.gig-mode){background-color:#fff}
+[data-ccs-root]:not(.gig-mode) .ccs-chart-scroll{background-color:#e5e7eb}
+[data-testid=home]{padding-top:env(safe-area-inset-top)}
+[data-testid=home]::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:#f9fafb;z-index:5}
+[data-testid=kp]{padding-left:max(8px,env(safe-area-inset-left))!important;padding-right:max(8px,env(safe-area-inset-right))!important}
+[data-kpt] .kp-plain,[data-kpt] .kp-plain .bg-white{background:#fff!important;color:#111827!important;border-color:#d1d5db!important}
+[data-kpt] .kp-plain .bg-gray-100{background:#f3f4f6!important;color:#111827!important}
+[data-kpt] .kp-plain .bg-gray-900{background:#111827!important;color:#fff!important}
+[data-kpt] .kp-plain .text-gray-900{color:#111827!important}[data-kpt] .kp-plain .text-gray-500{color:#6b7280!important}
+[data-kpt] .kp-plain .bg-amber-400{background:#fbbf24!important;color:#000!important}
+[data-kpt] .kp-plain .bg-blue-50{background:#eff6ff!important}
+.kp-setopen > div > *:not(:first-child):not([data-testid=kp-setpanel]){display:none!important}
