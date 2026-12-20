@@ -172,6 +172,29 @@
       ]] }]
     });
 
+    // next 5: templates for New chart
+    const CCS_TEMPLATES = [
+      ['blank', 'Blank', 'One empty line', 'file'],
+      ['pop', 'Song form', 'Intro, Verse, Pre-chorus, Chorus, Bridge, Outro', 'music'],
+      ['blues', '12-bar blues', 'I7 · IV7 · V7 in the song key', 'guitar'],
+      ['aaba', '32-bar AABA', 'Standard jazz form, 8 bars each', 'book-open'],
+      ['ii-v', 'ii–V–I practice', 'Four keys of ii–V–I', 'rotate'],
+    ];
+    function ccsTemplateSong(kind) {
+      const base = { ...getFreshSong(), id: Date.now(), title: 'Untitled song', artist: '' };
+      let sid = Date.now();
+      const bars = (n, chords) => { const out = []; for (let i = 0; i < n; i++) out.push({ leftBar: '|', rightBar: i === n - 1 ? '|' : '', slots: [chords && chords[i] ? chords[i] : ''] }); return out; };
+      const lines = (n, chords) => { const L = []; for (let i = 0; i < n; i += 4) L.push(bars(Math.min(4, n - i), chords ? chords.slice(i, i + 4) : null)); return L; };
+      const sec = (name, n, chords) => ({ id: ++sid, name, lines: lines(n, chords) });
+      if (kind === 'pop') base.sections = [sec('Intro', 4), sec('Verse', 8), sec('Pre-chorus', 4), sec('Chorus', 8), sec('Bridge', 4), sec('Outro', 4)];
+      else if (kind === 'blues') { base.title = '12-bar blues'; base.sections = [sec('Blues', 12, ['C7', 'C7', 'C7', 'C7', 'F7', 'F7', 'C7', 'C7', 'G7', 'F7', 'C7', 'G7'])]; base.sections[0].lines[2][3].rightBar = ':|'; base.sections[0].lines[0][0].leftBar = '|:'; }
+      else if (kind === 'aaba') base.sections = [sec('A', 8), sec('A', 8), sec('B', 8), sec('A', 8)];
+      else if (kind === 'ii-v') { base.title = 'ii–V–I in four keys'; base.sections = [sec('C', 4, ['Dm7', 'G7', 'Cmaj7', 'Cmaj7']), sec('F', 4, ['Gm7', 'C7', 'Fmaj7', 'Fmaj7']), sec('Bb', 4, ['Cm7', 'F7', 'Bbmaj7', 'Bbmaj7']), sec('Eb', 4, ['Fm7', 'Bb7', 'Ebmaj7', 'Ebmaj7'])]; }
+      else base.sections = [sec('Intro', 4)];
+      if (base.sections[0] && base.sections[0].lines[0] && base.sections[0].lines[0][0]) base.sections[0].lines[0][0].timeSignature = base.timeSignature;
+      return base;
+    }
+
     const getDemoSong = () => ({
       title: 'STAND BY ME (DEMO)', titleSize: 52, artist: 'BEN E. KING', artistSize: 18, sectionTitleSize: 30,
       tempo: '118', timeSignature: '4/4', key: 'A', linesPerPage: 8, barsPerLine: 4, strokes: [],
@@ -973,7 +996,7 @@
               <button onClick={onClose} aria-label="Close menu" className="p-2 -mr-2 text-gray-500 hover:text-black"><i className="fas fa-xmark"></i></button>
             </div>
             <Group title="Song">
-              <Tile icon="file-circle-plus" label="New" onClick={items.newChart} />
+              <Tile icon="house" label="Home" onClick={items.home} />
               <Tile icon="folder-open" label="Open file" onClick={items.openFile} />
               <Tile icon="file-lines" label="Pages" onClick={items.pages} />
               <Tile icon="music" label="Demo" onClick={items.demo} />
@@ -998,6 +1021,7 @@
               <Tile icon="clock-rotate-left" label="History" onClick={items.history} off={!hasCloud} />
             </Group>
             <Group title="App">
+              {items.signIn && <Tile icon="right-to-bracket" label="Sign in" hot onClick={items.signIn} />}
               <Tile icon="table-cells-large" label="All tools" onClick={items.tools} />
               <Tile icon="gear" label="Settings" onClick={items.settings} />
               <Tile icon="chevron-up" label="Hide ribbon" onClick={items.focus} />
@@ -3296,7 +3320,7 @@
       </>);
     }
     // next: bar menu as grouped tiles (ChordCharter style). Bottom sheet on phones, side panel on bigger screens.
-    function CcsBarMenu({ m, bar, hasClip, ops, onClose, lineLen, canJoin }) {
+    function CcsBarMenu({ m, bar, hasClip, ops, onClose, pos: where, lineLen, canJoin, lineCount, hasLineClip, pageBreak }) {
       const [tempo, setTempo] = useState(bar.tempo || ''); const [txt, setTxt] = useState(bar.topText || '');
       useEffect(() => { const k = e => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
       const phone = window.innerWidth < 640;
@@ -3319,7 +3343,7 @@
       return ReactDOM.createPortal(<div data-testid="bar-menu-backdrop" className="no-print" style={{ position: 'fixed', inset: 0, zIndex: 9000, background: 'rgba(0,0,0,.3)' }} onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }} onContextMenu={e => { e.preventDefault(); if (e.target === e.currentTarget) onClose(); }}>
         <div data-testid="bar-menu" role="menu" aria-label="Bar options" className="shadow-2xl border-l border-gray-200 bg-gray-50 text-gray-900 flex flex-col" style={{ position: 'fixed', ...pos }}>
           <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 bg-white" style={phone ? { borderRadius: '18px 18px 0 0' } : undefined}>
-            <div><div className="text-sm font-black">Bar {m.barIdx + 1}</div><div className="text-[11px] text-gray-500 font-semibold">Line {m.lineIdx + 1}{bar.slots && bar.slots.filter(Boolean).length ? ' · ' + bar.slots.filter(Boolean).join('  ') : ''}</div></div>
+            <div><div className="text-sm font-black">Bar {where ? where.bar : m.barIdx + 1}</div><div className="text-[11px] text-gray-500 font-semibold">{where && where.name ? where.name + ' · ' : ''}Line {where ? where.line : m.lineIdx + 1}{bar.slots && bar.slots.filter(Boolean).length ? ' · ' + bar.slots.filter(Boolean).join('  ') : ''}</div></div>
             <button aria-label="Close" data-testid="bm-close" onClick={onClose} className="w-9 h-9 rounded-full hover:bg-gray-100 text-gray-500"><i className="fas fa-xmark"></i></button>
           </div>
           <div className="overflow-y-auto p-3 space-y-4">
@@ -3358,6 +3382,16 @@
               </div></div>
             <div><div className={lab}>Text above the bar</div>
               <div className="flex gap-1.5"><input data-testid="bm-text" value={txt} onChange={e => setTxt(e.target.value.slice(0, 40))} onKeyDown={e => { if (e.key === 'Enter') ops.patch({ topText: txt.trim() }); }} onBlur={() => { if (txt.trim() !== top) ops.patch({ topText: txt.trim() }); }} placeholder="e.g. Vamp, Solo, Band out" className="flex-1 border border-gray-300 rounded-md px-2 py-1 font-semibold bg-white" style={{ fontSize: 16 }} /></div></div>
+            <div><div className={lab}>Whole line</div><div className="grid grid-cols-4 gap-1.5">
+              {tile('l-up', false, ic('arrow-up'), 'Move line up', close(ops.lineUp), m.lineIdx === 0)}
+              {tile('l-down', false, ic('arrow-down'), 'Move line down', close(ops.lineDown), m.lineIdx >= (lineCount || 1) - 1)}
+              {tile('l-copy', false, ic('copy'), 'Copy line', close(ops.lineCopy))}
+              {tile('l-cut', false, ic('scissors'), 'Cut line', close(ops.lineCut))}
+              {tile('l-paste', false, ic('paste'), 'Paste line below', close(ops.linePaste), !hasLineClip)}
+              {tile('l-addbar', false, ic('plus'), 'Add a bar at the end', close(ops.lineAddBar))}
+              {tile('l-break', !!pageBreak, ic('file-circle-plus'), pageBreak ? 'Page break above (on)' : 'New page here', close(ops.lineBreak), m.lineIdx === 0)}
+              {tile('l-del', false, ic('trash'), 'Delete line', close(ops.lineDel), false, 'text-red-600')}
+            </div></div>
             <div><div className={lab}>Edit</div><div className="grid grid-cols-4 gap-1.5">
               {tile('copy', false, ic('copy'), 'Copy', close(ops.copy))}
               {tile('cut', false, ic('scissors'), 'Cut', close(ops.cut))}
@@ -3451,7 +3485,7 @@
       const [open, setOpen] = useState(false); const [i, setI] = useState(0);
       useEffect(() => {
         let seen = false; try { seen = localStorage.getItem('ccs_tour_done') === '1'; } catch (e) {}
-        let t = null; if (!seen) t = setTimeout(() => { setI(0); setOpen(true); }, 900);
+        let t = null; // next 5: the tour opens only from Settings or Tools; short tips appear where they apply instead
         const h = () => { setI(0); setOpen(true); }; window.addEventListener('ccs-tour', h);
         return () => { if (t) clearTimeout(t); window.removeEventListener('ccs-tour', h); };
       }, []);
@@ -3501,9 +3535,16 @@
       }))));
       return out.slice(0, 24);
     }
-    function CcsKeypad({ song, info, history, onClearHistory, fmt, onRoot, onSet, onNextSlot, onPrevSlot, onNextBar, onSplit, onMod, onClose, autoJump, onAutoJump, pending, countdown, onJumpNow, onStay, onAfterEdit }) {
+    function CcsKeypad({ song, info, history, onClearHistory, onRemoveHistory, fmt, onRoot, onSet, onNextSlot, onPrevSlot, onNextBar, onSplit, onMod, onClose, autoJump, onAutoJump, pending, countdown, onJumpNow, onStay, onAfterEdit }) {
       const [more, setMoreS] = useState(() => { try { return localStorage.getItem('ccs_kp_more') !== '0'; } catch (e) { return true; } }); const setMore = f => setMoreS(prev => { const n = typeof f === 'function' ? f(prev) : f; try { localStorage.setItem('ccs_kp_more', n ? '1' : '0'); } catch (e) {} return n; }); const [slash, setSlash] = useState(false);
       const chipRef = useRef(null);
+      const [size, setSizeS] = useState(() => { try { return localStorage.getItem('ccs_kp_size') === 'compact' ? 'compact' : 'full'; } catch (e) { return 'full'; } });
+      const setSize = v => { setSizeS(v); try { localStorage.setItem('ccs_kp_size', v); } catch (e) {} };
+      const landQ = () => typeof window !== 'undefined' && window.innerWidth > window.innerHeight && window.innerHeight < 560;
+      const [land, setLand] = useState(landQ); useEffect(() => { const f = () => setLand(landQ()); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
+      const lp = useRef(null);
+      const chipDown = c => { lp.current = { c, fired: false, t: setTimeout(() => { lp.current && (lp.current.fired = true); if (onRemoveHistory) onRemoveHistory(c); }, 550) }; };
+      const chipUp = () => { if (lp.current) clearTimeout(lp.current.t); };
       const bar = info ? (((song.sections.find(x => x.id === info.secId) || {}).lines || [])[info.lineIdx] || [])[info.barIdx] : null;
       const cur = bar ? (bar.slots[info.slotIdx || 0] || '') : '';
       const p = ccsKpParse(cur); const chips = history || [];
@@ -3516,9 +3557,10 @@
       const qual = q => { if (!p) return; set(ccsKpJoin({ ...p, q: p.q === q ? '' : q })); };
       const ext = e => { if (!p) return; set(ccsKpJoin({ ...p, q: ccsKpExt(p.q, e) })); };
       const back = () => { if (!cur) { onPrevSlot(); return; } if (p && p.mods) { set(ccsKpJoin({ ...p, mods: '' })); return; } if (p && p.bass) { set(ccsKpJoin({ ...p, bass: '' })); return; } if (p && p.q) { set(p.root); return; } set(''); };
-      const k = 'h-11 rounded-lg font-black active:scale-95 transition-transform select-none';
-      const kRoot = k + ' bg-gray-800 text-white text-lg hover:bg-gray-700';
-      const kQ = k + ' bg-white border border-gray-300 text-gray-900 text-sm hover:bg-gray-100';
+      const k = 'h-11 md:h-14 rounded-lg font-black active:scale-95 transition-transform select-none';
+      const kRoot = k + ' bg-gray-800 text-white text-lg md:text-2xl hover:bg-gray-700';
+      const kQ = k + ' bg-white border border-gray-300 text-gray-900 text-sm md:text-lg hover:bg-gray-100';
+      const compact = size === 'compact' || land;
       const kOn = ' !bg-blue-600 !text-white !border-blue-600';
       const QUALS = ['m', 'maj7', 'm7', '7', 'dim', 'aug', 'sus4'];
       const EXTS = ['6', '9', '11', '13', 'add9'];
@@ -3528,26 +3570,39 @@
       if (info) { let lineNo = 0, barNo = 0, secName = ''; for (const sc of song.sections) { if (sc.id === info.secId) { secName = sc.name || ''; for (let l = 0; l < info.lineIdx; l++) barNo += (sc.lines[l] || []).length; lineNo += info.lineIdx; break; } lineNo += sc.lines.length; sc.lines.forEach(l => { barNo += l.length; }); }
         where = (secName ? secName + ' · ' : '') + 'Line ' + (lineNo + 1) + ' · Bar ' + (barNo + info.barIdx + 1) + (bar && bar.slots.length > 1 ? ' · chord ' + ((info.slotIdx || 0) + 1) + '/' + bar.slots.length : ''); }
       return <div data-testid="kp" className="no-print fixed bottom-0 left-0 right-0 z-50 bg-gray-900 text-white shadow-[0_-8px_24px_rgba(0,0,0,.35)] px-2 pt-1.5" style={{ paddingBottom: 'calc(8px + env(safe-area-inset-bottom))' }} onPointerDown={e => e.preventDefault()}>
-        <div className="max-w-3xl mx-auto flex flex-col gap-1.5">
+        <div className={(land ? 'max-w-5xl' : 'max-w-3xl md:max-w-4xl') + ' mx-auto flex flex-col gap-1.5'}>
           <div className="flex items-center gap-2 text-[11px] text-gray-300 min-h-[22px]">
             <span className="font-bold truncate">{where}</span>
             {cur ? <span data-testid="kp-cur" className="px-2 py-0.5 rounded bg-white text-black font-black text-xs">{fmt ? fmt(cur) : cur}</span> : null}
             <span className="flex-1"></span>
             {autoJump && pending && <span className="flex items-center gap-1 text-amber-300 font-bold"><i className="fas fa-stopwatch"></i>{countdown}s<button onClick={onJumpNow} className="px-1.5 rounded bg-blue-600 text-white">Jump</button><button onClick={onStay} className="px-1.5 rounded bg-gray-700">Stay</button></span>}
             <button data-testid="kp-autojump" onClick={onAutoJump} title="Auto jump to the next bar after a short pause" className={'px-1.5 py-0.5 rounded font-black ' + (autoJump ? 'bg-amber-400 text-black' : 'bg-gray-700 text-gray-300')}><i className={'fas ' + (autoJump ? 'fa-bolt' : 'fa-pause')}></i> Auto</button>
+            {!land && <button data-testid="kp-size" onClick={() => setSize(compact ? 'full' : 'compact')} title={compact ? 'Show the full keypad' : 'Make the keypad smaller'} className="px-1.5 py-0.5 rounded font-black bg-gray-700 text-gray-200"><i className={'fas ' + (compact ? 'fa-up-right-and-down-left-from-center' : 'fa-down-left-and-up-right-to-center')}></i> {compact ? 'Full' : 'Compact'}</button>}
             <button data-testid="kp-close" onClick={onClose} aria-label="Hide keypad" className="px-1.5 text-gray-300 hover:text-white"><i className="fas fa-xmark"></i></button>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="relative flex items-center gap-1">
             <div ref={chipRef} data-testid="kp-chips" className="flex-1 flex gap-1 overflow-x-auto no-scrollbar pb-0.5 min-h-[36px] items-center">
-              {chips.length ? chips.map(c => <button key={c} onClick={() => { onSet(c); onNextSlot(); }} className="shrink-0 h-9 px-2.5 rounded-lg bg-gray-700 hover:bg-gray-600 text-white font-black text-sm" title={'Insert ' + c + ' and move on'}>{fmt ? fmt(c) : c}</button>) : <span className="text-[11px] text-gray-400 px-1">Chords you enter show up here for one-tap reuse.</span>}
+              {chips.length ? chips.map(c => <button key={c} onPointerDown={() => chipDown(c)} onPointerUp={chipUp} onPointerLeave={chipUp} onContextMenu={e => e.preventDefault()} onClick={() => { if (lp.current && lp.current.fired) { lp.current = null; return; } onSet(c); onNextSlot(); }} className="shrink-0 h-9 px-2.5 rounded-lg bg-gray-700 hover:bg-gray-600 text-white font-black text-sm" title={'Tap to insert ' + c + ', hold to remove it from history'}>{fmt ? fmt(c) : c}</button>) : <span className="text-[11px] text-gray-400 px-1">Chords you enter show up here for one-tap reuse.</span>}
             </div>
             {chips.length > 0 && <button data-testid="kp-hist-clear" onClick={onClearHistory} className="shrink-0 h-9 px-2 rounded-lg bg-gray-800 border border-gray-600 text-gray-300 hover:text-white text-[11px] font-bold" title="Clear chord history"><i className="fas fa-eraser mr-1"></i>Clear</button>}
           </div>
+          {chips.length > 2 && <CcsTip id="kphold" inline text="Tip: hold a chord in the row above to remove it from history" />}
+          <div className={land ? 'grid grid-cols-2 gap-2 items-start' : 'flex flex-col gap-1.5'}>
+          <div className="flex flex-col gap-1.5">
           <div className="grid grid-cols-9 gap-1">
             {['A', 'B', 'C', 'D', 'E', 'F', 'G'].map(r => <button key={r} data-testid={'kp-root-' + r} onClick={() => root(r)} className={kRoot + ((slash ? p && p.bass && p.bass[0] === r : p && p.root[0] === r) ? ' ring-2 ring-blue-400' : '')}>{r}</button>)}
             <button data-testid="kp-sharp" disabled={!p} onClick={() => acc('#')} className={kRoot + ' disabled:opacity-30' + (p && p.root[1] === '#' ? kOn : '')}>♯</button>
             <button data-testid="kp-flat" disabled={!p} onClick={() => acc('b')} className={kRoot + ' disabled:opacity-30' + (p && p.root[1] === 'b' ? kOn : '')}>♭</button>
           </div>
+          </div>
+          <div className="flex flex-col gap-1.5">
+          {compact && <div data-testid="kp-strip" className={'flex gap-1 overflow-x-auto no-scrollbar' + (p ? '' : ' opacity-40 pointer-events-none')}>
+            {QUALS.concat(EXTS).map(q => <button key={q} data-testid={'kp-s-' + q} onClick={() => (EXTS.includes(q) ? ext(q) : qual(q))} className={kQ + ' !h-10 shrink-0 px-3' + (p && p.q === q ? kOn : '')}>{q}</button>)}
+            <button onClick={() => setSlash(v => !v)} className={kQ + ' !h-10 shrink-0 px-3' + (slash ? kOn : '')}>{slash ? '/ bass…' : '/'}</button>
+            {MORE.map(q => <button key={q} onClick={() => qual(q)} className={kQ + ' !h-10 shrink-0 px-3 text-xs' + (p && p.q === q ? kOn : '')}>{q}</button>)}
+            {[['_H', 'Hold'], ['_S', 'Stop'], ['.', 'Dot'], ['_T', 'Tie']].map(([m, l]) => <button key={m} onClick={() => onMod(m)} className={kQ + ' !h-10 shrink-0 px-3 text-xs' + (p && p.mods.includes(m) ? kOn : '')}>{l}</button>)}
+          </div>}
+          {!compact && <>
           {<div className={'grid grid-cols-8 gap-1' + (p ? '' : ' opacity-40 pointer-events-none')}>
             {QUALS.map(q => <button key={q} data-testid={'kp-q-' + q} onClick={() => qual(q)} className={kQ + (p && p.q === q ? kOn : '')}>{q}</button>)}
             <button data-testid="kp-more" onClick={() => setMore(v => !v)} className={kQ + ' pointer-events-auto' + (more ? kOn : '')}>{more ? 'Less' : 'More ›'}</button>
@@ -3563,6 +3618,9 @@
               {p && p.bass ? <><button onClick={() => accBass('#')} className={kQ + ' !h-9 text-xs'}>bass ♯</button><button onClick={() => accBass('b')} className={kQ + ' !h-9 text-xs'}>bass ♭</button></> : null}
             </div>
           </div>}
+          </>}
+          </div>
+          </div>
           <div className="grid grid-cols-6 gap-1">
             <button data-testid="kp-back" onClick={back} className={k + ' bg-gray-700 hover:bg-gray-600'} aria-label="Backspace"><i className="fas fa-delete-left"></i></button>
             <button data-testid="kp-prev" onClick={onPrevSlot} className={k + ' bg-gray-700 hover:bg-gray-600'} aria-label="Previous chord"><i className="fas fa-arrow-left"></i></button>
@@ -3582,6 +3640,40 @@
       const Card = ({ id, icon, title, children }) => <section id={'set-' + id} data-set={id} className="bg-white rounded-xl border border-gray-200 px-3.5 py-1 scroll-mt-16"><h4 className="flex items-center gap-2 text-[11px] font-black uppercase tracking-widest text-gray-500 pt-2.5 pb-1"><i className={'fas fa-' + icon + ' text-gray-400'}></i>{title}</h4>{children}</section>;
       return { Row, Seg, Num, Sel, Tog, Card };
     })();
+    // next 5: shrink a chord that does not fit its slot (busy bars, long chords)
+    function CcsFit({ children }) {
+      const ref = useRef(null); const kRef = useRef(1); const [k, setK] = useState(1);
+      React.useLayoutEffect(() => {
+        const el = ref.current; if (!el) return; const box = el.parentElement;
+        const fit = () => { const row = el.querySelector('.z-10') || el.firstElementChild; if (!row || !box) return; const avail = box.clientWidth - 18, need = row.scrollWidth; const nk = need > avail && avail > 20 ? Math.max(0.5, avail / need) : 1; if (Math.abs(nk - kRef.current) > 0.02) { kRef.current = nk; setK(nk); } };
+        fit(); let ro = null; if (window.ResizeObserver) { ro = new ResizeObserver(fit); ro.observe(box); } return () => { if (ro) ro.disconnect(); };
+      });
+      return <div ref={ref} className="h-full w-full" style={k < 1 ? { transform: `scale(${k})`, transformOrigin: 'left center', width: (100 / k) + '%' } : undefined}>{children}</div>;
+    }
+    // next 5: Gig mode info strip
+    function CcsGigInfo({ dark, title, next, page, pages }) {
+      const [now, setNow] = useState(() => Date.now()); const start = useRef(Date.now());
+      useEffect(() => { start.current = Date.now(); }, [title]);
+      useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+      const el = Math.max(0, Math.floor((now - start.current) / 1000)), mm = Math.floor(el / 60), ss = String(el % 60).padStart(2, '0');
+      const clock = new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return <div data-testid="gig-info" className={'no-print fixed top-2 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-3 py-1 rounded-full text-[12px] font-bold pointer-events-none ' + (dark ? 'bg-white/10 text-gray-200' : 'bg-black/5 text-gray-700')}>
+        <span><i className="far fa-clock mr-1"></i>{clock}</span><span title="Time on this song"><i className="fas fa-stopwatch mr-1"></i>{mm}:{ss}</span>{pages > 1 && <span>{page}/{pages}</span>}{next && <span className="max-w-[12rem] truncate">Next: {next}</span>}
+      </div>;
+    }
+    // next 5: one-time tips shown in place
+    const ccsTipSeen = id => { try { return localStorage.getItem('ccs_tip_' + id) === '1'; } catch (e) { return true; } };
+    const ccsTipDone = id => { try { localStorage.setItem('ccs_tip_' + id, '1'); } catch (e) {} };
+    function CcsTip({ id, text, className, arrow = 'down', onDone, zoom, inline, side = 'left' }) {
+      const [show, setShow] = useState(() => !ccsTipSeen(id));
+      if (!show) return null;
+      const close = e => { if (e) { e.stopPropagation(); e.preventDefault(); } ccsTipDone(id); setShow(false); if (onDone) onDone(); };
+      if (inline) return <div data-tip={id} className={'no-print flex items-center gap-2 text-[11px] text-amber-200 ' + (className || '')} onPointerDown={close}><i className="fas fa-lightbulb"></i>{text}<button className="ml-auto text-gray-400 font-bold">Got it</button></div>;
+      return <div data-tip={id} className={'no-print absolute z-50 ' + (className || '')} style={zoom && zoom !== 1 ? { transform: `scale(${zoom})`, transformOrigin: side + ' ' + (arrow === 'down' ? 'bottom' : 'top') } : undefined} onPointerDown={close}>
+        <div className="relative bg-gray-900 text-white text-[12px] font-bold rounded-xl px-3 py-2 shadow-xl whitespace-nowrap flex items-center gap-2">{text}<span className="text-gray-400 text-[10px] font-semibold">Got it</span>
+          <span className={'absolute w-3 h-3 bg-gray-900 rotate-45 ' + (arrow === 'down' ? '-bottom-1.5 ' + (side === 'right' ? 'right-3' : 'left-5') : arrow === 'up' ? '-top-1.5 left-5' : '-right-1.5 top-1/2 -translate-y-1/2')}></span></div>
+      </div>;
+    }
     // next: chord text presets (px at 1-2 chords per bar, 8 lines a page). pos: 'low' | 'line' | 'raised'
     const CCS_CTEXT_PRESETS = {
       classic: { root: 30, acc: 30, tension: 14, number: 18, bass: 24, accPos: 'line', tenPos: 'line', numPos: 'raised' },
@@ -4287,7 +4379,10 @@
       const splitLineAt = (secId, lineIdx, barIdx) => { if (barIdx < 1) return; setSong(prev => ({ ...prev, sections: prev.sections.map(sc => { if (sc.id !== secId) return sc; const lines = [...sc.lines]; const line = lines[lineIdx]; const a = line.slice(0, barIdx).map(b => ({ ...b })), b = line.slice(barIdx).map(x => ({ ...x })); const la = a[a.length - 1]; if (!la.rightBar) la.rightBar = '|'; if (!b[0].leftBar) b[0].leftBar = '|'; lines.splice(lineIdx, 1, a, b); return { ...sc, lines }; }) })); setActiveBarInfo({ secId, lineIdx: lineIdx + 1, barIdx: 0, slotIdx: 0 }); };
       const joinLineUp = (secId, lineIdx) => { if (lineIdx < 1) return; let at = 0; setSong(prev => ({ ...prev, sections: prev.sections.map(sc => { if (sc.id !== secId) return sc; const lines = [...sc.lines]; const up = lines[lineIdx - 1].map(b => ({ ...b })); at = up.length; const lu = up[up.length - 1]; if (lu.rightBar === '|') delete lu.rightBar; lines.splice(lineIdx - 1, 2, up.concat(lines[lineIdx])); return { ...sc, lines }; }) })); setActiveBarInfo(null); };
       const deleteBarAt = (secId, lineIdx, barIdx) => setSong(prev => ({ ...prev, sections: prev.sections.map(sc => { if (sc.id !== secId) return sc; let lines = [...sc.lines]; if (lines[lineIdx].length > 1) { const line = [...lines[lineIdx]]; line.splice(barIdx, 1); lines[lineIdx] = line; } else if (lines.length > 1) lines.splice(lineIdx, 1); else lines[lineIdx] = [{ leftBar: '|', rightBar: '', slots: [''] }]; return { ...sc, lines }; }) }));
-      const [showTools, setShowTools] = useState(() => typeof window !== 'undefined' ? window.innerWidth >= 1024 : true);
+      // next 5: the bars & meter sidebar is off unless turned on in Settings (everything in it is also in the keypad and the bar menu)
+      const [showTools, setShowToolsS] = useState(() => { try { return localStorage.getItem('ccs_sidebar') === '1'; } catch (e) { return false; } });
+      const sidebarPref = useRef(showTools); const setShowTools = v => setShowToolsS(prev => { const n = typeof v === 'function' ? v(prev) : v; return n; });
+      const setSidebarPref = v => { sidebarPref.current = v; try { localStorage.setItem('ccs_sidebar', v ? '1' : '0'); } catch (e) {} setShowToolsS(v); };
       const [showSettings, setShowSettings] = useState(false);
       const [showAbout, setShowAbout] = useState(false);
       const [showPagesModal, setShowPagesModal] = useState(false);
@@ -4337,6 +4432,12 @@
       // next: chord text sizes in px (for 1-2 chords per bar at 8 lines a page; busier bars scale down from these)
       const [ctext, setCtextS] = useState(() => { let v = null; try { v = JSON.parse(localStorage.getItem('ccs_ctext') || 'null'); } catch (e) {} if (!v) { let k = 1; try { const o = parseFloat(localStorage.getItem('ccs_csize')); if (o >= 0.7 && o <= 1.5) k = o; } catch (e) {} v = { ...CCS_CTEXT_PRESETS.classic, root: Math.round(30 * k) }; } return { ...CCS_CTEXT_PRESETS.classic, ...v }; });
       const setCtext = patch => setCtextS(prev => { const n = typeof patch === 'function' ? patch(prev) : { ...prev, ...patch }; try { localStorage.setItem('ccs_ctext', JSON.stringify(n)); } catch (e) {} return n; });
+      // next 5: dark editor (Settings > App). Gig mode keeps its own light/dark switch.
+      const [uiTheme, setUiThemeS] = useState(() => { try { const v = localStorage.getItem('ccs_ui_theme'); return v === 'dark' || v === 'light' ? v : 'auto'; } catch (e) { return 'auto'; } });
+      const setUiTheme = v => { setUiThemeS(v); try { localStorage.setItem('ccs_ui_theme', v); } catch (e) {} };
+      const [sysDark, setSysDark] = useState(() => !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches));
+      useEffect(() => { if (!window.matchMedia) return; const mq = window.matchMedia('(prefers-color-scheme: dark)'); const f = () => setSysDark(mq.matches); if (mq.addEventListener) mq.addEventListener('change', f); else if (mq.addListener) mq.addListener(f); return () => { if (mq.removeEventListener) mq.removeEventListener('change', f); }; }, []);
+      const darkUi = (uiTheme === 'dark' || (uiTheme === 'auto' && sysDark));
       const [sheetFont, setSheetFontS] = useState(() => { try { const v = localStorage.getItem('ccs_font'); return CCS_FONTS[v] ? v : 'auto'; } catch (e) { return 'auto'; } });
       const setSheetFont = v => { setSheetFontS(v); try { localStorage.setItem('ccs_font', v); } catch (e) {} const f = CCS_FONTS[v]; if (f && f.load && document.fonts) document.fonts.load('30px ' + f.load).catch(() => {}); };
       const [secPal, setSecPalS] = useState(() => { try { return { ...CCS_SEC_DEFAULT, ...(JSON.parse(localStorage.getItem('ccs_secpal') || '{}')) }; } catch (e) { return { ...CCS_SEC_DEFAULT }; } });
@@ -4377,10 +4478,13 @@
       // Toast Notification State
       const [toastMessage, setToastMessage] = useState(null);
       const toastTimerRef = useRef(null);
+      // next 5: quieter messages. Routine confirmations (the screen already shows the change) are skipped; short ones go faster.
+      const CCS_QUIET = /^(Created next line|Bar (copied|cut|pasted)|Line (copied|cut|pasted)|Pencil Draw (ON|OFF)|Handwriting to Typing ON|MIDI Chord:|Auto Jump delay|New page added|Chord history cleared)/;
       const showToast = useCallback((msg) => {
+        if (CCS_QUIET.test(String(msg || ''))) return;
         if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
         setToastMessage(msg);
-        toastTimerRef.current = setTimeout(() => setToastMessage(null), 2500);
+        toastTimerRef.current = setTimeout(() => setToastMessage(null), String(msg || '').length > 50 ? 3500 : 2000);
       }, []);
 
       const changeKeypadAutoJumpDelay = useCallback((sec) => {
@@ -4415,7 +4519,8 @@
       };
       const [showSetlistModal, setShowSetlistModal] = useState(false);
       const [showImportModal, setShowImportModal] = useState(false);
-      const [showMore, setShowMore] = useState(false); const [pdfState, setPdfState] = useState(null); const [pdfChoice, setPdfChoice] = useState(null); const [pdfLibOpen, setPdfLibOpen] = useState(false); const [pdfView, setPdfView] = useState(null); const [bulk, setBulk] = useState(null); const [pdfRef, setPdfRef] = useState(null);
+      const [showMore, setShowMore] = useState(false); const [showSongInfo, setShowSongInfo] = useState(false);
+      const [showHome, setShowHome] = useState(() => { try { if (ccsViewSnap || new URLSearchParams(window.location.search).get('song') || sessionStorage.getItem('ccs_home_seen')) return false; const d = ccsLoadDraft(); return !d || ccsIsPristine(d); } catch (e) { return false; } }); const [pdfState, setPdfState] = useState(null); const [pdfChoice, setPdfChoice] = useState(null); const [pdfLibOpen, setPdfLibOpen] = useState(false); const [pdfView, setPdfView] = useState(null); const [bulk, setBulk] = useState(null); const [pdfRef, setPdfRef] = useState(null);
       const [importText, setImportText] = useState("");
       
       // Clipboard State for Bars and Lines
@@ -4639,7 +4744,12 @@
         setSongState({ past: [], present: { ...getFreshSong(), id: Date.now() }, future: [] });
         showToast('New chart. The previous one is kept in your library.');
       };
-      const resetSheet = () => { newSong(); };
+      const resetSheet = () => { setShowHome(true); };
+      const newFromTemplate = async (kind) => {
+        try { if (cloudIdRef.current) await cloud.flushNow(); else stashCurrent(); } catch (e) {}
+        setCloudId(null); setActiveBarInfo(null); setEditingBarProps(null); setShowSetlistModal(false); setShowHome(false);
+        setSongState({ past: [], present: ensureIds(ccsTemplateSong(kind)), future: [] });
+      };
       const loadDemoAsNew = async () => {
         try { if (cloudIdRef.current) await cloud.flushNow(); else stashCurrent(); } catch (e) {}
         setCloudId(null); setActiveBarInfo(null); setEditingBarProps(null);
@@ -4654,7 +4764,7 @@
       };
       // next: one list of actions for the Tools window and the phone menu
       const toolActs = {
-        newChart: () => resetSheet(), openFile: () => fileInputRef.current && fileInputRef.current.click(),
+        home: () => setShowHome(true), newChart: () => setShowHome(true), openFile: () => fileInputRef.current && fileInputRef.current.click(),
         save: () => saveToCloud(), backup: () => saveJSON(),
         demo: () => setDialog({ type: 'confirm', message: "Load the demo song? Your current chart stays safe in your library.", onConfirm: () => { loadDemoAsNew(); } }),
         importText: () => setShowImportModal(true), bulk: () => setBulk({ entries: [] }), audio: () => setAudioOpen(true), pages: () => setShowPagesModal(true),
@@ -4666,6 +4776,7 @@
         pencil: () => { setStylusMode(true); setFreehandMode(true); showToast("Pencil Draw ON"); },
         handwriting: () => { setStylusMode(true); setFreehandMode(false); showToast("Handwriting to Typing ON"); },
         clearDraw: () => { if (confirm('Clear all handwritten notes?')) { setSong(p => ({ ...p, strokes: [] })); showToast("Handwritten notes cleared"); } },
+        signIn: !user && ccs.auth && ccs.auth.leaveGuest ? () => ccs.auth.leaveGuest() : null,
         tools: () => setShowAllToolsModal(true), focus: () => setFocusMode(f => !f), settings: () => setShowSettings(true), about: () => setShowAbout(true), tour: () => ccsOpenTour(),
       };
       // next: leave a shared view link, or turn it into your own editable copy
@@ -5461,6 +5572,17 @@
         }));
       }, [setSong, isReadOnly]);
 
+      // next 5: keep the bar you are typing in visible above the keypad
+      useEffect(() => {
+        if (!showChordKeyboard || !activeBarInfo) return;
+        const t = setTimeout(() => {
+          const { secId, lineIdx, barIdx, slotIdx = 0 } = activeBarInfo; const el = document.getElementById(`input-${secId}-${lineIdx}-${barIdx}-${slotIdx}`); const kp = document.querySelector('[data-testid=kp]'); if (!el || !kp) return;
+          const r = el.getBoundingClientRect(), limit = window.innerHeight - kp.offsetHeight - 16, top = 70; let sc = el.parentElement; while (sc && !(sc.scrollHeight > sc.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement; if (!sc) return;
+          if (r.bottom > limit) sc.scrollBy({ top: r.bottom - limit + 8, behavior: 'smooth' }); else if (r.top < top) sc.scrollBy({ top: r.top - top - 8, behavior: 'smooth' });
+        }, 60);
+        return () => clearTimeout(t);
+      }, [activeBarInfo, showChordKeyboard]);
+      useEffect(() => { const on = darkUi && !isGigMode && !isExporting; document.documentElement.classList.toggle('ccs-dark', on); return () => document.documentElement.classList.remove('ccs-dark'); }, [darkUi, isGigMode, isExporting]);
       // next: keypad chord history. Starts with the song's chords; a chord joins at the right end when you leave its slot.
       const kpSongKey = cloudId || (song.id != null ? String(song.id) : 'draft');
       useEffect(() => { setKpHist(ccsSongChords(songRef.current)); }, [kpSongKey]);
@@ -6257,30 +6379,22 @@
                   {bar.timeSignature && <div onClick={(e) => { if(!isGigMode){ e.stopPropagation(); setEditingBarProps({ secId: section.id, lineIdx, barIdx, data: bar }); } }} className={`absolute -left-6 md:-left-8 top-1/2 -translate-y-1/2 flex flex-col items-center justify-center z-20 font-serif font-black text-xl md:text-2xl leading-[0.8] cursor-pointer hover:scale-110 transition-transform select-none ${isGigMode ? (gigTheme === 'dark' ? 'text-white bg-black' : 'text-black bg-white') : 'text-black bg-white'} px-0.5 rounded shadow-sm hover:shadow-md`}><span>{bar.timeSignature.split('/')[0] || ''}</span><span>{bar.timeSignature.split('/')[1] || ''}</span></div>}
                   {startingBarNumber && sheetLook !== 'book' && (barNums === 'all' || (barNums === 'line' && barIdx === 0)) && <div data-testid="bar-num" className={`absolute -bottom-4 left-0 text-[10px] font-bold ${isGigMode ? (gigTheme === 'dark' ? 'text-gray-600' : 'text-gray-400') : 'text-gray-400'} z-10 pointer-events-none select-none ${(stylusMode && !freehandMode) ? 'ml-2' : ''}`}>{startingBarNumber + barIdx}</div>}
                   
-                  {/* Floating Action Bar for Active Bar */}
-                  {isBarActive && !isGigMode && (!stylusMode || !freehandMode) && (
-                    <div className={`no-print ccs-bartools absolute -top-7 ${barIdx === 0 ? 'left-0' : (barIdx === line.length - 1 && line.length > 1) ? 'right-0' : 'left-1/2 -translate-x-1/2'} bg-black text-white px-2 py-0.5 rounded shadow-lg flex items-center gap-1 z-30 text-[10px] uppercase font-bold tracking-wider pointer-events-auto`}>
-                      <span className="text-gray-300 mr-1">Bar</span>
-                      <button onClick={(e) => { e.stopPropagation(); moveBar(section.id, lineIdx, barIdx, -1); }} disabled={barIdx === 0} className="hover:text-blue-400 p-0.5 disabled:opacity-30" title="Move Bar Left"><Icons.ArrowLeft size={10} /></button>
-                      <button onClick={(e) => { e.stopPropagation(); moveBar(section.id, lineIdx, barIdx, 1); }} disabled={barIdx === line.length - 1} className="hover:text-blue-400 p-0.5 disabled:opacity-30" title="Move Bar Right"><Icons.ArrowRight size={10} /></button>
-                      <div className="w-px h-2.5 bg-gray-600 mx-0.5"></div>
-                      <button onClick={(e) => { e.stopPropagation(); copyBar(section.id, lineIdx, barIdx); }} className="hover:text-blue-400 p-0.5" title="Copy Bar"><Icons.Copy size={10} /></button>
-                      <button onClick={(e) => { e.stopPropagation(); cutBar(section.id, lineIdx, barIdx); }} className="hover:text-red-400 p-0.5" title="Cut Bar"><Icons.Scissors size={10} /></button>
-                      {barClipboard && <button onClick={(e) => { e.stopPropagation(); pasteBar(section.id, lineIdx, barIdx, 'replace'); }} className="hover:text-green-400 p-0.5" title="Paste Bar Over"><Icons.Paste size={10} /></button>}
-                      <div className="w-px h-2.5 bg-gray-600 mx-0.5"></div>
-                      <button data-testid="bar-more" onClick={(e) => { e.stopPropagation(); openBarMenu(e.clientX, e.clientY, section.id, lineIdx, barIdx); }} className="hover:text-yellow-400 px-1.5 py-0.5 -my-0.5 bg-blue-600 rounded-full" title="Bar options"><i className="fas fa-ellipsis"></i></button>
-                    </div>
+                  {!isGigMode && !isReadOnly && !isExporting && !activeBarInfo && section === song.sections[0] && lineIdx === 0 && barIdx === 0 && !song.sections.some(sc => sc.lines.some(l => l.some(b => b.slots.some(Boolean)))) && <CcsTip id="tapbar" text="Tap a bar to add chords" className="bottom-full mb-2 left-2" zoom={scale ? Math.min(2.2, 1 / scale) : 1} />}
+                  {isBarActive && !isGigMode && !isReadOnly && !isExporting && (!stylusMode || !freehandMode) && <CcsTip id="barmenu" text="••• repeats, endings & more" arrow="down" className="bottom-full mb-6 right-0" side="right" zoom={scale ? Math.min(2.2, 1 / scale) : 1} />}
+                  {/* next 5: one way into bar editing: tap = keypad, ••• = bar menu */}
+                  {isBarActive && !isGigMode && !isReadOnly && (!stylusMode || !freehandMode) && (
+                    <button data-testid="bar-more" onPointerDown={e => e.preventDefault()} onClick={(e) => { e.stopPropagation(); openBarMenu(e.clientX, e.clientY, section.id, lineIdx, barIdx); }} className="no-print absolute -top-3 -right-3 z-40 w-8 h-8 rounded-full bg-blue-600 text-white shadow-lg flex items-center justify-center hover:bg-blue-700" title="Bar options" aria-label="Bar options"><i className="fas fa-ellipsis"></i></button>
                   )}
 
                   <div className="flex w-full h-full gap-1">
                     {bar.slots.map((slot, slotIdx) => {
-                      const placeholderText = isExporting || isGigMode ? "" : ((stylusMode && !freehandMode) ? "Write..." : (bar.slots.length === 1 ? 'W' : bar.slots.length === 2 ? 'H' : bar.slots.length === 4 ? 'Q' : 'E'));
+                      const placeholderText = isExporting || isGigMode ? "" : ((stylusMode && !freehandMode) ? "Write..." : !isBarActive ? (slotIdx === 0 ? '·' : '') : '');
                       const isSlotActive = isBarActive && activeBarInfo?.slotIdx === slotIdx;
 
                       return (
                         <div key={slotIdx} className={`flex-1 relative h-full flex items-center group/slot border-r border-transparent hover:border-gray-200 ${(stylusMode && !freehandMode) ? 'border-none' : ''} ${isSlotActive && !isGigMode ? 'bg-blue-100/50' : ''}`}>
                           <div className={`absolute inset-0 flex items-center justify-start pl-4 pointer-events-none ${slot ? 'opacity-100' : 'opacity-0'} group-focus-within:opacity-0 transition-opacity`}>
-                            {formatAndRenderChord(slot, bar.slots.length, (stylusMode && !freehandMode) ? 8 : song.linesPerPage)}
+                            <CcsFit>{formatAndRenderChord(slot, bar.slots.length, (stylusMode && !freehandMode) ? 8 : song.linesPerPage)}</CcsFit>
                           </div>
                           <input id={`input-${section.id}-${lineIdx}-${barIdx}-${slotIdx}`} type="text" inputMode={(stylusMode && !freehandMode) || showChordKeyboard ? "none" : "search"} autoCapitalize="characters" spellCheck="false" autoComplete="off" value={slot}
                             onChange={(e) => updateChord(section.id, lineIdx, barIdx, slotIdx, e.target.value)} 
@@ -6305,34 +6419,6 @@
               );
             })}
 
-            {/* Line Actions Menu (Move, Copy, Cut, Paste, Bars, Split, Delete) */}
-            {!isGigMode && !isReadOnly && (
-                <div className={`no-print ccs-line-rail absolute -right-12 sm:-right-16 top-1/2 -translate-y-1/2 flex flex-col gap-1 z-30 transition-opacity ${isLineActive ? 'opacity-100' : 'opacity-0 md:group-hover/line:opacity-100'}`}>
-                  <div className="flex flex-col bg-white border border-gray-300 rounded shadow-sm p-0.5 gap-0.5">
-                    <button onClick={() => moveLine(section.id, lineIdx, -1)} disabled={lineIdx === 0} className="hover:bg-black hover:text-white p-1 rounded text-gray-700 disabled:opacity-20 transition-colors" title="Move Line Up"><Icons.ArrowUp size={11} /></button>
-                    <button onClick={() => moveLine(section.id, lineIdx, 1)} disabled={lineIdx === section.lines.length - 1} className="hover:bg-black hover:text-white p-1 rounded text-gray-700 disabled:opacity-20 transition-colors" title="Move Line Down"><Icons.ArrowDown size={11} /></button>
-                  </div>
-
-                  <div className="flex flex-col bg-white border border-gray-300 rounded shadow-sm p-0.5 gap-0.5 mt-0.5">
-                    <button onClick={() => copyLine(section.id, lineIdx)} className="hover:bg-black hover:text-white p-1 rounded text-gray-700 transition-colors" title="Copy Line"><Icons.Copy size={11} /></button>
-                    <button onClick={() => cutLine(section.id, lineIdx)} className="hover:bg-red-500 hover:text-white p-1 rounded text-gray-700 transition-colors" title="Cut Line"><Icons.Scissors size={11} /></button>
-                    {lineClipboard && (
-                      <button onClick={() => pasteLine(section.id, lineIdx, 'after')} className="hover:bg-green-600 hover:text-white p-1 rounded text-green-700 transition-colors" title="Paste Line Below"><Icons.Paste size={11} /></button>
-                    )}
-                  </div>
-
-                  <div className="flex flex-col bg-white border border-gray-300 rounded shadow-sm p-0.5 gap-0.5 mt-0.5">
-                    <button onClick={() => setSong(p=>({...p, sections: p.sections.map(s=>s.id===section.id?{...s, lines: s.lines.map((l,i)=>i===lineIdx?[...l, {leftBar:'|', rightBar:'|', slots:['']}]:l)}:s)}))} className="hover:bg-black hover:text-white p-1 rounded text-gray-700 transition-colors" title="Add Bar"><Icons.Plus size={11} /></button>
-                    <button onClick={() => setSong(p=>({...p, sections: p.sections.map(s=>s.id===section.id?{...s, lines: s.lines.map((l,i)=>i===lineIdx?l.slice(0,-1):l)}:s)}))} className="hover:bg-red-500 hover:text-white p-1 rounded text-gray-700 disabled:opacity-20 transition-colors" disabled={line.length <= 1} title="Remove Bar"><Icons.Minus size={11} /></button>
-                    {lineIdx > 0 && (
-                      <button onClick={() => togglePageBreak(section.id, lineIdx)} className={`p-1 rounded transition-colors ${line[0]?.pageBreak ? 'bg-blue-600 text-white' : 'hover:bg-black hover:text-white text-gray-700'}`} title={line[0]?.pageBreak ? "Remove Page Break" : "Insert Page Break Above"}>
-                        <Icons.Split size={11} />
-                      </button>
-                    )}
-                    <button onClick={() => setSong(p=>({...p, sections: p.sections.map(s=>s.id===section.id?{...s, lines: s.lines.filter((_, idx) => idx !== lineIdx)}:s)}))} className="hover:bg-red-600 hover:text-white text-red-500 p-1 rounded transition-colors" title="Delete Entire Line"><Icons.Trash size={11} /></button>
-                  </div>
-                </div>
-            )}
           </div>
         );
       };
@@ -6340,489 +6426,50 @@
       return (
         <div className={`h-screen flex flex-col font-sans selection:bg-gray-300 overflow-hidden ${isExporting ? 'is-exporting' : ''} ${isGigMode ? `gig-mode ${gigTheme === 'dark' ? 'gig-mode-dark bg-black text-white' : 'gig-mode-light bg-gray-100 text-black'}` : 'bg-gray-200 text-black'}`}>
           
-          {/* Main Top Header */}
-          {!isGigMode && (
-          <header data-ui="header" className="no-print bg-white border-b border-gray-200 z-30 shadow-xs flex-shrink-0">
-            {/* Primary Top Bar (Symmetrical, Compact & Sophisticated - Item 1) */}
-            <div className="h-12 px-2 lg:px-4 flex items-center justify-between gap-1.5 sm:gap-2 max-w-full">
-              
-              {/* Left: Branding & Sidebar Toggle */}
-              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                <button 
-                  onClick={() => setShowTools(!showTools)} 
-                  className={`p-1.5 sm:p-2 rounded-md transition-colors ${showTools ? 'bg-gray-900 text-white' : 'hover:bg-gray-100 text-gray-700'}`} 
-                  title="Toggle Sidebar Tools"
-                >
-                  <Icons.Menu size={15} />
+          {/* file picker for Open file */}
+          <input type="file" ref={fileInputRef} onChange={loadJSON} accept=".json,.ccs,.gp,.gp3,.gp4,.gp5,.gpx,.mid,.midi,.cho,.chordpro,.crd,.chopro,.txt,.pdf,.xml,.musicxml,.mxl,.jpg,.jpeg,.png,.webp,image/*,text/plain,text/xml,application/xml,application/json,application/pdf" multiple className="hidden" />
+          {/* next 5: one-row top bar. Everything else lives in Tools (actions) and Settings (looks) */}
+          {!isGigMode && !focusMode && (() => {
+            const st = cloud.status;
+            const chip = !cloudId
+              ? (user ? ['bg-gray-100 text-gray-700 border-gray-300', 'cloud-arrow-up', 'Draft · tap to save', 'Draft'] : ['bg-gray-100 text-gray-700 border-gray-300', 'mobile-screen', 'On this device', 'Local'])
+              : st === 'saved' ? ['bg-green-50 text-green-800 border-green-300', 'cloud', 'Saved', 'Saved']
+              : st === 'saving' ? ['bg-blue-50 text-blue-800 border-blue-300', 'rotate', 'Saving…', 'Saving']
+              : st === 'offline' ? ['bg-amber-50 text-amber-900 border-amber-300', 'plane', 'Offline · will sync', 'Offline']
+              : st === 'error' ? ['bg-red-50 text-red-800 border-red-300', 'triangle-exclamation', 'Sync problem', 'Retry']
+              : ['bg-gray-50 text-gray-500 border-gray-200', 'circle-notch', 'Opening…', '…'];
+            const ib = (on) => 'h-9 min-w-9 px-2 inline-flex items-center justify-center gap-1.5 rounded-lg text-[13px] font-bold transition-colors ' + (on ? 'bg-gray-900 text-white' : 'text-gray-700 hover:bg-gray-100');
+            return (
+            <header data-ui="topbar" className="no-print bg-white border-b border-gray-200 z-30 flex-shrink-0">
+              <div className="h-14 px-2 sm:px-3 flex items-center gap-1 sm:gap-2">
+                <button data-testid="tb-menu" onClick={() => (window.innerWidth < 1024 ? setShowMore(true) : setShowAllToolsModal(true))} className={ib(false)} aria-label="Menu"><i className="fas fa-bars"></i></button>
+                <button data-testid="tb-title" onClick={() => setShowSongInfo(true)} className="min-w-0 flex-1 sm:flex-none sm:max-w-[34%] text-left px-2 py-1 rounded-lg hover:bg-gray-100" title="Song details">
+                  <div className="text-[14px] sm:text-[15px] font-black leading-tight truncate">{song.title && song.title !== 'UNTITLED SONG' ? song.title : 'Untitled song'}</div>
+                  <div className="text-[11px] text-gray-500 leading-tight truncate">{[song.artist && song.artist !== 'ARTIST NAME' ? song.artist : '', song.key && ('Key ' + song.key.replace(/#/g, '♯').replace(/b/g, '♭')), song.tempo && ('♩ ' + song.tempo), song.timeSignature].filter(Boolean).join(' · ') || 'Tap to add details'}</div>
                 </button>
-                <div className="flex items-center gap-1.5 sm:gap-2 pl-1 sm:pl-2 border-l border-gray-200">
-                  <img src="chordchartstudio_logo_concept_1790526518580.jpg" alt="Chord Chart Studio Logo" className="h-6 w-6 sm:h-7 sm:w-7 object-contain rounded shadow-xs" />
-                  <div className="flex flex-col">
-                    <h1 className="text-xs font-black uppercase tracking-wider text-gray-900 leading-none">
-                      <span className="hidden xs:inline">Chord Chart Studio</span><span className="xs:hidden">CCS</span> <span className="text-blue-600 font-extrabold text-[10px] hidden sm:inline">Direct</span>
-                    </h1>
-                  </div>
-                  <CcsMiniChip cloud={cloud} hasCloud={!!cloudId} signedIn={!!user} />
-                </div>
+                <button data-testid="tb-save" onClick={() => { if (!cloudId && user) saveToCloud(); else if (!cloudId) saveToDevice(); }} className={'shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-full border text-[11px] font-bold ' + chip[0]} role="status" aria-live="polite" title={chip[2]}>
+                  <i className={'fas fa-' + chip[1] + (st === 'saving' && cloudId ? ' fa-spin' : '')}></i><span className="hidden md:inline">{chip[2]}</span><span className="md:hidden hidden sm:inline">{chip[3]}</span>
+                </button>
+                {presence.length > 0 && <span className="hidden sm:inline-flex items-center -space-x-1.5" title={presence.map(p => p.name).join(', ') + ' here now'}>{presence.slice(0, 4).map(p => <Avatar key={p.uid} name={p.name} color={p.color} size={22} />)}</span>}
+                {remoteNotice && <span className="hidden lg:block text-[11px] text-blue-700 font-semibold truncate max-w-[14rem]">{remoteNotice}</span>}
+                <span className="flex-1 hidden sm:block"></span>
+                <button data-testid="tb-undo" onClick={undo} disabled={songState.past.length === 0} className={ib(false) + ' disabled:opacity-30'} title="Undo" aria-label="Undo"><i className="fas fa-rotate-left"></i></button>
+                <button data-testid="tb-redo" onClick={redo} disabled={songState.future.length === 0} className={ib(false) + ' disabled:opacity-30 hidden sm:inline-flex'} title="Redo" aria-label="Redo"><i className="fas fa-rotate-right"></i></button>
+                <label className="hidden md:inline-flex items-center gap-1 h-9 px-2 rounded-lg border border-gray-200 text-[12px] font-bold text-gray-600" title="Capo">Capo
+                  <select data-testid="tb-capo" value={capo} onChange={e => setCapo(Number(e.target.value))} className="bg-transparent font-black text-gray-900 outline-none">{[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(n => <option key={n} value={n}>{n || '–'}</option>)}</select></label>
+                {!isReadOnly && <button data-testid="tb-keys" onClick={() => setShowChordKeyboard(v => !v)} className={ib(showChordKeyboard) + ' hidden sm:inline-flex'} title="Chord keypad"><i className="fas fa-keyboard"></i><span className="hidden lg:inline">Keys</span></button>}
+                <button data-testid="tb-notes" onClick={() => setShowNotes(v => !v)} className={ib(showNotes) + ' relative'} title="Notes and comments" aria-label="Notes"><i className="fas fa-comment"></i>{notesCount > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-blue-600 text-white text-[9px] font-black leading-4">{notesCount}</span>}</button>
+                <button data-testid="tb-share" onClick={() => setShowLiveBandModal(true)} className={ib(false)} title="Share" aria-label="Share"><i className="fas fa-user-plus"></i><span className="hidden lg:inline">Share</span></button>
+                <button data-testid="tb-gig" onClick={() => { setIsGigMode(true); setShowTools(false); setGigFitMode('fit'); }} title="Launch Fullscreen Gig Mode" className="h-9 px-2.5 inline-flex items-center gap-1.5 rounded-lg bg-gray-900 text-white text-[13px] font-black hover:bg-black"><i className="fas fa-play text-amber-400 text-[11px]"></i><span className="hidden sm:inline">Gig</span></button>
+                <button data-testid="tb-tools" onClick={() => setShowAllToolsModal(true)} className={ib(false) + ' hidden lg:inline-flex'} title="Tools"><i className="fas fa-table-cells-large"></i><span>Tools</span></button>
+                <button data-testid="tb-settings" onClick={() => setShowSettings(true)} className={ib(false) + ' hidden sm:inline-flex'} title="Settings" aria-label="Settings"><i className="fas fa-gear"></i></button>
+                <AccountMenu auth={ccs.auth} signedIn={!!user} onSignIn={() => ccs.auth.leaveGuest && ccs.auth.leaveGuest()} wrapClass="hidden sm:block" />
               </div>
-
-              {/* Center / Upfront Core Actions: Symmetrical and Balanced (Visible on Desktop/Tablet) */}
-              <div className="hidden lg:flex items-center gap-1.5">
-                {/* Upfront New / Clear Button */}
-                <button 
-                  onClick={resetSheet} 
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase rounded-md bg-gray-100 hover:bg-red-50 hover:text-red-600 text-gray-700 border border-gray-200 shadow-2xs transition-all active:scale-95" 
-                  title="New Chart (Clear sheet)"
-                >
-                  <Icons.FilePlus size={13} />
-                  <span>New</span>
-                </button>
-
-                {/* Upfront Save Button Group with Cloud Priority */}
-                <div className="relative flex items-center" ref={saveDropdownRef}>
-                  <button 
-                    onClick={saveToCloud} 
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-black uppercase rounded-l-md bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors active:scale-95" 
-                    title="Save (cloud when signed in, else this device)"
-                  >
-                    <Icons.Cloud size={13} />
-                    <span>Save</span>
-                  </button>
-                  <button 
-                    onClick={() => setShowSaveDropdown(prev => !prev)} 
-                    className="px-2 py-1.5 text-xs bg-blue-700 hover:bg-blue-800 text-white rounded-r-md border-l border-blue-500 transition-colors" 
-                    title="Save Options"
-                  >
-                    <i className="fas fa-chevron-down text-[9px]"></i>
-                  </button>
-
-                  {showSaveDropdown && (
-                    <div className="absolute left-0 top-full mt-1.5 w-60 bg-white border border-gray-200 rounded-lg shadow-xl py-1.5 z-50 text-left animate-in fade-in zoom-in-95">
-                      <button 
-                        onClick={() => { setShowSaveDropdown(false); saveToCloud(); }} 
-                        className="w-full px-3 py-2 text-left hover:bg-blue-50 flex items-start gap-2.5 text-xs font-bold text-gray-800 border-b border-gray-100 transition-colors"
-                      >
-                        <Icons.Cloud size={15} className="text-blue-600 mt-0.5 shrink-0" />
-                        <div>
-                          <div className="font-extrabold text-blue-700 flex items-center gap-1.5">
-                            Save to Cloud
-                            <span className="text-[9px] bg-blue-100 text-blue-800 font-black px-1.5 py-0.2 rounded uppercase">Priority</span>
-                          </div>
-                          <div className="text-[10px] text-gray-500 font-normal">Cloud library when signed in, else this device</div>
-                        </div>
-                      </button>
-                      <button 
-                        onClick={() => { setShowSaveDropdown(false); saveJSON(); }} 
-                        className="w-full px-3 py-2 text-left hover:bg-gray-50 flex items-start gap-2.5 text-xs font-bold text-gray-700 transition-colors"
-                      >
-                        <Icons.Download size={15} className="text-gray-500 mt-0.5 shrink-0" />
-                        <div>
-                          <div className="font-bold text-gray-800">Save to Device</div>
-                          <div className="text-[10px] text-gray-400 font-normal">Save .ccs backup file</div>
-                        </div>
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                <input type="file" ref={fileInputRef} onChange={loadJSON} accept=".json,.ccs,.gp,.gp3,.gp4,.gp5,.gpx,.mid,.midi,.cho,.chordpro,.crd,.chopro,.txt,.pdf,.xml,.musicxml,.mxl,.jpg,.jpeg,.png,.webp,image/*,text/plain,text/xml,application/xml,application/json,application/pdf" multiple className="hidden" />
-                <button 
-                  onClick={() => fileInputRef.current?.click()} 
-                  className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold uppercase rounded-md bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-200 transition-colors" 
-                  title="Open Chart (.ccs, .gp, XML, MIDI, PDF)"
-                >
-                  <Icons.FolderOpen size={12} />
-                  <span>Open</span>
-                </button>
-
-                <button 
-                  onClick={() => {
-                    setDialog({ 
-                      type: 'confirm', message: "Load the demo song? Your current chart stays safe in your library.", 
-                      onConfirm: () => { loadDemoAsNew(); } 
-                    });
-                  }} 
-                  className="flex items-center gap-1 px-2 py-1.5 text-xs font-bold uppercase rounded-md bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-200 transition-colors" 
-                  title="Load Demo Song"
-                >
-                  <Icons.Music size={12} />
-                  <span>Demo</span>
-                </button>
-
-                {/* Undo / Redo */}
-                <div className="flex items-center bg-gray-100 rounded-md border border-gray-200 p-0.5">
-                  <button onClick={undo} disabled={songState.past.length === 0} className="p-1.5 hover:bg-white rounded text-gray-700 disabled:opacity-30 transition-colors" title="Undo (Ctrl+Z)"><Icons.Undo size={12} /></button>
-                  <div className="w-px h-3 bg-gray-300 mx-0.5"></div>
-                  <button onClick={redo} disabled={songState.future.length === 0} className="p-1.5 hover:bg-white rounded text-gray-700 disabled:opacity-30 transition-colors" title="Redo (Ctrl+Y)"><Icons.Redo size={12} /></button>
-                </div>
-
-                {/* Draw & Handwriting Tools (Both Pencil & Handwriting to Typing) */}
-                <div className="flex items-center bg-gray-100 rounded-md border border-gray-200 p-0.5">
-                  <button 
-                    onClick={() => {
-                      if (stylusMode && freehandMode) {
-                        setStylusMode(false);
-                        setFreehandMode(false);
-                        showToast("Pencil Draw OFF");
-                      } else {
-                        setStylusMode(true);
-                        setFreehandMode(true);
-                        showToast("Pencil Draw ON");
-                      }
-                    }}
-                    className={`flex items-center gap-1 px-2 py-1 text-xs font-bold uppercase rounded transition-colors ${stylusMode && freehandMode ? 'bg-blue-600 text-white shadow-xs' : 'text-gray-700 hover:bg-white'}`}
-                    title="Handwriting like a pencil (Freehand Draw on chart)"
-                  >
-                    <Icons.Pencil size={11} />
-                    <span>Pencil</span>
-                  </button>
-
-                  <div className="w-px h-3 bg-gray-300 mx-0.5"></div>
-
-                  <button 
-                    onClick={() => {
-                      if (stylusMode && !freehandMode) {
-                        setStylusMode(false);
-                        setFreehandMode(false);
-                        showToast("Handwriting to Typing OFF");
-                      } else {
-                        setStylusMode(true);
-                        setFreehandMode(false);
-                        showToast("Handwriting to Typing ON");
-                      }
-                    }}
-                    className={`flex items-center gap-1 px-2 py-1 text-xs font-bold uppercase rounded transition-colors ${stylusMode && !freehandMode ? 'bg-indigo-600 text-white shadow-xs' : 'text-gray-700 hover:bg-white'}`}
-                    title="Handwriting to typing (Write chords with stylus)"
-                  >
-                    <Icons.PenNib size={11} />
-                    <span>Write</span>
-                  </button>
-
-                  {stylusMode && freehandMode && (
-                    <div className="flex items-center gap-1 pl-1 ml-1 border-l border-gray-300">
-                      <button onClick={() => setPenSize(2)} className={`w-4 h-4 flex items-center justify-center rounded-full hover:bg-gray-200 transition-colors ${penSize===2 ? 'bg-gray-300 ring-1 ring-black' : ''}`} title="Fine Line (2px)"><div className="w-1 h-1 bg-black rounded-full"></div></button>
-                      <button onClick={() => setPenSize(4)} className={`w-4 h-4 flex items-center justify-center rounded-full hover:bg-gray-200 transition-colors ${penSize===4 ? 'bg-gray-300 ring-1 ring-black' : ''}`} title="Medium Line (4px)"><div className="w-1.5 h-1.5 bg-black rounded-full"></div></button>
-                      <button onClick={() => setPenSize(6)} className={`w-4 h-4 flex items-center justify-center rounded-full hover:bg-gray-200 transition-colors ${penSize===6 ? 'bg-gray-300 ring-1 ring-black' : ''}`} title="Bold Line (6px)"><div className="w-2 h-2 bg-black rounded-full"></div></button>
-                      
-                      <div className="w-px h-3 bg-gray-300 mx-0.5"></div>
-                      <button onClick={() => setPenColor('#000000')} className={`w-3.5 h-3.5 rounded-full ${penColor==='#000000' ? 'ring-1 ring-blue-500 scale-110' : ''}`} title="Black Ink"><div className="w-full h-full bg-[#000000] rounded-full"></div></button>
-                      <button onClick={() => setPenColor('#ef4444')} className={`w-3.5 h-3.5 rounded-full ${penColor==='#ef4444' ? 'ring-1 ring-blue-500 scale-110' : ''}`} title="Red Ink"><div className="w-full h-full bg-red-500 rounded-full"></div></button>
-                      <button onClick={() => setPenColor('#3b82f6')} className={`w-3.5 h-3.5 rounded-full ${penColor==='#3b82f6' ? 'ring-1 ring-blue-500 scale-110' : ''}`} title="Blue Ink"><div className="w-full h-full bg-blue-500 rounded-full"></div></button>
-
-                      <div className="w-px h-3 bg-gray-300 mx-0.5"></div>
-                      <button onClick={() => { if(confirm('Clear all handwritten notes?')) { setSong(p => ({ ...p, strokes: [] })); showToast("Handwritten notes cleared"); } }} className="p-0.5 hover:bg-red-100 hover:text-red-600 text-gray-500 rounded transition-colors" title="Clear Handwritten Strokes"><Icons.Trash size={10}/></button>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Right Controls: Core Mobile & Desktop Action Set */}
-              <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-                
-                {/* On mobile: Upfront Undo/Redo, New, and Save with Cloud Priority */}
-                <div className="flex lg:hidden items-center gap-1">
-                  <div className="flex items-center bg-gray-100 rounded border border-gray-200 p-0.5">
-                    <button onClick={undo} disabled={songState.past.length === 0} className="p-1 hover:bg-white rounded text-gray-700 disabled:opacity-30 transition-colors" title="Undo"><Icons.Undo size={10} /></button>
-                    <div className="w-px h-2.5 bg-gray-300 mx-0.5"></div>
-                    <button onClick={redo} disabled={songState.future.length === 0} className="p-1 hover:bg-white rounded text-gray-700 disabled:opacity-30 transition-colors" title="Redo"><Icons.Redo size={10} /></button>
-                  </div>
-
-                  <button 
-                    onClick={resetSheet} 
-                    className="hidden items-center gap-0.5 px-2 py-1 text-[11px] font-bold uppercase rounded bg-gray-100 text-gray-700 border border-gray-200 hover:bg-red-50 hover:text-red-600"
-                    title="New Chart"
-                  >
-                    <Icons.FilePlus size={11} />
-                    <span>New</span>
-                  </button>
-                  
-                  <div className="relative flex items-center">
-                    <button 
-                      onClick={saveToCloud} 
-                      className="flex items-center gap-0.5 px-2 py-1 text-[11px] font-black uppercase rounded-l bg-blue-600 text-white shadow-xs"
-                      title="Save"
-                    >
-                      <Icons.Cloud size={11} />
-                      <span>Save</span>
-                    </button>
-                    <button 
-                      onClick={() => setShowSaveDropdown(prev => !prev)} 
-                      className="px-1.5 py-1 text-[10px] bg-blue-700 text-white rounded-r border-l border-blue-500"
-                      title="Save Options"
-                    >
-                      <i className="fas fa-chevron-down text-[8px]"></i>
-                    </button>
-                    {showSaveDropdown && (
-                      <div className="lg:hidden absolute right-0 top-full mt-1.5 w-56 bg-white border border-gray-200 rounded-lg shadow-xl py-1.5 z-50 text-left animate-in fade-in zoom-in-95">
-                        <button 
-                          onClick={() => { setShowSaveDropdown(false); saveToCloud(); }} 
-                          className="w-full px-3 py-2 text-left hover:bg-blue-50 flex items-start gap-2.5 text-xs font-bold text-gray-800 border-b border-gray-100 transition-colors"
-                        >
-                          <Icons.Cloud size={15} className="text-blue-600 mt-0.5 shrink-0" />
-                          <div>
-                            <div className="font-extrabold text-blue-700 flex items-center gap-1.5">
-                              Save to Cloud
-                              <span className="text-[9px] bg-blue-100 text-blue-800 font-black px-1.5 py-0.2 rounded uppercase">Priority</span>
-                            </div>
-                            <div className="text-[10px] text-gray-500 font-normal">Cloud library when signed in, else this device</div>
-                          </div>
-                        </button>
-                        <button 
-                          onClick={() => { setShowSaveDropdown(false); saveJSON(); }} 
-                          className="w-full px-3 py-2 text-left hover:bg-gray-50 flex items-start gap-2.5 text-xs font-bold text-gray-700 transition-colors"
-                        >
-                          <Icons.Download size={15} className="text-gray-500 mt-0.5 shrink-0" />
-                          <div>
-                            <div className="font-bold text-gray-800">Save to Device</div>
-                            <div className="text-[10px] text-gray-400 font-normal">Download .ccs backup</div>
-                          </div>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex lg:hidden items-center gap-1.5 ml-0.5">
-                  <button onClick={() => setShowMore(true)} aria-label="Open menu" className="px-2.5 py-1.5 rounded-md border border-gray-300 bg-gray-100 text-gray-800 hover:bg-black hover:text-white"><i className="fas fa-ellipsis"></i></button>
-                  <AccountMenu auth={ccs.auth} signedIn={!!user} onSignIn={() => ccs.auth.leaveGuest && ccs.auth.leaveGuest()} />
-                </div>
-                {/* MIDI Input Toggle (Desktop & Mobile) */}
-                <div data-more="midi" className="hidden lg:flex items-center bg-gray-100 rounded-md border border-gray-200 p-0.5">
-                  <button 
-                    onClick={() => {
-                      const next = !midiEnabled;
-                      setMidiEnabled(next);
-                      if (next) {
-                        showToast("MIDI Input Activated. Play chords on your device!");
-                        if (!activeBarInfoRef.current && songRef.current.sections.length > 0) {
-                          const firstSec = songRef.current.sections[0];
-                          if (firstSec.lines.length > 0 && firstSec.lines[0].length > 0) {
-                            setActiveBarInfo({ secId: firstSec.id, lineIdx: 0, barIdx: 0, slotIdx: 0 });
-                          }
-                        }
-                      } else {
-                        setMidiStatus('MIDI Off');
-                        showToast("MIDI Input Deactivated");
-                      }
-                    }} 
-                    className={`flex items-center gap-1 px-1.5 sm:px-2 py-1 text-xs font-black uppercase rounded transition-all ${midiEnabled ? (midiStatus === 'Listening' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-amber-500 text-white') : 'hover:bg-white text-gray-700'}`} 
-                    title="Toggle Web MIDI Input"
-                  >
-                    <i className="fas fa-plug text-[10px]"></i>
-                    <span className="hidden sm:inline">{midiEnabled ? (midiStatus === 'Listening' ? 'MIDI ON' : midiStatus) : 'MIDI'}</span>
-                    <span className="sm:hidden text-[10px]">MIDI</span>
-                  </button>
-                  {midiEnabled && (
-                    <>
-                      <div className="w-px h-3 bg-gray-300 mx-0.5"></div>
-                      <select 
-                        value={midiNoteValue} 
-                        onChange={(e) => setMidiNoteValue(Number(e.target.value))} 
-                        className="bg-transparent text-[10px] font-black uppercase outline-none px-0.5 text-gray-700 cursor-pointer"
-                        title="MIDI Jump Note Value"
-                      >
-                        <option value={1}>1 Bar</option>
-                        <option value={2}>1/2</option>
-                        <option value={4}>1/4</option>
-                        <option value={8}>1/8</option>
-                      </select>
-                    </>
-                  )}
-                </div>
-
-                {/* On-Screen Keyboard Toggle */}
-                <button 
-                  onClick={() => setShowChordKeyboard(prev => !prev)} 
-                  className={`hidden lg:flex items-center gap-1 px-2 sm:px-2.5 py-1 text-xs font-bold uppercase rounded-md border transition-all ${showChordKeyboard ? 'bg-blue-600 text-white border-blue-600 shadow-xs' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-200'}`} 
-                  title="Toggle On-Screen Chord Keyboard"
-                >
-                  <Icons.Keyboard size={12} />
-                  <span className="hidden sm:inline">Keys</span>
-                </button>
-
-                {/* Gig Mode Button */}
-                <button 
-                  onClick={() => { setIsGigMode(true); setShowTools(false); setGigFitMode('fit'); }} 
-                  className="hidden lg:flex items-center gap-1 px-2 sm:px-3 py-1 sm:py-1.5 text-xs font-black uppercase rounded-md bg-amber-400 hover:bg-amber-500 text-black shadow-xs transition-colors" 
-                  title="Launch Fullscreen Gig Mode"
-                >
-                  <Icons.Play size={10} />
-                  <span className="hidden sm:inline">Gig Mode</span>
-                </button>
-
-                {/* All Tools & Functions Menu Trigger */}
-                <button 
-                  onClick={() => setShowAllToolsModal(true)} 
-                  className="hidden lg:flex items-center gap-1 px-2 sm:px-2.5 py-1 text-xs font-bold uppercase rounded-md border border-gray-300 bg-gray-100 hover:bg-black hover:text-white transition-colors text-gray-800"
-                  title="All Tools & Functions Menu"
-                >
-                  <i className="fas fa-th-large text-[11px]"></i>
-                  <span className="hidden lg:inline">Tools</span>
-                </button>
-
-                {/* Focus Mode Toggle (Folds/unfolds secondary ribbon to maximize chart screen space) */}
-                <button 
-                  onClick={() => setFocusMode(f => !f)} 
-                  className={`hidden lg:block p-1.5 rounded-md border transition-colors ${focusMode ? 'bg-blue-50 text-blue-700 border-blue-300' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-200'}`} 
-                  title={focusMode ? "Show Tools Ribbon" : "Focus Mode (Hide Ribbon for Full Chart View)"}
-                >
-                  <i className={`fas ${focusMode ? 'fa-chevron-down' : 'fa-chevron-up'} text-[11px]`}></i>
-                </button>
-
-                {/* Settings & Info (Desktop) */}
-                <button onClick={() => setShowSettings(true)} className="hidden lg:block p-1.5 hover:bg-black hover:text-white rounded-md border border-gray-200 bg-gray-100 transition-colors text-gray-700" title="Settings">
-                  <Icons.Settings size={13} />
-                </button>
-              </div>
-            </div>
-
-            {/* Secondary Action Ribbon or Focus Mode Strip (Item 1) */}
-            {!focusMode ? (
-              <div data-ui="ribbon" className="relative px-2 lg:px-4 py-1.5 lg:py-1 bg-gray-50/90 border-t border-gray-200 flex items-center justify-between text-[11px]">
-                {/* Mobile Scroll Helpers */}
-                <button 
-                  onClick={() => scrollRibbon(-180)} 
-                  className="hidden p-1 mr-1 text-gray-500 hover:text-black hover:bg-gray-200 rounded shrink-0" 
-                  title="Scroll Left"
-                >
-                  <i className="fas fa-chevron-left text-[10px]"></i>
-                </button>
-
-                {/* Scrollable Ribbon Body */}
-                <div ref={ribbonScrollRef} className="flex-1 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar scroll-smooth">
-                  <div className="grid grid-cols-3 gap-1.5 w-full lg:flex lg:w-auto lg:items-center shrink-0">
-                    <button data-ui="m-notes" onClick={() => setShowNotes(v => !v)} className={`ccs-m-only items-center justify-center gap-1 border font-bold ${showNotes ? 'bg-black text-white border-black' : 'bg-white text-gray-800 border-gray-300'}`} title="Comments and private notes" style={{ order: 10 }}><i className="fas fa-comment-dots"></i>{notesCount > 0 && <span className="bg-blue-600 text-white rounded-full px-1 text-[9px] leading-4">{notesCount}</span>}</button>
-                    <button data-ui="m-share" onClick={() => setShowLiveBandModal(true)} className="ccs-m-only items-center justify-center gap-1 bg-black text-white font-black uppercase" title="Share this song" style={{ order: 11 }}><i className="fas fa-user-plus"></i><span>Share</span></button>
-                    {/* Mobile File Actions (Open & Demo right in ribbon so they are never missing!) */}
-                    <div className="hidden items-center gap-1">
-                      <button 
-                        onClick={() => fileInputRef.current?.click()} 
-                        className="flex items-center gap-1 px-2 py-0.5 bg-white border border-gray-200 rounded text-gray-700 font-bold hover:bg-gray-100 transition-colors" 
-                        title="Open Chart (.ccs, .gp, XML, MIDI, PDF)"
-                      >
-                        <Icons.FolderOpen size={10} />
-                        <span>Open</span>
-                      </button>
-                      <button 
-                        onClick={() => {
-                          setDialog({ 
-                            type: 'confirm', message: "Load the demo song? Your current chart stays safe in your library.", 
-                            onConfirm: () => { loadDemoAsNew(); } 
-                          });
-                        }} 
-                        className="flex items-center gap-1 px-1.5 py-0.5 bg-white border border-gray-200 rounded text-gray-700 font-bold hover:bg-gray-100 transition-colors" 
-                        title="Load Demo Song"
-                      >
-                        <Icons.Music size={10} />
-                        <span>Demo</span>
-                      </button>
-                    </div>
-
-
-                    {/* Draw Tools in Ribbon (Both Pencil & Handwriting to Typing) */}
-                    <div className="flex items-center justify-around lg:justify-start bg-white border border-gray-200 rounded p-0.5 min-h-[36px] lg:min-h-0">
-                      <button 
-                        onClick={() => {
-                          if (stylusMode && freehandMode) { setStylusMode(false); setFreehandMode(false); showToast("Pencil Draw OFF"); }
-                          else { setStylusMode(true); setFreehandMode(true); showToast("Pencil Draw ON"); }
-                        }}
-                        className={`flex items-center gap-1 px-1.5 py-0.5 font-bold rounded transition-colors ${stylusMode && freehandMode ? 'bg-blue-600 text-white' : 'hover:bg-gray-100 text-gray-700'}`}
-                        title="Handwriting like a pencil (Freehand Draw)"
-                      >
-                        <Icons.Pencil size={10} />
-                        <span>Pencil</span>
-                      </button>
-                      <div className="w-px h-2.5 bg-gray-200 mx-0.5"></div>
-                      <button 
-                        onClick={() => {
-                          if (stylusMode && !freehandMode) { setStylusMode(false); setFreehandMode(false); showToast("Handwriting to Typing OFF"); }
-                          else { setStylusMode(true); setFreehandMode(false); showToast("Handwriting to Typing ON"); }
-                        }}
-                        className={`flex items-center gap-1 px-1.5 py-0.5 font-bold rounded transition-colors ${stylusMode && !freehandMode ? 'bg-indigo-600 text-white' : 'hover:bg-gray-100 text-gray-700'}`}
-                        title="Handwriting to typing (Stylus chords)"
-                      >
-                        <Icons.PenNib size={10} />
-                        <span>Write</span>
-                      </button>
-                    </div>
-
-                    {/* Pages Button */}
-                    <button onClick={() => setShowPagesModal(true)} className="hidden lg:flex items-center gap-1 px-2 py-0.5 bg-white border border-gray-200 rounded text-gray-700 font-bold hover:bg-gray-100 transition-colors">
-                      <Icons.FileAlt size={10} />
-                      <span>Pages ({pagesArray.length})</span>
-                    </button>
-
-                    {/* Capo */}
-                    <div className="flex items-center justify-center lg:justify-start bg-white border border-gray-200 rounded px-1.5 py-0.5 font-bold text-gray-700 min-h-[36px] lg:min-h-0">
-                      <span className="text-gray-400 text-[10px] mr-1">Capo:</span>
-                      <select value={capo} onChange={e=>setCapo(Number(e.target.value))} className="bg-transparent font-bold uppercase outline-none cursor-pointer">
-                        <option value={0}>0</option>
-                        {[1,2,3,4,5,6,7,8,9,10,11].map(n => <option key={n} value={n}>{n}</option>)}
-                      </select>
-                    </div>
-
-                    {/* NNS & EZ Mode */}
-                    <div className="flex items-center justify-around lg:justify-start bg-white border border-gray-200 rounded p-0.5 min-h-[36px] lg:min-h-0">
-                      <select aria-label="Chord notation" title="Chord notation" value={displayMode} onChange={e => setDisplayMode(e.target.value)} className={`px-1 py-0.5 font-bold rounded text-[11px] outline-none cursor-pointer ${displayMode !== 'standard' ? 'bg-black text-white' : 'bg-white text-gray-600'}`}>{CCS_NOTATIONS.map(n => <option key={n[0]} value={n[0]}>{n[0] === 'standard' ? 'ABC' : n[0] === 'nns' ? 'NNS 123' : n[0] === 'roman' ? 'Roman I-V' : n[0] === 'solfege' ? 'Do Re Mi' : 'Sargam'}</option>)}</select>
-                      <div className="w-px h-2.5 bg-gray-200 mx-0.5"></div>
-                      <button onClick={() => setSimplifyMode(!simplifyMode)} className={`px-1.5 py-0.5 font-bold rounded transition-colors ${simplifyMode?'bg-blue-100 text-blue-700':'hover:bg-gray-100 text-gray-600'}`} title="Simplify Complex Chords">EZ</button>
-                    </div>
-                  </div>
-
-                  {/* Right: Export & Import Actions (ALL visible on mobile!) */}
-                  <div className="hidden lg:flex items-center gap-1.5 shrink-0 ml-auto pl-2">
-                    <button data-testid="open-audio" onClick={() => setAudioOpen(o => !o)} className="flex items-center gap-1 px-2 py-0.5 bg-white border border-gray-200 rounded font-bold text-gray-700 hover:bg-gray-100 transition-colors" title="Practice audio: play a recording or backing track with this song"><i className="fas fa-music"></i> Audio</button>
-                    <button onClick={() => setBulk({ entries: [] })} className="flex items-center gap-1 px-2 py-0.5 bg-white border border-gray-200 rounded font-bold text-gray-700 hover:bg-gray-100 transition-colors" title="Import many files at once (one song each)"><i className="fas fa-layer-group"></i> Import many</button>
-                    <button onClick={() => setShowImportModal(true)} className="flex items-center gap-1 px-2 py-0.5 bg-white border border-gray-200 rounded font-bold text-gray-700 hover:bg-gray-100 transition-colors" title="Auto-Import Text Chords">
-                      <Icons.Upload size={10} />
-                      <span>Import</span>
-                    </button>
-                    <button onClick={exportPDF} className="flex items-center gap-1 px-2 py-0.5 bg-white border border-gray-200 rounded font-bold text-gray-700 hover:bg-gray-100 transition-colors" title="Export PDF">
-                      <Icons.Download size={10} />
-                      <span>PDF</span>
-                    </button>
-                    <button onClick={exportJPG} className="flex items-center gap-1 px-2 py-0.5 bg-white border border-gray-200 rounded font-bold text-gray-700 hover:bg-gray-100 transition-colors" title="Export JPG (Image)">
-                      <Icons.Image size={10} />
-                      <span>JPG</span>
-                    </button>
-                    <button onClick={() => setShowSettings(true)} className="sm:hidden p-1 text-gray-500 hover:text-black transition-colors" title="Settings">
-                      <Icons.Settings size={11} />
-                    </button>
-                    <button onClick={() => setShowAbout(true)} className="p-1 text-gray-500 hover:text-black transition-colors" title="About">
-                      <Icons.Info size={12} />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Mobile Scroll Right Helper */}
-                <button 
-                  onClick={() => scrollRibbon(180)} 
-                  className="hidden p-1 ml-1 text-gray-500 hover:text-black hover:bg-gray-200 rounded shrink-0" 
-                  title="Scroll Right"
-                >
-                  <i className="fas fa-chevron-right text-[10px]"></i>
-                </button>
-              </div>
-            ) : (
-              /* Ultra-Thin Focus Mode Bar (Gives maximum screen focus to chart page) */
-              <div 
-                onClick={() => setFocusMode(false)} 
-                className="h-5 bg-blue-50/70 hover:bg-blue-100 text-blue-700 border-t border-b border-blue-200/50 flex items-center justify-center cursor-pointer text-[10px] font-bold tracking-wide transition-colors"
-                title="Click to restore full toolbar ribbon"
-              >
-                <i className="fas fa-expand mr-1 text-[8px]"></i>
-                <span>Focus Mode Active • Tap to show all tools</span>
-                <i className="fas fa-chevron-down ml-1 text-[8px]"></i>
-              </div>
-            )}
-            {showMore && <MoreSheet onClose={() => setShowMore(false)} signedIn={!!user} hasCloud={!!cloudId} items={toolActs} />}
-            <CloudBar auth={ccs.auth} cloud={cloud} hasCloud={!!cloudId} presence={presence} signedIn={!!user} readOnly={isReadOnly}
-              onLibrary={() => setShowSetlistModal(true)} onShare={() => setShowLiveBandModal(true)} onNotes={() => setShowNotes(v => !v)} onSetlists={() => setShowSetlists(true)} onExport={() => setShowExport(true)} notesOpen={showNotes} notesCount={notesCount}
-              onHistory={() => setShowHistory(true)} onSave={saveToCloud} onSignIn={() => ccs.auth.leaveGuest && ccs.auth.leaveGuest()} toastNotice={remoteNotice}
-              onCopyMine={async () => { const id = await copyAsMine(songRef.current); if (id) openCloudSong(id); }} />
-            {user && setlistId && activeSl.data && <SetlistBar sl={activeSl.data} cloudId={cloudId} onPrev={it => it && openCloudSong(it.songId)} onNext={it => it && openCloudSong(it.songId)} onOpenList={() => { setSlStart(setlistId); setShowSetlists(true); }} onJump={() => setShowJump(true)} onPerform={() => { setIsGigMode(true); setShowTools(false); setGigFitMode('fit'); try { const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) { const r = el.requestFullscreen(); if (r && r.catch) r.catch(() => {}); } } catch (e) {} }} onClose={() => setSetlistId(null)} />}
-          </header>
-          )}
+              {isReadOnly && cloudId && !viewOnly && <div className="px-3 py-1.5 bg-amber-50 border-t border-amber-200 text-amber-900 text-[12px] font-semibold flex items-center gap-2"><i className="fas fa-eye"></i>You can view and comment on this song, but not edit it.<button onClick={async () => { const id = await copyAsMine(songRef.current); if (id) openCloudSong(id); }} className="ml-auto px-2 py-0.5 rounded bg-black text-white text-[11px] font-black">Make my copy</button></div>}
+              {user && setlistId && activeSl.data && <SetlistBar sl={activeSl.data} cloudId={cloudId} onPrev={it => it && openCloudSong(it.songId)} onNext={it => it && openCloudSong(it.songId)} onOpenList={() => { setSlStart(setlistId); setShowSetlists(true); }} onJump={() => setShowJump(true)} onPerform={() => { setIsGigMode(true); setShowTools(false); setGigFitMode('fit'); try { const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) { const r = el.requestFullscreen(); if (r && r.catch) r.catch(() => {}); } } catch (e) {} }} onClose={() => setSetlistId(null)} />}
+            </header>);
+          })()}
+          {!isGigMode && focusMode && <button data-testid="tb-unfocus" onClick={() => setFocusMode(false)} className="no-print fixed top-2 right-2 z-40 h-9 px-3 rounded-full bg-white/90 border border-gray-300 shadow text-[12px] font-bold"><i className="fas fa-chevron-down mr-1"></i>Show bar</button>}
 
           {showJump && user && setlistId && activeSl.data && <SetlistJump sl={activeSl.data} cloudId={cloudId} onPick={it => openCloudSong(it.songId)} onClose={() => setShowJump(false)} />}
           {/* Gig Mode Floating Smart Controls Bar (Item 2) */}
@@ -6879,6 +6526,12 @@
               </div>
           )}
 
+          {/* next 5: Gig mode page-turn zones and a small info strip (clock, song timer, next song) */}
+          {isGigMode && <>
+            <button data-testid="gig-prev" aria-label="Previous page" onClick={e => { e.stopPropagation(); scrollToPage(Math.max(0, currentGigPageIndex - 1)); }} className="no-print fixed left-0 top-[12%] bottom-[18%] w-[18%] z-40 bg-transparent active:bg-white/5" style={{ WebkitTapHighlightColor: 'transparent' }}></button>
+            <button data-testid="gig-next" aria-label="Next page" onClick={e => { e.stopPropagation(); scrollToPage(Math.min(pagesArray.length - 1, currentGigPageIndex + 1)); }} className="no-print fixed right-0 top-[12%] bottom-[18%] w-[18%] z-40 bg-transparent active:bg-white/5" style={{ WebkitTapHighlightColor: 'transparent' }}></button>
+            <CcsGigInfo dark={gigTheme === 'dark'} title={song.title} next={(() => { if (!(user && setlistId && activeSl.data)) return ''; const its = activeSl.data.items || []; const ix = its.findIndex(i => i.songId === cloudId); return ix >= 0 && ix < its.length - 1 ? its[ix + 1].title || '' : ''; })()} page={currentGigPageIndex + 1} pages={pagesArray.length} />
+          </>}
           {/* Main Workspace Body */}
           <div className="flex flex-1 overflow-hidden relative" style={showNotes && !isGigMode && window.innerWidth >= 640 ? { paddingRight: 320 } : undefined}>
             
@@ -6941,7 +6594,7 @@
                 }
               }}
             >
-              <div style={{ width: isExporting ? '800px' : `${800 * scale}px`, height: isExporting ? 'auto' : `${totalCanvasHeight * scale}px`, margin: '0 auto', marginTop: isGigMode ? '0px' : (typeof window !== 'undefined' && window.innerWidth < 768 ? '4px' : '20px'), marginBottom: isGigMode ? '40px' : (showChordKeyboard ? '300px' : '200px'), position: 'relative' }}>
+              <div style={{ width: isExporting ? '800px' : `${800 * scale}px`, height: isExporting ? 'auto' : `${totalCanvasHeight * scale}px`, margin: '0 auto', marginTop: isGigMode ? '0px' : (typeof window !== 'undefined' && window.innerWidth < 768 ? '4px' : '20px'), marginBottom: isGigMode ? '40px' : (showChordKeyboard ? '65vh' : '200px'), position: 'relative' }}>
                 <div className="absolute top-0 left-0" style={{ width: '800px', transform: isExporting ? 'none' : `scale(${scale})`, transformOrigin: 'top left' }}>
                   <div className="flex flex-col" style={{ gap: `${PAGE_GAP}px` }}>
                     {pagesArray.map((page, pageIndex) => (
@@ -7061,25 +6714,10 @@
             )}
 
             {/* Floating Quick Bar/Line Navigator (Item 4) */}
-            {activeBarInfo && !isGigMode && !showChordKeyboard && (
-              <div className="no-print fixed bottom-4 left-1/2 -translate-x-1/2 bg-white/95 backdrop-blur-md border border-gray-300 shadow-xl rounded-full px-3 py-1 flex items-center gap-1.5 z-40 text-xs font-bold text-gray-800 animate-in fade-in slide-in-from-bottom-2">
-                <button onClick={() => navigateLine(-1)} className="p-1 hover:bg-gray-100 rounded-full" title="Line Up"><Icons.ArrowUp size={12} /></button>
-                <button onClick={() => navigateBar(-1)} className="p-1 hover:bg-gray-100 rounded-full" title="Bar Left"><Icons.ArrowLeft size={12} /></button>
-                <button onClick={() => navigateSlot(-1)} className="px-2 py-0.5 bg-gray-100 hover:bg-gray-200 rounded text-[11px] font-bold" title="Slot Left">◀ Slot</button>
-                
-                <span className="px-2 py-0.5 bg-black text-white rounded text-[10px] font-black uppercase">
-                  L{activeBarInfo.lineIdx + 1} : B{activeBarInfo.barIdx + 1}
-                </span>
-
-                <button onClick={() => navigateSlot(1)} className="px-2 py-0.5 bg-gray-100 hover:bg-gray-200 rounded text-[11px] font-bold" title="Slot Right">Slot ▶</button>
-                <button onClick={() => navigateBar(1)} className="p-1 hover:bg-gray-100 rounded-full" title="Bar Right"><Icons.ArrowRight size={12} /></button>
-                <button onClick={() => navigateLine(1)} className="p-1 hover:bg-gray-100 rounded-full" title="Line Down"><Icons.ArrowDown size={12} /></button>
-              </div>
-            )}
 
             {/* next: ChordCharter-style keypad */}
             {showChordKeyboard && !isGigMode && !isReadOnly && (
-              <CcsKeypad song={song} info={activeBarInfo} history={kpHist} onClearHistory={() => { setKpHist([]); showToast('Chord history cleared'); }}
+              <CcsKeypad song={song} info={activeBarInfo} history={kpHist} onClearHistory={() => { setKpHist([]); showToast('Chord history cleared'); }} onRemoveHistory={c => setKpHist(h => h.filter(x => x !== c))}
                 fmt={c => ccsChordStyle(String(c).replace(/(_H|_S|_T|\.)+$/, ''), chordStyle).replace(/#/g, '\u266f').replace(/([A-G])b/g, '$1\u266d')}
                 onRoot={() => { if (keypadAutoAdvance && keypadPendingJump && keypadJumpTimerRef.current) { clearKeypadJumpTimer(); advanceToNextBar(activeBarInfoRef.current); return true; } return false; }}
                 onSet={v => { let ci = activeBarInfoRef.current; if (!ci) { const fs = songRef.current.sections[0]; if (!fs || !fs.lines.length) return; ci = { secId: fs.id, lineIdx: 0, barIdx: 0, slotIdx: 0 }; setActiveBarInfo(ci); activeBarInfoRef.current = ci; } updateChord(ci.secId, ci.lineIdx, ci.barIdx, ci.slotIdx || 0, v); }}
@@ -7395,8 +7033,11 @@
           )}
 
           {barMenu && (() => { const sc = song.sections.find(x => x.id === barMenu.secId); const bar = sc && sc.lines[barMenu.lineIdx] && sc.lines[barMenu.lineIdx][barMenu.barIdx]; if (!bar) return null; const m = barMenu;
-            const ops = { patch: f => patchBar(m.secId, m.lineIdx, m.barIdx, f), copy: () => copyBar(m.secId, m.lineIdx, m.barIdx), cut: () => cutBar(m.secId, m.lineIdx, m.barIdx), paste: mode => pasteBar(m.secId, m.lineIdx, m.barIdx, mode), move: d => moveBar(m.secId, m.lineIdx, m.barIdx, d), insert: after => insertBarAt(m.secId, m.lineIdx, m.barIdx, after), del: () => deleteBarAt(m.secId, m.lineIdx, m.barIdx), more: () => setEditingBarProps({ secId: m.secId, lineIdx: m.lineIdx, barIdx: m.barIdx, data: bar }), newRow: () => splitLineAt(m.secId, m.lineIdx, m.barIdx), joinUp: () => joinLineUp(m.secId, m.lineIdx) };
-            return <CcsBarMenu key={m.secId + ':' + m.lineIdx + ':' + m.barIdx} m={m} bar={bar} lineLen={sc.lines[m.lineIdx].length} canJoin={m.barIdx === 0 && m.lineIdx > 0} hasClip={!!barClipboard} ops={ops} onClose={() => setBarMenu(null)} />; })()}
+            const ops = { patch: f => patchBar(m.secId, m.lineIdx, m.barIdx, f), copy: () => copyBar(m.secId, m.lineIdx, m.barIdx), cut: () => cutBar(m.secId, m.lineIdx, m.barIdx), paste: mode => pasteBar(m.secId, m.lineIdx, m.barIdx, mode), move: d => moveBar(m.secId, m.lineIdx, m.barIdx, d), insert: after => insertBarAt(m.secId, m.lineIdx, m.barIdx, after), del: () => deleteBarAt(m.secId, m.lineIdx, m.barIdx), more: () => setEditingBarProps({ secId: m.secId, lineIdx: m.lineIdx, barIdx: m.barIdx, data: bar }), newRow: () => splitLineAt(m.secId, m.lineIdx, m.barIdx), joinUp: () => joinLineUp(m.secId, m.lineIdx),
+                lineUp: () => moveLine(m.secId, m.lineIdx, -1), lineDown: () => moveLine(m.secId, m.lineIdx, 1), lineCopy: () => copyLine(m.secId, m.lineIdx), lineCut: () => cutLine(m.secId, m.lineIdx), linePaste: () => pasteLine(m.secId, m.lineIdx, 'after'),
+                lineAddBar: () => setSong(p => ({ ...p, sections: p.sections.map(x => x.id === m.secId ? { ...x, lines: x.lines.map((l, i) => i === m.lineIdx ? [...l, { leftBar: '|', rightBar: '|', slots: [''] }] : l) } : x) })),
+                lineBreak: () => togglePageBreak(m.secId, m.lineIdx), lineDel: () => setSong(p => ({ ...p, sections: p.sections.map(x => x.id === m.secId ? { ...x, lines: x.lines.filter((_, i) => i !== m.lineIdx) } : x) })) };
+            return <CcsBarMenu key={m.secId + ':' + m.lineIdx + ':' + m.barIdx} m={m} bar={bar} pos={(() => { let ln = 0, bn = 0; for (const x of song.sections) { if (x.id === m.secId) { for (let l = 0; l < m.lineIdx; l++) bn += (x.lines[l] || []).length; ln += m.lineIdx; break; } ln += x.lines.length; x.lines.forEach(l => { bn += l.length; }); } return { name: sc.name || '', line: ln + 1, bar: bn + m.barIdx + 1 }; })()} lineLen={sc.lines[m.lineIdx].length} canJoin={m.barIdx === 0 && m.lineIdx > 0} lineCount={sc.lines.length} hasLineClip={!!lineClipboard} pageBreak={!!(sc.lines[m.lineIdx][0] && sc.lines[m.lineIdx][0].pageBreak)} hasClip={!!barClipboard} ops={ops} onClose={() => setBarMenu(null)} />; })()}
 
           {/* Preferences Settings Modal */}
           {showSettings && (() => {
@@ -7451,7 +7092,7 @@
                   <Card id="page" icon="table-cells" title="Page & layout">
                     <Row label="Lines per page" hint="Fewer lines = bigger chords" scope="song"><Seg tid="density" value={String(song.linesPerPage || 8)} onChange={v => setSong(p => ({ ...p, linesPerPage: Number(v) }))} opts={[['8', '8 roomy'], ['12', '12'], ['16', '16 dense']]} /></Row>
                     <Row label="Bars per line" hint="New lines start after this many bars" scope="song"><Seg tid="bpl" value={String(song.barsPerLine || 4)} onChange={v => setSong(p => ({ ...p, barsPerLine: Number(v) }))} opts={[['2', '2'], ['4', '4'], ['6', '6'], ['8', '8']]} /></Row>
-                    <Row label="Bars & meter sidebar" hint="Left strip with bars, meter and rhythm tools" scope="device"><Tog tid="sidebar-toggle" on={showTools} onChange={setShowTools} /></Row>
+                    <Row label="Bars & meter sidebar" hint="Left strip with bars, meter and rhythm tools" scope="device"><Tog tid="sidebar-toggle" on={showTools} onChange={setSidebarPref} /></Row>
                     <Row label="Gig mode colours" scope="device"><Seg tid="gigtheme" value={gigTheme} onChange={v => { setGigTheme(v); try { localStorage.setItem('ccs_gig_theme', v); } catch (e) {} }} opts={[['light', 'Light'], ['dark', 'Dark']]} /></Row>
                   </Card>
 
@@ -7464,6 +7105,7 @@
                   </Card>
 
                   <Card id="about" icon="circle-info" title="App">
+                    <Row label="App colours" hint="Dark works well on stage and at night. Exports always print on white." scope="device"><Seg tid="uitheme" value={uiTheme} onChange={setUiTheme} opts={[['auto', 'Match device'], ['light', 'Light'], ['dark', 'Dark']]} /></Row>
                     <Row label="Quick tour" hint="One-minute walk through the main features"><button onClick={() => { setShowSettings(false); ccsOpenTour(); }} className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-bold">Start</button></Row>
                     <Row label="About Chord Chart Studio" hint={'Version ' + CCS_APP_VERSION}><button onClick={() => { setShowSettings(false); setShowAbout(true); }} className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-bold">Open</button></Row>
                   </Card>
@@ -7496,6 +7138,58 @@
           )}
 
           {/* All Tools & Functions Modal (Comprehensive Mobile & Desktop Action Hub - Item 1) */}
+          {/* next 5: start screen */}
+          {showHome && !isGigMode && (() => {
+            const closeHome = () => { setShowHome(false); try { sessionStorage.setItem('ccs_home_seen', '1'); } catch (e) {} };
+            const cloudRecent = (ccs.lib && ccs.lib.songs ? ccs.lib.songs : []).slice(0, 8).map(x => ({ k: 'c' + x.id, title: x.title, artist: x.artist, key: x.key, where: 'Cloud', open: () => { closeHome(); openCloudSong(x.id); } }));
+            const localRecent = [...localLib].sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0)).slice(0, 8).map(x => ({ k: 'l' + x.localId, title: x.title, artist: x.artist, key: x.key, where: 'Device', open: () => { closeHome(); openLocalSong(x); } }));
+            const recent = [...cloudRecent, ...localRecent].slice(0, 10);
+            const cur = songRef.current; const hasCur = cur && !ccsIsPristine(cur);
+            const Big = ({ icon, title, sub, onClick, tone, tid }) => <button data-testid={tid} onClick={onClick} className={'text-left rounded-2xl border p-4 flex items-start gap-3 transition-colors ' + (tone || 'bg-white border-gray-200 hover:border-gray-400')}><span className="w-10 h-10 rounded-xl bg-gray-900 text-white flex items-center justify-center shrink-0"><i className={'fas fa-' + icon}></i></span><span className="min-w-0"><span className="block font-black text-[15px] leading-tight">{title}</span><span className="block text-[12px] text-gray-500 mt-0.5 leading-snug">{sub}</span></span></button>;
+            return (
+            <div data-testid="home" className="no-print fixed inset-0 z-[60] bg-gray-50 overflow-y-auto">
+              <div className="max-w-3xl mx-auto px-4 py-5" style={{ paddingBottom: 'calc(24px + env(safe-area-inset-bottom))' }}>
+                <div className="flex items-center gap-3 mb-6">
+                  <img src="chordchartstudio_logo_concept_1790526518580.jpg" alt="" className="w-10 h-10 rounded-xl object-contain bg-white border border-gray-200" />
+                  <div className="flex-1 min-w-0"><div className="font-black text-lg leading-tight">Chord Chart Studio</div><div className="text-[12px] text-gray-500">{user ? 'Signed in as ' + (user.displayName || user.email || 'you') : 'Charts are saved on this device. Sign in to sync and share.'}</div></div>
+                  <button onClick={() => setShowSettings(true)} className="w-10 h-10 rounded-xl hover:bg-gray-200 text-gray-600" aria-label="Settings"><i className="fas fa-gear"></i></button>
+                  {hasCur && <button data-testid="home-close" onClick={closeHome} className="w-10 h-10 rounded-xl hover:bg-gray-200 text-gray-600" aria-label="Close"><i className="fas fa-xmark"></i></button>}
+                </div>
+                {hasCur && <button data-testid="home-continue" onClick={closeHome} className="w-full mb-4 text-left rounded-2xl bg-gray-900 text-white p-4 flex items-center gap-3"><i className="fas fa-pen-to-square text-amber-400"></i><span className="flex-1 min-w-0"><span className="block text-[11px] uppercase tracking-widest text-gray-400 font-black">Continue</span><span className="block font-black truncate">{cur.title && cur.title !== 'UNTITLED SONG' ? cur.title : 'Untitled song'}</span></span><i className="fas fa-arrow-right"></i></button>}
+                <div className="text-[11px] font-black uppercase tracking-widest text-gray-400 mb-2">New chart</div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-6">
+                  {CCS_TEMPLATES.map(([k, t, sub, ic]) => <Big key={k} tid={'tpl-' + k} icon={ic} title={t} sub={sub} onClick={() => newFromTemplate(k)} />)}
+                </div>
+                <div className="text-[11px] font-black uppercase tracking-widest text-gray-400 mb-2">Bring charts in</div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-6">
+                  <Big tid="home-open" icon="file-arrow-up" title="Open a file" sub="PDF, photo, MusicXML, MIDI, .ccs" onClick={() => { closeHome(); setTimeout(() => fileInputRef.current && fileInputRef.current.click(), 50); }} />
+                  <Big tid="home-paste" icon="paste" title="Paste text" sub="Chord sheets and iReal Pro links" onClick={() => { closeHome(); setShowImportModal(true); }} />
+                  <Big tid="home-many" icon="layer-group" title="Import many" sub="Lots of files, or an iReal playlist" onClick={() => { closeHome(); setBulk({ entries: [] }); }} />
+                </div>
+                <div className="flex items-center justify-between mb-2"><div className="text-[11px] font-black uppercase tracking-widest text-gray-400">Recent songs</div><div className="flex gap-2">{user && <button onClick={() => { closeHome(); setShowSetlists(true); }} className="text-[12px] font-bold text-blue-700"><i className="fas fa-list-ol mr-1"></i>Setlists</button>}<button onClick={() => { closeHome(); setShowSetlistModal(true); }} className="text-[12px] font-bold text-blue-700"><i className="fas fa-folder-tree mr-1"></i>All songs</button></div></div>
+                <div data-testid="home-recent" className="bg-white rounded-2xl border border-gray-200 divide-y divide-gray-100 overflow-hidden">
+                  {recent.length ? recent.map(r => <button key={r.k} onClick={r.open} className="w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-gray-50"><i className="fas fa-music text-gray-300"></i><span className="flex-1 min-w-0"><span className="block font-bold text-[14px] truncate">{r.title || 'Untitled'}</span><span className="block text-[12px] text-gray-500 truncate">{[r.artist && r.artist !== 'ARTIST NAME' ? r.artist : '', r.key && 'Key ' + r.key].filter(Boolean).join(' · ')}</span></span><span className="text-[10px] font-black uppercase text-gray-400">{r.where}</span></button>) : <div className="px-4 py-6 text-center text-[13px] text-gray-500">Songs you save will show up here.</div>}
+                </div>
+                {!user && <button onClick={() => { closeHome(); ccs.auth.leaveGuest && ccs.auth.leaveGuest(); }} className="mt-4 w-full py-3 rounded-2xl border border-blue-300 bg-blue-50 text-blue-800 font-black text-[13px]"><i className="fas fa-right-to-bracket mr-1"></i>Sign in to sync across devices and share with your band</button>}
+              </div>
+            </div>);
+          })()}
+          {showMore && <MoreSheet onClose={() => setShowMore(false)} signedIn={!!user} hasCloud={!!cloudId} items={toolActs} />}
+          {showSongInfo && (
+            <div data-testid="songinfo" className="no-print fixed inset-0 bg-black/50 z-[70] flex items-end sm:items-center justify-center sm:p-4" onPointerDown={e => { if (e.target === e.currentTarget) setShowSongInfo(false); }}>
+              <div className="bg-white w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl shadow-2xl p-4" style={{ paddingBottom: 'calc(16px + env(safe-area-inset-bottom))' }}>
+                <div className="flex items-center justify-between mb-3"><h3 className="font-black text-base">Song details</h3><button onClick={() => setShowSongInfo(false)} className="px-3 py-1.5 rounded-lg bg-gray-900 text-white text-xs font-black">Done</button></div>
+                {[['title', 'Title', 'Untitled song'], ['artist', 'Artist / composer', 'Who wrote or recorded it']].map(([k, l, ph]) => <label key={k} className="block mb-3"><span className="block text-[11px] font-black uppercase tracking-wide text-gray-500 mb-1">{l}</span><input data-testid={'si-' + k} disabled={isReadOnly} value={song[k] || ''} placeholder={ph} onChange={e => { const v = e.target.value; setSong(p => ({ ...p, [k]: v })); }} className="w-full border border-gray-300 rounded-lg px-3 py-2 font-bold" style={{ fontSize: 16 }} /></label>)}
+                <div className="grid grid-cols-3 gap-2">
+                  <label className="block"><span className="block text-[11px] font-black uppercase tracking-wide text-gray-500 mb-1">Key</span><select data-testid="si-key" disabled={isReadOnly} value={song.key || 'C'} onChange={e => { const v = e.target.value; setSong(p => ({ ...p, key: v })); }} className="w-full border border-gray-300 rounded-lg px-2 py-2 font-bold bg-white" style={{ fontSize: 16 }}>{['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B', 'Cm', 'C#m', 'Dm', 'D#m', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'Bbm', 'Bm'].concat(song.key && !['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B', 'Cm', 'C#m', 'Dm', 'D#m', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'G#m', 'Am', 'Bbm', 'Bm'].includes(song.key) ? [song.key] : []).map(k => <option key={k} value={k}>{k.replace(/#/g, '♯').replace(/b/g, '♭')}</option>)}</select></label>
+                  <label className="block"><span className="block text-[11px] font-black uppercase tracking-wide text-gray-500 mb-1">Tempo</span><input data-testid="si-tempo" disabled={isReadOnly} inputMode="numeric" value={song.tempo || ''} placeholder="BPM" onChange={e => { const v = e.target.value.replace(/[^0-9]/g, '').slice(0, 3); setSong(p => ({ ...p, tempo: v })); }} className="w-full border border-gray-300 rounded-lg px-3 py-2 font-bold" style={{ fontSize: 16 }} /></label>
+                  <label className="block"><span className="block text-[11px] font-black uppercase tracking-wide text-gray-500 mb-1">Time</span><select data-testid="si-time" disabled={isReadOnly} value={song.timeSignature || '4/4'} onChange={e => { const v = e.target.value; setSong(p => ({ ...p, timeSignature: v })); }} className="w-full border border-gray-300 rounded-lg px-2 py-2 font-bold bg-white" style={{ fontSize: 16 }}>{['4/4', '3/4', '2/4', '6/8', '5/4', '7/8', '12/8', '2/2'].map(t => <option key={t} value={t}>{t}</option>)}</select></label>
+                  <label className="block sm:hidden"><span className="block text-[11px] font-black uppercase tracking-wide text-gray-500 mb-1">Capo</span><select data-testid="si-capo" value={capo} onChange={e => setCapo(Number(e.target.value))} className="w-full border border-gray-300 rounded-lg px-2 py-2 font-bold bg-white" style={{ fontSize: 16 }}>{[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(n => <option key={n} value={n}>{n ? 'Capo ' + n : 'No capo'}</option>)}</select></label>
+                </div>
+                <p className="text-[11px] text-gray-500 mt-3">Transposing, capo and fonts are in <button onClick={() => { setShowSongInfo(false); setShowSettings(true); }} className="font-bold text-blue-700 underline">Settings</button>.</p>
+              </div>
+            </div>
+          )}
           {showAllToolsModal && (
             <div data-testid="tools-modal" className="no-print fixed inset-0 bg-black/50 z-[70] flex items-end sm:items-center justify-center sm:p-4" onPointerDown={e => { if (e.target === e.currentTarget) setShowAllToolsModal(false); }}>
               <div className="bg-white w-full sm:max-w-2xl max-h-[92vh] sm:rounded-2xl rounded-t-2xl shadow-2xl flex flex-col overflow-hidden">
@@ -7509,7 +7203,8 @@
                 <div className="overflow-y-auto p-4 space-y-5">
                   {[
                     ['Song', [
-                      ['file-circle-plus', 'New chart', 'Start a blank sheet', toolActs.newChart],
+                      ['house', 'Home', 'Recent songs, templates, import', toolActs.home],
+                      ['file-circle-plus', 'New chart', 'Blank or from a template', toolActs.newChart],
                       ['folder-open', 'Open file', '.ccs, PDF, picture, MusicXML…', toolActs.openFile],
                       ['cloud-arrow-up', user ? 'Save to cloud' : 'Save on this device', user ? 'Your library, synced' : 'Keep it in My songs', toolActs.save],
                       ['download', 'Download backup', '.ccs file', toolActs.backup],

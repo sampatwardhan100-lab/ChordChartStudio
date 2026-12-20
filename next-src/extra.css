@@ -16,3 +16,7 @@
 .ccs-book .cb-sl{font-size:.9em;transform:rotate(12deg) translateY(.18em);opacity:.9;margin:0 .02em}
 .ccs-book .cb-bass{position:relative;top:.55em}
 .ccs-book .cb-bass .cb-root{font-size:.95em}
+
+/* next 5: dark editor. The whole app is inverted (with hues kept), pictures and PDFs are turned back. Exports are not affected. */
+html.ccs-dark{filter:invert(.92) hue-rotate(180deg);background:#111}
+html.ccs-dark img,html.ccs-dark video,html.ccs-dark canvas,html.ccs-dark [data-noinvert]{filter:invert(1) hue-rotate(180deg)}

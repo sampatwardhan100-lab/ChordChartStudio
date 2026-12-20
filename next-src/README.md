@@ -37,6 +37,15 @@ Live: https://sampatwardhan100-lab.github.io/ChordChartStudio/next/
 - **Keypad**: all rows always shown (greyed until you pick a root); More stays open by default and remembers your choice. The header counts lines and bars through the whole song (e.g. "Chorus · Line 9 · Bar 33"). Chord history adds new chords at the right end, scrolls to the newest, and has a Clear button.
 - Main Classic (index.html) had no changes since this test build was forked, so nothing needed copying.
 
+## Update 5 (easier to use)
+Backup of the version before this is at /next-4/ (source in next-src/backup-4/).
+- One-row top bar. Tap the song title to edit title, artist, key, tempo, time and capo. Save chip shows where the chart is kept.
+- Chart: empty bars show a light dot, one small ••• button for the bar menu, sidebar off by default, the bar you edit stays above the keypad. Bar menu shows song-wide line and bar numbers and has a "Whole line" group (move, copy, cut, paste, add bar, page break, delete).
+- Keypad: Compact / Full size (remembered), bigger keys on iPad, two columns in landscape, hold a history chord to remove it.
+- Fewer pop-up messages; small one-time hints instead of the auto tour.
+- Gig mode: tap the left or right edge to turn pages; a strip shows the clock, song timer, page and next song. Long chords shrink to fit their slot. App colours can be Light, Dark or Match device.
+- Start screen with templates (blank, song form, 12-bar blues, 32-bar AABA, ii–V–I), open/paste/import and recent songs.
+
 ## How to rebuild
 
 The source is `next-src/ccs-next.jsx` (Classic's app code with the changes above). The page head, styles and Firebase setup are read from the root `index.html`.
