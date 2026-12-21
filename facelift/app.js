@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.10C';
+  const VERSION = '12.0.0-alpha.10D';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -44,9 +44,11 @@
   }
   function resetDraft() { const c = S.cur; if (c && c.mode === 'draft') { clearTimeout(c.timer); S.cur = null; } try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} if (!S.cur) { openDraft(); } paintLists(); }
   function saveDraftNow() { const c = S.cur; if (!c || c.mode !== 'draft' || !c.song) return; try { localStorage.setItem(DRAFT_KEY, JSON.stringify(C.ccsStrip(c.song))); } catch (e) {} }
-  function openSaved(id) { S.pvFrom = (S.view === 'set' ? 'set' : 'lib'); openCloud(id); try { if (String(window.CCSSET.get().openMode || 'preview') === 'preview') setPreview(true); } catch (e) {} }
-  function openCloud(id) {
-    const f = fb(); if (!f) return; if (S.preview) setPreview(false);
+  /* the songs in the list the song was opened from, in screen order (for swiping to the next / previous song in Preview) */
+  function pvListFrom(view) { const v = $('#v-' + view); const out = []; if (v) v.querySelectorAll('[data-song], [data-sl="song"][data-sid]').forEach(e => { const k = e.dataset.song || e.dataset.sid; if (k && out.indexOf(k) < 0) out.push(k); }); return out; }
+  function openSaved(id) { S.pvFrom = (S.view === 'set' ? 'set' : 'lib'); if (S.view === 'set' || S.view === 'lib') S.pvList = pvListFrom(S.view); openCloud(id); try { if (String(window.CCSSET.get().openMode || 'preview') === 'preview') setPreview(true); } catch (e) {} }
+  function openCloud(id, keepPreview) {
+    const f = fb(); if (!f) return; if (S.preview && !keepPreview) setPreview(false);
     stopCur(); const c = newCur('cloud', id); S.cur = c; S.sel = null; S.slot = 0; S.hist = []; S.fut = []; render(); showView('chart');
     c.unsub = f.onSnapshot(f.doc(f.db, C.SONGS, id), snap => {
       if (S.cur !== c) return;
@@ -1254,11 +1256,34 @@
     /* a way back to where the song was opened from (the top bar and tabs are hidden in preview) */
     let bk = $('#pvBack'); if (S.preview && !bk) { const to = S.pvFrom === 'set' ? 'set' : 'lib'; bk = document.createElement('button'); bk.id = 'pvBack'; bk.className = 'tap'; bk.setAttribute('aria-label', 'Back to ' + (to === 'set' ? 'Setlists' : 'Library')); bk.innerHTML = '<i class="fas fa-chevron-left"></i> ' + (to === 'set' ? 'Setlists' : 'Library'); document.body.appendChild(bk); bk.addEventListener('click', ev => { ev.stopPropagation(); pvLeave(); }); try { history.pushState({ ccsPv: 1 }, ''); } catch (e) {} }
     if (!S.preview && bk) bk.remove();
+    if (S.preview && (S.pvList || []).length > 1 && !localStorage.getItem('ccs_pvswipe_tip')) { try { localStorage.setItem('ccs_pvswipe_tip', '1'); } catch (x) {} setTimeout(() => { if (S.preview && !pvStep._done) toast('Swipe left or right for the next song'); }, 700); }
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.preview) setPreview(false); });
   function pvLeave() { const to = S.pvFrom === 'set' ? 'set' : 'lib'; setPreview(false); showView(to); }
   /* the phone's back gesture / browser Back also leaves a song opened in preview */
   window.addEventListener('popstate', () => { if (S.preview) pvLeave(); });
+  /* Preview: swipe left = next song, swipe right = previous song, in the order of the list it was opened from.
+     (Gig mode keeps its own page turns for now; the same idea may come there later.) */
+  function pvStep(dir) {
+    const list = S.pvList || [], cur = S.cur && S.cur.id, i = list.indexOf(cur);
+    if (!S.preview || i < 0 || list.length < 2) return false;
+    const j = i + dir; const pill = msg => { let p = $('#pvPos'); if (!p) { p = document.createElement('div'); p.id = 'pvPos'; document.body.appendChild(p); } p.innerHTML = msg; p.classList.add('on'); clearTimeout(pvStep._t); pvStep._t = setTimeout(() => p.classList.remove('on'), 1600); };
+    if (j < 0 || j >= list.length) { pill(j < 0 ? 'First song' : 'Last song'); const pp = $('#v-chart .paper'); if (pp) { pp.classList.remove('pvbump'); void pp.offsetWidth; pp.style.setProperty('--bump', dir > 0 ? '-14px' : '14px'); pp.classList.add('pvbump'); } return true; }
+    const id = list[j], sg = (S.songs || []).find(x => x.id === id);
+    pvStep._done = true; openCloud(id, true);
+    const vc = $('#v-chart'); if (vc) { vc.classList.remove('pvin-l', 'pvin-r'); void vc.offsetWidth; vc.classList.add(dir > 0 ? 'pvin-l' : 'pvin-r'); clearTimeout(pvStep._a); pvStep._a = setTimeout(() => vc.classList.remove('pvin-l', 'pvin-r'), 450); vc.scrollTop = 0; }
+    pill('<b>' + (j + 1) + ' / ' + list.length + '</b> ' + esc((sg && sg.title) || 'Untitled'));
+    try { navigator.vibrate && navigator.vibrate(6); } catch (x) {}
+    if (!localStorage.getItem('ccs_pvswipe_tip')) { try { localStorage.setItem('ccs_pvswipe_tip', '1'); } catch (x) {} }
+    return true;
+  }
+  { let sx = 0, sy = 0, t0 = 0, on = false;
+    document.addEventListener('touchstart', e => { on = false; if (!S.preview || e.touches.length !== 1 || document.querySelector('.scrim.on, .sheet.on')) return; const t = e.touches[0]; if (t.clientX <= 28) return; sx = t.clientX; sy = t.clientY; t0 = Date.now(); on = true; }, { passive: true });
+    document.addEventListener('touchmove', e => { if (!on) return; const t = e.touches[0]; const dx = t.clientX - sx, dy = t.clientY - sy; if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) && e.cancelable) e.preventDefault(); }, { passive: false });
+    document.addEventListener('touchend', e => { if (!on) return; on = false; const t = e.changedTouches[0]; const dx = t.clientX - sx, dy = t.clientY - sy;
+      if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2 && Date.now() - t0 < 800) pvStep(dx < 0 ? 1 : -1); }, { passive: true });
+    window.addEventListener('keydown', e => { if (!S.preview || e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) return; if (e.key === 'ArrowRight' || e.key === 'PageDown') { if (pvStep(1)) { e.preventDefault(); e.stopPropagation(); } } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { if (pvStep(-1)) { e.preventDefault(); e.stopPropagation(); } } }, true);
+  }
   /* swipe in from the left edge of the screen = back to the Library / Setlists (Preview and the chart editor).
      The Home Screen app has no built-in back swipe, so the app does it itself; an arrow follows the finger. */
   { let sx = 0, sy = 0, on = false, dx = 0, arr = null;
@@ -1546,7 +1571,7 @@
     if (window.ccsFb || window.ccsFbFailed) start(); else { window.addEventListener('ccsfb', start, { once: true }); setTimeout(start, 6500); }
   }
   window.__ccsFacelift = { S, VERSION };
-  window.__fl = Object.assign(window.__fl || {}, { rowCols, rowCut, transposeSong, openSecSheet, showLineTools, hideLineTools, tsMapOf, tsMark, capoShow, subscribeLibrary, openBarSheet, drawTies, backErase, viewTr, setViewTr, capoMode, capoNum, paintLists, allTags, hasPos, beatsOf, slotFrac, vwNote, barEdges, edgeType, S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, vwChord, fmtView, vwActive, vwSave, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
+  window.__fl = Object.assign(window.__fl || {}, { rowCols, rowCut, pvStep, transposeSong, openSecSheet, showLineTools, hideLineTools, tsMapOf, tsMark, capoShow, subscribeLibrary, openBarSheet, drawTies, backErase, viewTr, setViewTr, capoMode, capoNum, paintLists, allTags, hasPos, beatsOf, slotFrac, vwNote, barEdges, edgeType, S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, vwChord, fmtView, vwActive, vwSave, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
   /* new version check: if the site has a newer version than this page is running, offer a reload (clears the saved copy first) */
   let updShown = false, updAt = 0;
   async function checkUpdate() {

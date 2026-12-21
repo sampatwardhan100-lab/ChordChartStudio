@@ -32,6 +32,7 @@ Still to do:
 - [ ] Top bar that fits every width (iPad portrait showed no account button before 12.1); labels drop to icons below 1024 px
 - [x] Keyboard shortcuts for a physical keyboard (Classic 12.2: save/open/new/PDF/share/settings, copy-cut-paste-duplicate-delete bars and lines, insert bars/lines, move, widths, line start, chords per bar, repeats, hold/stop/dot/tie/push, B/I/U, transpose, capo, keypad, focus; ⌘/ shows the list)
 - [x] Push mark `_P` (off-beat: chord comes in just before the beat, drawn as ^ ); the facelift must at least keep it when it saves and not show it as text
+- [ ] Later: swipe left/right between songs in Gig mode too (Preview has it since 10D: list order from the Library or setlist the song was opened from)
 - [ ] Gig mode: tap left/right edge to turn pages (facelift has zones; check they match), next-song name in the info strip
 
 ## 2. Reference audio synced to the chart (7C: first version done)
