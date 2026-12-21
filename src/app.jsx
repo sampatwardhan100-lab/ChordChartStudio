@@ -51,7 +51,7 @@
     const transposeChordString = (chordRaw, steps, flatPref) => {
       if (!chordRaw) return '';
       let cleanText = chordRaw;
-      const mods = ['_H', '_S', '_T', '.'];
+      const mods = ['_H', '_S', '_T', '_P', '.'];
       let foundMods = '';
       mods.forEach(mod => { if (cleanText.includes(mod)) { foundMods += mod; cleanText = cleanText.replace(mod, ''); } });
       
@@ -202,7 +202,7 @@
     // ============================================================================
     // CCS v8 core: data safety + three-way merge (spreadsheet-style live editing)
     // ============================================================================
-    const CCS_APP_VERSION = "12.1.0";
+    const CCS_APP_VERSION = "12.2.0";
     const ccsRid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
     const ccsEq = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
     const ccsClamp = (n, lo, hi, d) => (Number.isFinite(Number(n)) ? Math.min(hi, Math.max(lo, Number(n))) : d);
@@ -953,6 +953,7 @@
               <Tile icon="table-cells-large" label="All tools" onClick={items.tools} />
               <Tile icon="gear" label="Settings" onClick={items.settings} />
               <Tile icon="chevron-up" label="Hide ribbon" onClick={items.focus} />
+              <Tile icon="keyboard" label="Keyboard shortcuts" onClick={items.shortcuts} />
               <Tile icon="circle-info" label="About" onClick={items.about} />
             </Group>
           </div>
@@ -1228,7 +1229,7 @@
     const chordToStyle = (chordRaw, songKey, style) => {
       if (!chordRaw || !style || style === 'standard') return chordRaw;
       let text = chordRaw; let mods = '';
-      ['_H', '_S', '_T', '.'].forEach(m => { if (text.includes(m)) { mods += m; text = text.replace(m, ''); } });
+      ['_H', '_S', '_T', '_P', '.'].forEach(m => { if (text.includes(m)) { mods += m; text = text.replace(m, ''); } });
       const km = String(songKey || '').match(/^[A-Ga-g][#b♯♭]?/);
       const keyIdx = km ? getNoteIndex(km[0]) : -1;
       if (style !== 'solfege' && keyIdx === -1) return chordRaw;
@@ -1257,7 +1258,7 @@
     };
 
     // ---- v8.2 export / import: plain text, ChordPro (grid), file download ----
-    const ccsSlotText = (s) => { const t = String(s || '').trim(); if (!t) return ''; return t.replace(/_H/g, '').replace(/_S/g, '').replace(/_T/g, '~').replace(/\./g, ''); };
+    const ccsSlotText = (s) => { const t = String(s || '').trim(); if (!t) return ''; return t.replace(/_H/g, '').replace(/_S/g, '').replace(/_P/g, '^').replace(/_T/g, '~').replace(/\./g, ''); };
     function songToText(song) {
       const out = [];
       out.push(String(song.title || 'Untitled'));
@@ -2905,7 +2906,7 @@
     }
     function ccsChordStyle(chord, style) {
       if (!chord || !style || style === 'std') return chord;
-      const mods = ['_H', '_S', '_T', '.']; let found = '', c = chord; mods.forEach(m => { if (c.includes(m)) { found += m; c = c.replace(m, ''); } });
+      const mods = ['_H', '_S', '_T', '_P', '.']; let found = '', c = chord; mods.forEach(m => { if (c.includes(m)) { found += m; c = c.replace(m, ''); } });
       const parts = c.split('/'); const mm = parts[0].match(/^([A-Ga-g][#b♯♭]?)(.*)$/); if (!mm) return chord;
       let r = mm[2];
       r = r.replace(/^(?:Δ|△|M(?=7|9|11|13|$))/, 'maj').replace(/^ø/, 'm7b5').replace(/^°/, 'dim').replace(/^min/i, 'm').replace(/^-/, 'm').replace(/^\+/, 'aug');
@@ -3436,7 +3437,7 @@
         </div>, document.body);
     }
     // next: ChordCharter-style keypad. Roots first; qualities and extensions appear once a root is picked.
-    const CCS_KP_RE = /^([A-G][#b]?)([^/]*?)(\/[A-G][#b]?)?((?:_H|_S|_T|\.)*)$/;
+    const CCS_KP_RE = /^([A-G][#b]?)([^/]*?)(\/[A-G][#b]?)?((?:_H|_S|_T|_P|\.)*)$/;
     function ccsKpParse(v) { const m = CCS_KP_RE.exec(String(v || '').trim()); return m ? { root: m[1], q: m[2] || '', bass: m[3] ? m[3].slice(1) : '', mods: m[4] || '' } : null; }
     function ccsKpJoin(p) { return p.root + p.q + (p.bass ? '/' + p.bass : '') + p.mods; }
     function ccsKpExt(q, ext) {
@@ -3449,7 +3450,7 @@
     function ccsSongChords(song) {
       const seen = new Set(), out = [];
       (song.sections || []).forEach(sec => (sec.lines || []).forEach(l => (l || []).forEach(b => (b.slots || []).forEach(v => {
-        const c = String(v || '').replace(/(_H|_S|_T|\.)+$/, '').trim(); if (!c || !/^[A-G]/.test(c) || seen.has(c)) return; seen.add(c); out.push(c);
+        const c = String(v || '').replace(/(_H|_S|_T|_P|\.)+$/, '').trim(); if (!c || !/^[A-G]/.test(c) || seen.has(c)) return; seen.add(c); out.push(c);
       }))));
       return out.slice(0, 24);
     }
@@ -3555,6 +3556,38 @@
         <button data-testid="sync-toggle" disabled={!user} onClick={() => { const n = { ...ccsSyncMeta(), off: !m.off }; ccsSyncPut(n); setM(n); if (!n.off) ccsSyncNow(true); }} className={'px-2.5 py-1.5 rounded-lg border text-xs font-bold ' + (!m.off && user ? 'bg-gray-900 text-white border-gray-900' : 'bg-white border-gray-300')}>{m.off ? 'Off' : 'On'}</button>
         <button data-testid="sync-now" disabled={!user || m.off || busy} onClick={async () => { setBusy(true); const r = await ccsSyncNow(true); setBusy(false); if (r === 'pulled') location.reload(); }} className="px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-bold disabled:opacity-40">{busy ? '…' : 'Sync now'}</button></span></Row>;
     }
+    // ---- Keyboard shortcuts (physical keyboard on Mac, PC, iPad). M = ⌘ on Apple devices, Ctrl elsewhere; A = ⌥ / Alt; S = ⇧ Shift.
+    const CCS_IS_MAC = /Mac|iPhone|iPad|iPod/.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent);
+    const CCS_SHORTCUTS = [
+      ['Song', [['M+S', 'Save (to your library, or this device)'], ['M+S+S', 'Download a backup file (.ccs)'], ['M+O', 'Open a file'], ['A+N', 'New chart (start screen)'], ['M+P', 'Download PDF'], ['M+S+P', 'Download picture (JPG)'], ['M+E', 'Export text / ChordPro'], ['M+K', 'Share'], ['M+G', 'Gig mode'], ['M+,', 'Settings'], ['M+/', 'This list (also ? or F1)']]],
+      ['Edit', [['M+Z', 'Undo'], ['M+S+Z', 'Redo (also M+Y)'], ['M+C', 'Copy bar'], ['M+X', 'Cut bar (also S+Delete)'], ['M+V', 'Paste over this bar'], ['M+A+V', 'Paste as a new bar after'], ['M+D', 'Duplicate bar'], ['M+Backspace', 'Delete bar (also M+Delete)'], ['A+Backspace', 'Clear the chords in this bar'], ['M+Enter', 'Insert an empty bar after'], ['M+S+Enter', 'Insert an empty bar before']]],
+      ['Lines', [['M+S+C', 'Copy line'], ['M+S+X', 'Cut line'], ['M+S+V', 'Paste line below'], ['M+S+D', 'Duplicate line'], ['M+S+Backspace', 'Delete line'], ['A+Enter', 'New empty line below'], ['M+A+Enter', 'Start a new line from this bar'], ['A+↑ / A+↓', 'Move line up / down'], ['M+A+] / M+A+[', 'Start the line a bar later / earlier']]],
+      ['Bars', [['A+← / A+→', 'Move bar left / right'], ['M+A+→ / M+A+←', 'Make bar wider / narrower'], ['M+A+0', 'Equal bar widths in this line'], ['A+1 … A+4', 'Chords in this bar: 1 (whole bar) to 4'], ['A+[', 'Repeat start |: on / off'], ['A+]', 'Repeat end :| on / off'], ['A+S+T', 'Time signature for this bar'], ['A+M', 'Bar menu (also S+F10)'], ['A+S+M', 'Section settings']]],
+      ['Chord', [['Space', 'Another chord in this bar / next chord'], ['Tab / S+Tab', 'Next / previous bar'], ['Enter', 'Next chord'], ['↑ / ↓', 'Line above / below'], ['A+H', 'Hold'], ['A+S', 'Stop (staccato)'], ['A+.', 'Dotted'], ['A+T', 'Tie to next'], ['A+P', 'Push: comes in just before the beat (off-beat)'], ['M+B / M+I / M+U', 'Bold / italic / underline this bar'], ['M+Home / M+End', 'First / last bar']]],
+      ['Key & view', [['M+S+↑ / M+S+↓', 'Transpose the song up / down'], ['A+S+↑ / A+S+↓', 'Capo up / down'], ['A+K', 'Show / hide the chord keypad'], ['M+S+F', 'Focus mode'], ['Esc', 'Close a panel, then leave the bar']]],
+    ];
+    // 'M+S+S' = Mod+Shift+S: every token but the last is a modifier (M, A, S); the last is the key itself
+    const ccsKeyName = t => ({ Backspace: CCS_IS_MAC ? '⌫' : 'Backspace', Delete: CCS_IS_MAC ? '⌦' : 'Del', Enter: CCS_IS_MAC ? '↩' : 'Enter', Tab: CCS_IS_MAC ? '⇥' : 'Tab', Esc: 'Esc', Home: CCS_IS_MAC ? '↖' : 'Home', End: CCS_IS_MAC ? '↘' : 'End' })[t] || t;
+    const ccsModName = t => t === 'M' ? (CCS_IS_MAC ? '⌘' : 'Ctrl') : t === 'A' ? (CCS_IS_MAC ? '⌥' : 'Alt') : t === 'S' ? (CCS_IS_MAC ? '⇧' : 'Shift') : t;
+    const ccsShortLabel = k => k.split(' / ').map(part => part.split(' … ').map(q => { const t = q.split('+'); return t.map((x, i) => i < t.length - 1 ? ccsModName(x) : ccsKeyName(x)); }));
+    function CcsShortcuts({ onClose }) {
+      const [q, setQ] = useState('');
+      useEffect(() => { const k = e => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }; window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true); }, []);
+      const kbd = 'inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-md border border-gray-300 border-b-2 bg-gray-50 text-[11px] font-black text-gray-800';
+      const show = k => ccsShortLabel(k).map((alt, ai) => <span key={ai} className="inline-flex items-center gap-1">{ai > 0 && <span className="text-gray-400 text-[11px] px-0.5">/</span>}{alt.map((combo, ci) => <span key={ci} className="inline-flex items-center gap-0.5">{ci > 0 && <span className="text-gray-400 text-[11px]">…</span>}{combo.map((t, ti) => <kbd key={ti} className={kbd}>{t}</kbd>)}</span>)}</span>);
+      const lq = q.trim().toLowerCase();
+      return ReactDOM.createPortal(<div data-testid="shortcuts" className="no-print fixed inset-0 z-[9500] bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4" onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+        <div className="bg-white w-full sm:max-w-5xl max-h-[92vh] rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+          <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-200"><i className="fas fa-keyboard text-gray-500"></i><b className="text-base">Keyboard shortcuts</b>
+            <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Find a shortcut" className="ml-auto w-40 sm:w-56 border border-gray-300 rounded-lg px-2.5 py-1.5 text-sm" style={{ fontSize: 16 }} />
+            <button onClick={onClose} aria-label="Close" className="w-9 h-9 rounded-full hover:bg-gray-100 text-gray-500"><i className="fas fa-xmark"></i></button></div>
+          <div className="overflow-y-auto p-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {CCS_SHORTCUTS.map(([g, list]) => { const rows = list.filter(([k, d]) => !lq || d.toLowerCase().includes(lq) || g.toLowerCase().includes(lq)); if (!rows.length) return null; return <div key={g}><div className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1.5">{g}</div>
+              {rows.map(([k, d]) => <div key={k + d} className="flex items-center justify-between gap-3 py-1.5 border-b border-gray-100"><span className="text-[13px] text-gray-800">{d.replace(/\(also ([^)]*)\)/, (m0, x) => '(also ' + x.split('+').map((t, i, arr) => i < arr.length - 1 ? ccsModName(t) : ccsKeyName(t)).join(CCS_IS_MAC ? '' : '+') + ')')}</span><span className="flex flex-wrap justify-end gap-1 shrink-0">{show(k)}</span></div>)}</div>; })}
+          </div>
+          <div className="px-4 py-2 border-t border-gray-100 text-[11px] text-gray-500">Bar and chord shortcuts work on the selected bar. While you type in a chord box, letters type chords; shortcuts with {CCS_IS_MAC ? '⌘ or ⌥' : 'Ctrl or Alt'} still work. Works with iPad keyboards too (⌘).</div>
+        </div></div>, document.body);
+    }
     const CCS_KP_THEMES = [
       ['classic', 'Classic', '#111827', '#1f2937', '#ffffff'],
       ['light', 'Light', '#f1f5f9', '#ffffff', '#e2e8f0'],
@@ -3650,7 +3683,7 @@
             {QUALS.concat(EXTS).map(q => <button key={q} data-testid={'kp-s-' + q} onClick={() => (EXTS.includes(q) ? ext(q) : qual(q))} className={kQ + ' !h-10 shrink-0 px-3' + (p && p.q === q ? kOn : '')}>{q}</button>)}
             <button onClick={() => setSlash(v => !v)} className={kQ + ' !h-10 shrink-0 px-3' + (slash ? kOn : '')}>{slash ? '/ bass…' : '/'}</button>
             {MORE.map(q => <button key={q} onClick={() => qual(q)} className={kQ + ' !h-10 shrink-0 px-3 text-xs' + (p && p.q === q ? kOn : '')}>{q}</button>)}
-            {[['_H', 'Hold'], ['_S', 'Stop'], ['.', 'Dot'], ['_T', 'Tie']].map(([m, l]) => <button key={m} onClick={() => onMod(m)} className={kQ + ' !h-10 shrink-0 px-3 text-xs' + (p && p.mods.includes(m) ? kOn : '')}>{l}</button>)}
+            {[['_H', 'Hold'], ['_S', 'Stop'], ['.', 'Dot'], ['_T', 'Tie'], ['_P', 'Push']].map(([m, l]) => <button key={m} title={m === '_P' ? 'Push: the chord comes in just before the beat (off-beat)' : undefined} onClick={() => onMod(m)} className={kQ + ' !h-10 shrink-0 px-3 text-xs' + (p && p.mods.includes(m) ? kOn : '')}>{l}</button>)}
           </div>}
           {!compact && <>
           {<div className={'grid grid-cols-8 gap-1' + (p ? '' : ' opacity-40 pointer-events-none')}>
@@ -3664,7 +3697,7 @@
           {more && <div data-testid="kp-morepanel" className={'flex flex-col gap-1' + (p ? '' : ' opacity-40 pointer-events-none')}>
             <div className="grid grid-cols-7 gap-1">{MORE.map(q => <button key={q} onClick={() => qual(q)} className={kQ + ' !h-9 text-xs' + (p && p.q === q ? kOn : '')}>{q}</button>)}</div>
             <div className="grid grid-cols-6 gap-1">
-              {[['_H', 'Hold'], ['_S', 'Stop'], ['.', 'Dot'], ['_T', 'Tie']].map(([m, l]) => <button key={m} onClick={() => onMod(m)} className={kQ + ' !h-9 text-xs' + (p && p.mods.includes(m) ? kOn : '')}>{l}</button>)}
+              {[['_H', 'Hold'], ['_S', 'Stop'], ['.', 'Dot'], ['_T', 'Tie'], ['_P', 'Push']].map(([m, l]) => <button key={m} title={m === '_P' ? 'Push: the chord comes in just before the beat (off-beat)' : undefined} onClick={() => onMod(m)} className={kQ + ' !h-9 text-xs' + (p && p.mods.includes(m) ? kOn : '')}>{l}</button>)}
               {p && p.bass ? <><button onClick={() => accBass('#')} className={kQ + ' !h-9 text-xs'}>bass ♯</button><button onClick={() => accBass('b')} className={kQ + ' !h-9 text-xs'}>bass ♭</button></> : null}
             </div>
           </div>}
@@ -4601,7 +4634,7 @@
       };
       const [showSetlistModal, setShowSetlistModal] = useState(false);
       const [showImportModal, setShowImportModal] = useState(false);
-      const [showMore, setShowMore] = useState(false); const [showSongInfo, setShowSongInfo] = useState(false);
+      const [showMore, setShowMore] = useState(false); const [showSongInfo, setShowSongInfo] = useState(false); const [showKeys, setShowKeys] = useState(false);
       const [showHome, setShowHome] = useState(() => { try { if (ccsViewSnap || new URLSearchParams(window.location.search).get('song') || sessionStorage.getItem('ccs_home_seen')) return false; const d = ccsLoadDraft(); return !d || ccsIsPristine(d); } catch (e) { return false; } }); const [pdfState, setPdfState] = useState(null); const [pdfChoice, setPdfChoice] = useState(null); const [pdfLibOpen, setPdfLibOpen] = useState(false); const [pdfView, setPdfView] = useState(null); const [bulk, setBulk] = useState(null); const [pdfRef, setPdfRef] = useState(null);
       const [importText, setImportText] = useState("");
       
@@ -4859,7 +4892,7 @@
         handwriting: () => { setStylusMode(true); setFreehandMode(false); showToast("Handwriting to Typing ON"); },
         clearDraw: () => { if (confirm('Clear all handwritten notes?')) { setSong(p => ({ ...p, strokes: [] })); showToast("Handwritten notes cleared"); } },
         signIn: !user && ccs.auth && ccs.auth.leaveGuest ? () => ccs.auth.leaveGuest() : null,
-        tools: () => setShowAllToolsModal(true), focus: () => setFocusMode(f => !f), settings: () => setShowSettings(true), about: () => setShowAbout(true), tour: () => ccsOpenTour(),
+        tools: () => setShowAllToolsModal(true), focus: () => setFocusMode(f => !f), settings: () => setShowSettings(true), about: () => setShowAbout(true), tour: () => ccsOpenTour(), shortcuts: () => setShowKeys(true),
       };
       // next: leave a shared view link, or turn it into your own editable copy
       const leaveView = () => { ccsViewSnap = null; window.location.replace(window.location.pathname + window.location.search); };
@@ -5384,70 +5417,9 @@
         });
       }, [isReadOnly]);
 
-      // Global Keydown Handler (Undo, Redo, Copy/Cut/Paste, Bar/Line navigation)
-      useEffect(() => {
-        const handleGlobalKeyDown = (e) => {
-          if (isReadOnly) return;
-          const isTyping = document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA';
-          
-          const isUndo = ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey);
-          const isRedo = ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey)));
-
-          if (isUndo) {
-            e.preventDefault();
-            undo();
-            return;
-          } else if (isRedo) {
-            e.preventDefault();
-            redo();
-            return;
-          }
-
-          // Shortcuts for active bar / line
-          if (activeBarInfo) {
-            const { secId, lineIdx, barIdx } = activeBarInfo;
-            // Alt + Arrow Left/Right: Move Bar
-            if (e.altKey && e.key === 'ArrowLeft') {
-              e.preventDefault();
-              moveBar(secId, lineIdx, barIdx, -1);
-              return;
-            }
-            if (e.altKey && e.key === 'ArrowRight') {
-              e.preventDefault();
-              moveBar(secId, lineIdx, barIdx, 1);
-              return;
-            }
-            // Alt + Arrow Up/Down: Move Line
-            if (e.altKey && e.key === 'ArrowUp') {
-              e.preventDefault();
-              moveLine(secId, lineIdx, -1);
-              return;
-            }
-            if (e.altKey && e.key === 'ArrowDown') {
-              e.preventDefault();
-              moveLine(secId, lineIdx, 1);
-              return;
-            }
-
-            // Ctrl/Cmd + C/X/V when not selecting text inside an input
-            const hasTextSelection = window.getSelection && window.getSelection().toString().length > 0;
-            if ((e.ctrlKey || e.metaKey) && !hasTextSelection) {
-              if (e.key.toLowerCase() === 'c') {
-                e.preventDefault();
-                copyBar(secId, lineIdx, barIdx);
-              } else if (e.key.toLowerCase() === 'x') {
-                e.preventDefault();
-                cutBar(secId, lineIdx, barIdx);
-              } else if (e.key.toLowerCase() === 'v') {
-                e.preventDefault();
-                pasteBar(secId, lineIdx, barIdx, 'replace');
-              }
-            }
-          }
-        };
-        window.addEventListener('keydown', handleGlobalKeyDown);
-        return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-      }, [undo, redo, isReadOnly, activeBarInfo, copyBar, cutBar, pasteBar, moveBar, moveLine]);
+      // Global keyboard shortcuts: see ccsKeyRef below (one listener, always sees the latest state)
+      const ccsKeyRef = useRef(null);
+      useEffect(() => { const h = e => { if (ccsKeyRef.current) ccsKeyRef.current(e); }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, []);
 
       const saveJSON = async () => {
         try {
@@ -5672,7 +5644,7 @@
       useEffect(() => {
         const prev = kpPrevSlot.current; kpPrevSlot.current = activeBarInfo;
         if (!prev) return; const sc = songRef.current.sections.find(x => x.id === prev.secId); const b = sc && sc.lines[prev.lineIdx] && sc.lines[prev.lineIdx][prev.barIdx];
-        const c = b ? String(b.slots[prev.slotIdx || 0] || '').replace(/(_H|_S|_T|\.)+$/, '').trim() : '';
+        const c = b ? String(b.slots[prev.slotIdx || 0] || '').replace(/(_H|_S|_T|_P|\.)+$/, '').trim() : '';
         if (c && /^[A-G]/.test(c)) setKpHist(h => h.includes(c) ? h : [...h, c].slice(-40));
       }, [activeBarInfo]);
       // next: Space / "Split bar" adds another chord to the bar and moves into it
@@ -6112,7 +6084,7 @@
           else if (CCS_INSTR[instr].st - capo !== 0) finalChord = ccsShiftChord(finalChord, CCS_INSTR[instr].st - capo, song.key);
 
           if (simplifyMode && displayMode === 'standard') {
-              const mods = ['_H', '_S', '_T', '.'];
+              const mods = ['_H', '_S', '_T', '_P', '.'];
               let foundMods = '';
               mods.forEach(mod => { if (finalChord.includes(mod)) { foundMods += mod; finalChord = finalChord.replace(mod, ''); } });
               
@@ -6126,8 +6098,8 @@
           if (displayMode === 'standard' && chordStyle !== 'std') finalChord = ccsChordStyle(finalChord, chordStyle);
           let cleanText = finalChord;
           const isHold = cleanText.includes('_H'); const isStop = cleanText.includes('_S');
-          const isDotted = cleanText.includes('.'); const isTie = cleanText.includes('_T');
-          cleanText = cleanText.replace('_H', '').replace('_S', '').replace('.', '').replace('_T', '');
+          const isDotted = cleanText.includes('.'); const isTie = cleanText.includes('_T'); const isPush = cleanText.includes('_P');
+          cleanText = cleanText.replace('_H', '').replace('_S', '').replace('.', '').replace('_T', '').replace('_P', '');
 
           // next: sizes come from Settings > Chord text (px for 1-2 chords per bar at 8 lines a page); busier bars and denser pages scale down
           const dens = (slotCount >= 4 ? { 8: 20, 12: 18, 16: 16 } : { 8: 30, 12: 24, 16: 20 })[linesPerPage] || (slotCount >= 4 ? 20 : 30);
@@ -6190,6 +6162,7 @@
 
           return (
             <div className="relative inline-flex flex-col items-start justify-center h-full w-full">
+              {isPush && <span title="Push: comes in just before the beat" className="absolute -top-3 -left-2 text-[15px] font-black leading-none z-0" style={{ fontFamily: 'serif' }}>^</span>}
               {(isHold || isStop) && <div className="absolute -top-2 left-0 w-full flex justify-start items-center gap-1 z-0">{isHold && <span className="text-[12px] font-black text-gray-400 leading-none shadow-none">H</span>}{isStop && <span className="text-[12px] font-black text-gray-400 leading-none shadow-none">S</span>}</div>}
               {isTie && <div className={`absolute -bottom-3 right-[50%] ${tieWidthClass} h-3 z-0 pointer-events-none`}><svg viewBox="0 0 100 50" preserveAspectRatio="none" className="w-full h-full stroke-black stroke-[3px] fill-transparent overflow-visible"><path d="M 0 10 Q 50 50 100 10" strokeLinecap="round" /></svg></div>}
               <div className="inline-flex items-baseline relative z-10 w-full justify-start">
@@ -6204,6 +6177,7 @@
 
       const handleInputKeyDown = (e, secId, lineIdx, barIdx, slotIdx) => {
         if (isReadOnly || isGigMode) return;
+        if (e.metaKey || e.ctrlKey || e.altKey) return; // shortcuts with ⌘/Ctrl/⌥ are handled by the global keyboard shortcuts
         const inputs = Array.from(document.querySelectorAll('.chord-input'));
         const currentIndex = inputs.indexOf(e.target);
 
@@ -6484,7 +6458,7 @@
                           </div>
                           <input id={`input-${section.id}-${lineIdx}-${barIdx}-${slotIdx}`} type="text" inputMode={(stylusMode && !freehandMode) || showChordKeyboard ? "none" : "search"} autoCapitalize="characters" spellCheck="false" autoComplete="off" value={slot}
                             onChange={(e) => updateChord(section.id, lineIdx, barIdx, slotIdx, e.target.value)} 
-                            onKeyDown={(e) => handleInputKeyDown(e, section.id, lineIdx, barIdx, slotIdx)}
+                            onKeyDown={(e) => handleInputKeyDown(e, section.id, lineIdx, barIdx, slotIdx)} data-sec={section.id} data-line={lineIdx} data-bar={barIdx} data-slot={slotIdx}
                             onBlur={(e) => {
                                let val = e.target.value.trim().toUpperCase();
                                if (val.endsWith('H') && !val.includes('_H')) updateChord(section.id, lineIdx, barIdx, slotIdx, val.slice(0,-1).replace('_S','')+'_H');
@@ -6507,6 +6481,81 @@
 
           </div>
         );
+      };
+
+      // ---- keyboard shortcuts (the full list is CCS_SHORTCUTS / the "Keyboard shortcuts" sheet)
+      ccsKeyRef.current = (e) => {
+        if (isGigMode || e.defaultPrevented || e.isComposing) return;
+        const mod = e.metaKey || e.ctrlKey, alt = e.altKey, sh = e.shiftKey, code = e.code || '', key = e.key || '';
+        const ae = document.activeElement; const inChord = !!(ae && ae.classList && ae.classList.contains('chord-input'));
+        const inText = !inChord && !!(ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable));
+        const go = (fn) => { e.preventDefault(); e.stopPropagation(); fn(); };
+        const letter = code.startsWith('Key') ? code.slice(3) : (code.startsWith('Digit') ? code.slice(5) : '');
+        // works everywhere, even in text boxes
+        if (mod && !alt && letter === 'S') return go(() => { if (sh) saveJSON(); else if (user) saveToCloud(); else { saveToDevice(); } });
+        if (mod && (code === 'Slash' || key === '/')) return go(() => setShowKeys(v => !v));
+        if (mod && !sh && !alt && (code === 'Comma' || key === ',')) return go(() => setShowSettings(true));
+        if (key === 'F1') return go(() => setShowKeys(true));
+        const overlay = showKeys || showSettings || showHome || showAllToolsModal || showMore || barMenu || secMenu || tsPop || showSongInfo || showLiveBandModal || showExport;
+        if (inText) return;                                   // title, notes, search boxes: normal typing
+        if (!mod && !alt && key === '?' ) return go(() => setShowKeys(true));
+        if (mod && !alt && letter === 'O') return go(() => toolActs.openFile());
+        if (alt && !mod && letter === 'N') return go(() => setShowHome(true));
+        if (mod && alt && letter === 'N') return go(() => setShowHome(true));
+        if (mod && !alt && letter === 'P') return go(() => sh ? exportJPG() : exportPDF());
+        if (mod && !alt && !sh && letter === 'E') return go(() => setShowExport(true));
+        if (mod && !alt && !sh && letter === 'K') return go(() => setShowLiveBandModal(true));
+        if (mod && !alt && !sh && letter === 'G') return go(() => toolActs.gig());
+        if (mod && sh && !alt && letter === 'F') return go(() => setFocusMode(f => !f));
+        if (alt && !mod && !sh && letter === 'K') return go(() => setShowChordKeyboard(v => !v));
+        if (mod && sh && !alt && (key === 'ArrowUp' || key === 'ArrowDown')) return go(() => handleGlobalTranspose(key === 'ArrowUp' ? 1 : -1));
+        if (alt && sh && !mod && (key === 'ArrowUp' || key === 'ArrowDown')) return go(() => setCapo(c => Math.max(0, Math.min(11, c + (key === 'ArrowUp' ? 1 : -1)))));
+        if (isReadOnly) return;
+        if (mod && !alt && letter === 'Z') return go(() => sh ? redo() : undo());
+        if (mod && !alt && !sh && letter === 'Y') return go(() => redo());
+        if (overlay) return;
+        if (key === 'Escape' && activeBarInfo) return go(() => { try { ae && ae.blur && ae.blur(); } catch (x) {} setActiveBarInfo(null); setShowChordKeyboard(false); });
+        const a = activeBarInfo; if (!a) { if (mod && (key === 'Home' || key === 'End')) { const ins = [...document.querySelectorAll('.chord-input')]; const t = key === 'Home' ? ins[0] : ins[ins.length - 1]; if (t) go(() => t.focus()); } return; }
+        const { secId, lineIdx, barIdx } = a; const slotIdx = a.slotIdx || 0;
+        const sc = songRef.current.sections.find(x => x.id === secId); const line = sc && sc.lines[lineIdx]; const bar = line && line[barIdx]; if (!bar) return;
+        const strip = o => { const n = JSON.parse(JSON.stringify(o)); (Array.isArray(n) ? n : [n]).forEach(b => { delete b.bid; }); return n; };
+        const setLines = fn => setSong(p => ({ ...p, sections: p.sections.map(x => x.id === secId ? { ...x, lines: fn(x.lines) } : x) }));
+        const setLine = fn => setLines(L => L.map((l, i) => i === lineIdx ? ccsFixEnds(fn(l)) : l));
+        const refocus = (dl = 0, db = 0) => setTimeout(() => { const ins = [...document.querySelectorAll('.chord-input')]; const t = ins.find(el => el.dataset && el.dataset.sec == secId && +el.dataset.line === lineIdx + dl && +el.dataset.bar === Math.max(0, barIdx + db)) || null; if (t) t.focus(); }, 30);
+        const hasSel = inChord ? ae.selectionStart !== ae.selectionEnd : !!(window.getSelection && String(window.getSelection()).length > 0);
+        // copy / cut / paste
+        if (mod && !alt && letter === 'C' && !hasSel) return go(() => sh ? copyLine(secId, lineIdx) : copyBar(secId, lineIdx, barIdx));
+        if (mod && !alt && letter === 'X' && !hasSel) return go(() => sh ? cutLine(secId, lineIdx) : cutBar(secId, lineIdx, barIdx));
+        if (!mod && sh && !alt && key === 'Delete') return go(() => cutBar(secId, lineIdx, barIdx));
+        if (mod && letter === 'V' && !hasSel) return go(() => sh ? pasteLine(secId, lineIdx, 'after') : pasteBar(secId, lineIdx, barIdx, alt ? 'after' : 'replace'));
+        if (mod && !alt && letter === 'D') return go(() => { if (sh) { setLines(L => { const n = [...L]; n.splice(lineIdx + 1, 0, strip(L[lineIdx])); return n; }); showToast('Line duplicated'); } else { setLine(l => { const n = [...l]; const c = strip(l[barIdx]); delete c.timeSignature; n.splice(barIdx + 1, 0, c); return n; }); refocus(0, 1); } });
+        // delete / clear
+        if ((key === 'Backspace' || key === 'Delete') && mod && !alt) return go(() => { if (sh) { if (sc.lines.length > 1) setLines(L => L.filter((_, i) => i !== lineIdx)); else setLines(L => [[{ leftBar: '|', rightBar: '|', slots: [''] }]]); showToast('Line deleted · ' + (CCS_IS_MAC ? '⌘Z' : 'Ctrl+Z') + ' to undo'); } else { deleteBarAt(secId, lineIdx, barIdx); refocus(0, barIdx >= line.length - 1 ? -1 : 0); } });
+        if ((key === 'Backspace' || key === 'Delete') && alt && !mod) return go(() => { patchBar(secId, lineIdx, barIdx, { slots: [''] }); refocus(); });
+        // insert
+        if (key === 'Enter' && mod && !alt) return go(() => { insertBarAt(secId, lineIdx, barIdx, !sh); refocus(0, sh ? 0 : 1); });
+        if (key === 'Enter' && alt && !mod) return go(() => { setLines(L => { const n = [...L]; n.splice(lineIdx + 1, 0, ccsFixEnds(Array.from({ length: Math.max(1, line.length) }, () => ({ leftBar: '|', rightBar: '', slots: [''] })))); return n; }); refocus(1, -barIdx); });
+        if (key === 'Enter' && alt && mod) return go(() => { if (barIdx > 0) { splitLineAt(secId, lineIdx, barIdx); refocus(1, -barIdx); } });
+        // move bar / line
+        if (alt && !mod && !sh && (key === 'ArrowLeft' || key === 'ArrowRight')) return go(() => { moveBar(secId, lineIdx, barIdx, key === 'ArrowLeft' ? -1 : 1); refocus(0, key === 'ArrowLeft' ? -1 : 1); });
+        if (alt && !mod && !sh && (key === 'ArrowUp' || key === 'ArrowDown')) return go(() => { moveLine(secId, lineIdx, key === 'ArrowUp' ? -1 : 1); refocus(key === 'ArrowUp' ? -1 : 1); });
+        // widths, line start
+        if (alt && mod && (key === 'ArrowLeft' || key === 'ArrowRight')) return go(() => { const w = Math.max(0.35, Math.min(4, (bar.w || 1) + (key === 'ArrowRight' ? 0.25 : -0.25))); patchBar(secId, lineIdx, barIdx, { w: Math.abs(w - 1) < 0.01 ? '' : w }); });
+        if (alt && mod && letter === '0') return go(() => setLine(l => l.map(b => { const n = { ...b }; delete n.w; return n; })));
+        if (alt && mod && (code === 'BracketRight' || code === 'BracketLeft')) return go(() => setLine(l => l.map((b, i) => { if (i) return b; const n = { ...b }; const v = Math.max(0, (b.lead || 0) + (code === 'BracketRight' ? 1 : -1)); if (v > 0.01) n.lead = v; else delete n.lead; return n; })));
+        // barlines, chords per bar, menus
+        if (alt && !mod && !sh && code === 'BracketLeft') return go(() => patchBar(secId, lineIdx, barIdx, { leftBar: bar.leftBar === '|:' ? '|' : '|:' }));
+        if (alt && !mod && !sh && code === 'BracketRight') return go(() => setLine(l => l.map((b, i) => i !== barIdx ? b : { ...b, rightBar: b.rightBar === ':|' ? (i === l.length - 1 ? '|' : '') : ':|' })));
+        if (alt && !mod && !sh && ['1', '2', '3', '4'].includes(letter)) return go(() => { const n = +letter; const old = bar.slots || ['']; patchBar(secId, lineIdx, barIdx, { slots: Array.from({ length: n }, (_, i) => old[i] || '') }); refocus(); });
+        if (alt && sh && !mod && letter === 'T') return go(() => { const el = document.querySelector('[data-bid="' + bar.bid + '"]'); const r = el ? el.getBoundingClientRect() : { left: 100, top: 100 }; setTsPop({ secId, lineIdx, barIdx, x: r.left + 10, y: r.top + 10 }); });
+        if ((alt && !mod && !sh && letter === 'M') || (sh && key === 'F10') || key === 'ContextMenu') return go(() => { const el = document.querySelector('[data-bid="' + bar.bid + '"]'); const r = el ? el.getBoundingClientRect() : { right: 200, top: 100 }; openBarMenu(r.right, r.top, secId, lineIdx, barIdx); });
+        if (alt && sh && !mod && letter === 'M') return go(() => setSecMenu(secId));
+        // chord marks
+        const markMap = { H: '_H', S: '_S', T: '_T', P: '_P' };
+        if (alt && !mod && !sh && markMap[letter]) return go(() => toggleModifier(markMap[letter]));
+        if (alt && !mod && !sh && code === 'Period') return go(() => toggleModifier('.'));
+        if (mod && !alt && !sh && ['B', 'I', 'U'].includes(letter)) return go(() => { const k = letter.toLowerCase(); const on = bar.fmt && bar.fmt[k] != null ? !!bar.fmt[k] : !!chordFmt[k]; patchBar(secId, lineIdx, barIdx, { fmt: { ...(bar.fmt || {}), [k]: !on } }); });
+        if (mod && (key === 'Home' || key === 'End')) return go(() => { const ins = [...document.querySelectorAll('.chord-input')]; const t = key === 'Home' ? ins[0] : ins[ins.length - 1]; if (t) t.focus(); });
       };
 
       return (
@@ -6803,7 +6852,7 @@
             {/* next: ChordCharter-style keypad */}
             {showChordKeyboard && !isGigMode && !isReadOnly && (
               <CcsKeypad song={song} info={activeBarInfo} history={kpHist} onClearHistory={() => { setKpHist([]); showToast('Chord history cleared'); }} onRemoveHistory={c => setKpHist(h => h.filter(x => x !== c))}
-                fmt={c => ccsChordStyle(String(c).replace(/(_H|_S|_T|\.)+$/, ''), chordStyle).replace(/#/g, '\u266f').replace(/([A-G])b/g, '$1\u266d')}
+                fmt={c => ccsChordStyle(String(c).replace(/(_H|_S|_T|_P|\.)+$/, ''), chordStyle).replace(/#/g, '\u266f').replace(/([A-G])b/g, '$1\u266d')}
                 onRoot={() => { if (keypadAutoAdvance && keypadPendingJump && keypadJumpTimerRef.current) { clearKeypadJumpTimer(); advanceToNextBar(activeBarInfoRef.current); return true; } return false; }}
                 onSet={v => { let ci = activeBarInfoRef.current; if (!ci) { const fs = songRef.current.sections[0]; if (!fs || !fs.lines.length) return; ci = { secId: fs.id, lineIdx: 0, barIdx: 0, slotIdx: 0 }; setActiveBarInfo(ci); activeBarInfoRef.current = ci; } updateChord(ci.secId, ci.lineIdx, ci.barIdx, ci.slotIdx || 0, v); }}
                 onAfterEdit={() => { if (keypadAutoAdvance && activeBarInfoRef.current) scheduleKeypadAutoJump(activeBarInfoRef.current); }}
@@ -7031,6 +7080,7 @@
                   </Card>
 
                   <Card id="keypad" icon="keyboard" title="Keypad & typing">
+                    <Row label="Keyboard shortcuts" hint={'For a Mac, PC or iPad keyboard: save, copy and paste bars and lines, transpose, capo, hold, tie, push and more. ' + (CCS_IS_MAC ? '⌘/' : 'Ctrl+/') + ' shows the list anywhere.'}><button data-testid="open-shortcuts" onClick={() => setShowKeys(true)} className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-bold"><i className="fas fa-keyboard mr-1"></i>Show list</button></Row>
                     <Row label="Show all chord types" hint="Keep the keypad's More row open. The keypad also remembers your last choice." scope="device"><Tog tid="kpmore-toggle" on={(() => { try { return localStorage.getItem('ccs_kp_more') !== '0'; } catch (e) { return true; } })()} onChange={v => { try { localStorage.setItem('ccs_kp_more', v ? '1' : '0'); } catch (e) {} setDialog(d => d); showToast(v ? 'Keypad opens with all chord types' : 'Keypad opens with the short list'); }} /></Row>
                     <div className="py-2 border-b border-gray-100"><div className="flex items-baseline gap-2"><span className="text-[13px] font-bold text-gray-900">Keypad colours</span><span className="text-[10px] font-bold uppercase text-gray-400">this device</span></div><CcsKpThemePicker value={kpTheme} onChange={v => { setKpThemeS(v); try { localStorage.setItem('ccs_kp_theme', v); } catch (e) {} window.dispatchEvent(new Event('ccs-kptheme')); }} /></div>
                     <Row label="Auto jump to next bar" hint="After a short pause on the keypad" scope="device"><Tog tid="autojump-toggle" on={keypadAutoAdvance} onChange={setKeypadAutoAdvance} /></Row>
@@ -7111,6 +7161,7 @@
             </div>);
           })()}
           <CcsPrefSync user={user} />
+          {showKeys && <CcsShortcuts onClose={() => setShowKeys(false)} />}
           {showMore && <MoreSheet onClose={() => setShowMore(false)} signedIn={!!user} hasCloud={!!cloudId} items={toolActs} />}
           {showSongInfo && (
             <div data-testid="songinfo" className="no-print fixed inset-0 bg-black/50 z-[70] flex items-end sm:items-center justify-center sm:p-4" onPointerDown={e => { if (e.target === e.currentTarget) setShowSongInfo(false); }}>
@@ -7175,6 +7226,7 @@
                       ...(cloudId ? [['clock-rotate-left', 'History', 'Earlier versions', toolActs.history]] : []),
                     ]],
                     ['Help', [
+                      ['keyboard', 'Keyboard shortcuts', (CCS_IS_MAC ? '⌘/' : 'Ctrl+/') + ' or ? · for a physical keyboard', toolActs.shortcuts],
                       ['circle-question', 'Quick tour', 'One-minute walk through', toolActs.tour],
                       ['circle-info', 'About', 'Version and credits', toolActs.about],
                     ]],

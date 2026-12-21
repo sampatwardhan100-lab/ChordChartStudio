@@ -28,6 +28,8 @@ Still to do:
 - [ ] Space between lines setting (Normal / More / Most), page breaks follow it
 - [ ] Settings sync across devices for the main app's look/keypad/chord settings (ccs_users/<uid> mainPrefs/mainMs; the facelift now writes its own prefs with merge so both live in one document)
 - [ ] Top bar that fits every width (iPad portrait showed no account button before 12.1); labels drop to icons below 1024 px
+- [ ] Keyboard shortcuts for a physical keyboard (Classic 12.2: save/open/new/PDF/share/settings, copy-cut-paste-duplicate-delete bars and lines, insert bars/lines, move, widths, line start, chords per bar, repeats, hold/stop/dot/tie/push, B/I/U, transpose, capo, keypad, focus; ⌘/ shows the list)
+- [ ] Push mark `_P` (off-beat: chord comes in just before the beat, drawn as ^ ); the facelift must at least keep it when it saves and not show it as text
 - [ ] Gig mode: tap left/right edge to turn pages (facelift has zones; check they match), next-song name in the info strip
 
 ## 2. Reference audio synced to the chart (7C: first version done)
