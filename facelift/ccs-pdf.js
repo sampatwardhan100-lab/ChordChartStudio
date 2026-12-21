@@ -8,7 +8,7 @@
   const FAM0 = 'Helvetica, Arial, sans-serif', FAMB = '"Petaluma Script", Helvetica, Arial, sans-serif'; let BOOK = false;
   const fontCss = (sz, bold, ital) => BOOK ? sz + 'px ' + FAMB : (ital ? 'italic ' : '') + (bold ? 'bold ' : '') + sz + 'px ' + FAM0;
   const mw = (s, sz, bold, ital) => { mctx.font = fontCss(sz, bold, ital); return mctx.measureText(String(s)).width; };
-  const MODS = ['_H', '_S', '_T'];
+  const MODS = ['_H', '_S', '_T', '_P'];
   function splitChord(raw) {
     let b = String(raw || ''), mods = ''; MODS.forEach(m => { if (b.indexOf(m) >= 0) { b = b.replace(m, ''); mods += m; } }); if (b.indexOf('.') >= 0) { b = b.replace('.', ''); mods += '.'; }
     return { base: b, mods };
@@ -58,13 +58,13 @@
       (sec.lines || []).forEach((line, li) => {
         if (!line.length) return;
         const brk = li > 0 && line[0] && line[0].pageBreak;
-        const n = Math.max(line.length, bpl), bw = W / n, ik = inkLine(line, bw), rowH = 2 * ik.hh + 12; let up = Math.max(0, lastBot + ik.upN - (y + 6)), dn = Math.max(0, ik.dnN - 12);
+        const n = Math.max(line.length, bpl), bw = W / n, WS = line.map(b => b.w > 0 ? b.w : 1), LEAD = (line[0] && line[0].lead > 0) ? line[0].lead : 0, TAIL = (line[line.length - 1] && line[line.length - 1].tail > 0) ? line[line.length - 1].tail : 0, CUST = LEAD > 0 || TAIL > 0 || WS.some(w => w !== 1), UW = CUST ? W / Math.max(WS.reduce((a, c) => a + c, 0) + LEAD + TAIL, bpl) : bw, BWS = WS.map(w => CUST ? w * UW : bw), XS = BWS.map((_, i) => MX + (CUST ? (LEAD + WS.slice(0, i).reduce((a, c) => a + c, 0)) * UW : i * bw)), ik = inkLine(line, bw), rowH = 2 * ik.hh + 12; let up = Math.max(0, lastBot + ik.upN - (y + 6)), dn = Math.max(0, ik.dnN - 12);
         if ((brk && y > MT + 20) || y + up + rowH + dn > PH - MB) { newPage(); up = Math.max(0, lastBot + ik.upN - (y + 6)); if (li > 0 || brk) { T(MX, y + 9, String(sec.name || '').toUpperCase() + ' (cont.)', 8, { gray: 1 }); y += 14; lastBot = y - 4; up = Math.max(0, lastBot + ik.upN - (y + 6)); } }
         y += up; const top = y + 6, bot = y + rowH - 6; let tie = null; const arc = (x1, x2, yy) => { const d = Math.max(3, Math.min(7, (x2 - x1) / 5)); let px = x1, py = yy; for (let s = 1; s <= 12; s++) { const t = s / 12, nx2 = x1 + (x2 - x1) * t, ny = yy + d * Math.sin(Math.PI * t); L(px, py, nx2, ny, 0.9); px = nx2; py = ny; } };
-        if (style === 'table') { L(MX, top, MX + bw * line.length, top, 1.4); L(MX, bot, MX + bw * line.length, bot, 1.4); }
-        if (style === 'cards') line.forEach((bar, i) => RR(MX + i * bw + 1.5, top, bw - 3, bot - top, 7, 0.945));
+        if (style === 'table') { const tx0 = XS[0], tx1 = XS[line.length - 1] + BWS[line.length - 1]; L(tx0, top, tx1, top, 1.4); L(tx0, bot, tx1, bot, 1.4); }
+        if (style === 'cards') line.forEach((bar, i) => RR(XS[i] + 1.5, top, BWS[i] - 3, bot - top, 7, 0.945));
         line.forEach((bar, i) => {
-          const x0 = MX + i * bw, x1 = x0 + bw;
+          const bw = BWS[i], x0 = XS[i], x1 = x0 + bw;
           const mid = (top + bot) / 2;
           const draw = (x, t) => {
             if (!t) return; const th = 2.6, tn = 1.1;
@@ -86,6 +86,7 @@
             const disp = gc(base), m = /^([A-G])([#b♯♭]?)(.*)$/.exec(disp); const parts = [];
             if (m) { parts.push([m[1], BOOK ? 18 : 15, 0]); if (m[2]) parts.push([m[2] === '#' ? '♯' : m[2] === 'b' ? '♭' : m[2], BOOK ? 11 : 10, BOOK ? -8 : -5]); if (m[3]) parts.push([m[3], BOOK ? 11 : 10, BOOK ? 1 : -5]); } else parts.push([disp, BOOK ? 18 : 15, 0]);
             let tot = parts.reduce((a, p) => a + mw(p[0], p[1], 1), 0); const nxt = slots.reduce((m, r2, k2) => { if (!r2 || k2 === k) return m; const pv2 = bar.pos && bar.pos[k2], f2 = pv2 != null ? Math.max(0, Math.min(0.97, pv2 / nb)) : k2 / slots.length; return f2 > fr ? Math.min(m, f2) : m; }, 1.0); const room = (bw - PADX * 2) * (nxt - fr); const fit = slots.length > 1 && tot > room - 3 ? Math.max(0.6, (room - 3) / tot) : 1; if (fit < 1) { parts.forEach(p => { p[1] = Math.round(p[1] * fit * 10) / 10; }); tot = parts.reduce((a, p) => a + mw(p[0], p[1], 1), 0); } let x = sx; const base0 = (top + bot) / 2 + 5;
+            if (mods.indexOf('_P') >= 0) T(x - 2, base0 - 13, '^', 9, { bold: 1, align: 'r' });
             if (mods.indexOf('_H') >= 0 || mods.indexOf('_S') >= 0) { T(x - 1, base0 - 11, mods.indexOf('_H') >= 0 ? 'H' : 'S', 7, { bold: 1, align: 'r' }); }
             if (tie) { arc(tie.x, Math.max(tie.x + 8, sx - 1), tie.y); tie = null; } else if (tieCarry) { arc(Math.max(MX, sx - 18), sx - 1, base0 + 3); } tieCarry = false;
             parts.forEach(p => { T(x, base0 + p[2], p[0], p[1], { bold: 1, acc: /^[♯♭]$/.test(p[0]) ? 1 : 0 }); x += mw(p[0], p[1], 1); });
@@ -94,7 +95,7 @@
           });
         });
         if (tie) { arc(tie.x, tie.x + 22, tie.y); tieCarry = true; } else tieCarry = false;
-        ik.bars.forEach(o => { const bx = MX + o.i * bw, my = (top + bot) / 2; pushInk(ops, o.s, q => ({ x: bx + q.x * bw, y: my + q.y * bw }), (o.s.size || 3) * bw / o.s.a.w); });
+        ik.bars.forEach(o => { const bx = XS[o.i], my = (top + bot) / 2; pushInk(ops, o.s, q => ({ x: bx + q.x * bw, y: my + q.y * bw }), (o.s.size || 3) * bw / o.s.a.w); });
         ik.free.forEach(s => { const ey = s.a.e === 't' ? top : bot; pushInk(ops, s, q => ({ x: MX + q.x * W, y: ey + q.y * W }), (s.size || 3) * W / s.a.w); });
         y += rowH + dn; lastBot = y - 6;
       });

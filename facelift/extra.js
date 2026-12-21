@@ -748,7 +748,7 @@
   function gigBlocks(song) {
     const blocks = []; G.ts = F.tsMapOf(song);
     blocks.push('<div class="gh"><div class="gt">' + esc(song.title || 'Untitled') + '</div>' + (song.artist ? '<div class="ga">' + esc(song.artist) + '</div>' : '') + '<div class="gm">' + [song.key ? 'Key ' + esc(song.key) : '', song.tempo ? '♩ ' + esc(song.tempo) : '', esc(song.timeSignature || ''), Number(G.capo) ? 'Capo ' + esc(G.capo) : ''].filter(Boolean).join(' · ') + '</div></div>');
-    song.sections.forEach(sec => sec.lines.forEach((line, li) => { const row = '<div class="row" style="grid-template-columns:repeat(' + Math.max(1, line.length) + ',minmax(0,1fr))">' + line.map((b, bi) => gbar(b, bi, line)).join('') + '</div>'; blocks.push((li === 0 ? '<div class="gs">' + esc(sec.name) + '</div>' : '') + row); }));
+    song.sections.forEach((sec, si) => sec.lines.forEach((line, li) => { const row = '<div class="row' + (F.rowCut && F.rowCut(line) ? ' cut' : '') + '" style="grid-template-columns:' + (F.rowCols ? F.rowCols(line) : 'repeat(' + Math.max(1, line.length) + ',minmax(0,1fr))') + '">' + line.map((b, bi) => { const g = gbar(b, bi, line); return bi === 0 && b.lead > 0 ? g.replace(/^<div /, '<div style="grid-column-start:2" ') : g; }).join('') + '</div>'; blocks.push((li === 0 ? '<div class="gs" data-si="' + si + '">' + esc(sec.name) + '</div>' : '') + row); }));
     return blocks;
   }
   function gigPaginate() {
@@ -1213,7 +1213,7 @@
       try { if (F.subscribeLibrary) F.subscribeLibrary(); if (S.user) slSubscribe(); } catch (x) {} setTimeout(() => { busy = false; hideBar(); toast('Refreshed'); }, 900); });
   }
   F.quickShare = quickShare;
-  F.ioSheet = ioSheet; F.textToSongs = textToSongs;
+  F.ioSheet = ioSheet; F.textToSongs = textToSongs; F.ioAct = ioAct;
 
   F.HOOKS.push((e, t, d) => {
     if (d.io === 'pb' && t.tagName === 'BUTTON') { F.__pb = +d.v || 1; document.querySelectorAll('#ioPB button').forEach(x => x.classList.toggle('on', x === t)); return true; }

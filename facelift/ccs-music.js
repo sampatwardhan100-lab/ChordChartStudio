@@ -15,7 +15,7 @@
     const transposeChordString = (chordRaw, steps, flatPref) => {
       if (!chordRaw) return '';
       let cleanText = chordRaw;
-      const mods = ['_H', '_S', '_T', '.'];
+      const mods = ['_H', '_S', '_T', '_P', '.'];
       let foundMods = '';
       mods.forEach(mod => { if (cleanText.includes(mod)) { foundMods += mod; cleanText = cleanText.replace(mod, ''); } });
       
@@ -73,7 +73,7 @@
     const chordToStyle = (chordRaw, songKey, style) => {
       if (!chordRaw || !style || style === 'standard') return chordRaw;
       let text = chordRaw; let mods = '';
-      ['_H', '_S', '_T', '.'].forEach(m => { if (text.includes(m)) { mods += m; text = text.replace(m, ''); } });
+      ['_H', '_S', '_T', '_P', '.'].forEach(m => { if (text.includes(m)) { mods += m; text = text.replace(m, ''); } });
       const km = String(songKey || '').match(/^[A-Ga-g][#b♯♭]?/);
       const keyIdx = km ? getNoteIndex(km[0]) : -1;
       if (style !== 'solfege' && keyIdx === -1) return chordRaw;
@@ -103,7 +103,7 @@
     const CCS_INSTR = { C: { label: 'Concert pitch (C)', short: 'Concert', st: 0 }, Bb: { label: 'Bb instruments (trumpet, clarinet, tenor sax)', short: 'Bb', st: 2 }, Eb: { label: 'Eb instruments (alto / bari sax)', short: 'Eb', st: 9 }, F: { label: 'F instruments (horn)', short: 'F', st: 7 } };
         function ccsChordStyle(chord, style) {
       if (!chord || !style || style === 'std') return chord;
-      const mods = ['_H', '_S', '_T', '.']; let found = '', c = chord; mods.forEach(m => { if (c.includes(m)) { found += m; c = c.replace(m, ''); } });
+      const mods = ['_H', '_S', '_T', '_P', '.']; let found = '', c = chord; mods.forEach(m => { if (c.includes(m)) { found += m; c = c.replace(m, ''); } });
       const parts = c.split('/'); const mm = parts[0].match(/^([A-Ga-g][#b♯♭]?)(.*)$/); if (!mm) return chord;
       let r = mm[2];
       r = r.replace(/^(?:Δ|△|M(?=7|9|11|13|$))/, 'maj').replace(/^ø/, 'm7b5').replace(/^°/, 'dim').replace(/^min/i, 'm').replace(/^-/, 'm').replace(/^\+/, 'aug');

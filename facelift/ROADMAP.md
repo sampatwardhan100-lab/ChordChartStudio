@@ -7,29 +7,31 @@ Things the main (Classic v12) app has now that the facelift doesn't, or does dif
 
 Already brought over in 9A: chord history chips, song-wide bar/line in the keypad header, templates, view links, chord text / font / section colours / bar numbers, auto-fit of long chords, Gig clock + song timer, guest start, Page view (A4 sheets).
 
+Brought over in 10A (Dec 21 2026): keypad colours + keypad settings button, bar widths with drag handles, line start/end, chord B/I/U (all + per bar), section look by holding the name, keyboard shortcuts (Mac + Windows, Ctrl+/ for the list), push mark, light theme default, 4-tile More sheet, solid iPhone top strip. The facelift's own Spacing setting covers line gaps.
+
 Still to do:
-- [ ] Keypad colour themes (Classic, Light, Midnight, Ocean, Warm, Forest, High contrast) — Settings → Keypad & typing and the keypad's own settings button
-- [ ] Keypad settings button on the keypad itself (colours, size, all chord types, auto jump + delay, clear history, MIDI, All settings)
-- [ ] Keypad Compact / Full size and a two-column layout on a phone turned sideways
-- [ ] Bar widths: drag the handle between two bars to give one more room; "Equal bar widths" in the line tools; saved with the song (bar.w; the facelift must at least keep this field when it saves)
+- [x] Keypad colour themes (Classic, Light, Midnight, Ocean, Warm, Forest, High contrast) — Settings → Keypad & typing and the keypad's own settings button
+- [x] Keypad settings button on the keypad itself (colours, size, all chord types, auto jump + delay, clear history, MIDI, All settings)
+- [x] Keypad Compact / Full size and a two-column layout on a phone turned sideways
+- [x] Bar widths: drag the handle between two bars to give one more room; "Equal bar widths" in the line tools; saved with the song (bar.w; the facelift must at least keep this field when it saves)
 - [ ] Bar lines after adding or removing bars: the last bar of a line always closes it; a plain line between bars is drawn once (Classic's insert-before/after, delete and "add bar at the end" now do this)
 - [ ] Grouped bar menu with a "Whole line" group: move line up/down, copy, cut, paste below, add a bar at the end, page break, delete line
 - [ ] Start screen (Home) with New chart templates, Open / Paste / Import many and recent songs; "New chart" group at the top of the Menu; "+ New" button in the top bar on iPad/computer
-- [ ] Menu and Tools at 4 tiles per row
-- [ ] Light app colours by default (dark only when picked)
-- [ ] Home Screen app on iPhone: solid status-bar area (viewport-fit=cover + safe-area padding; theme colour white) — check the facelift for the same blurred top edge
+- [x] Menu and Tools at 4 tiles per row
+- [x] Light app colours by default (dark only when picked)
+- [x] Home Screen app on iPhone: solid status-bar area (viewport-fit=cover + safe-area padding; theme colour white) — check the facelift for the same blurred top edge
 - [ ] Song details sheet from the title (title, artist, key, tempo, time, capo)
 - [ ] One-time tips instead of the auto tour; fewer routine pop-ups
-- [ ] Chord text style: Bold / Italic / Underline for all chords (Settings) and per bar (bar.fmt {b,i,u}); the facelift must keep bar.fmt when it saves
-- [ ] Section settings by holding a section name (or its ⋯): name chips, colour (section.color), size (section.size px), bold/italic/underline (section.fmt), move, duplicate, delete
+- [x] Chord text style: Bold / Italic / Underline for all chords (Settings) and per bar (bar.fmt {b,i,u}); the facelift must keep bar.fmt when it saves
+- [x] Section settings by holding a section name (or its ⋯): name chips, colour (section.color), size (section.size px), bold/italic/underline (section.fmt), move, duplicate, delete
 - [ ] Time signature tap opens only a time-signature picker (common meters, other n/d, remove); no second "all options" bar window
-- [ ] Line start/end: green handles on the first bar's left edge and last bar's right edge (bar.lead on the first bar, bar.tail on the last, in bar-widths, snapping to quarters and whole bars); line tools "Start a bar later / earlier" and "Fill the line" — e.g. a 2-bar line that starts under bar 3
+- [x] Line start/end: green handles on the first bar's left edge and last bar's right edge (bar.lead on the first bar, bar.tail on the last, in bar-widths, snapping to quarters and whole bars); line tools "Start a bar later / earlier" and "Fill the line" — e.g. a 2-bar line that starts under bar 3
 - [ ] Bar menu stays open for a run of edits (second action within 15 s), with Done
-- [ ] Space between lines setting (Normal / More / Most), page breaks follow it
-- [ ] Settings sync across devices for the main app's look/keypad/chord settings (ccs_users/<uid> mainPrefs/mainMs; the facelift now writes its own prefs with merge so both live in one document)
+- [x] Space between lines setting (Normal / More / Most), page breaks follow it
+- [x] Settings sync across devices for the main app's look/keypad/chord settings (ccs_users/<uid> mainPrefs/mainMs; the facelift now writes its own prefs with merge so both live in one document)
 - [ ] Top bar that fits every width (iPad portrait showed no account button before 12.1); labels drop to icons below 1024 px
-- [ ] Keyboard shortcuts for a physical keyboard (Classic 12.2: save/open/new/PDF/share/settings, copy-cut-paste-duplicate-delete bars and lines, insert bars/lines, move, widths, line start, chords per bar, repeats, hold/stop/dot/tie/push, B/I/U, transpose, capo, keypad, focus; ⌘/ shows the list)
-- [ ] Push mark `_P` (off-beat: chord comes in just before the beat, drawn as ^ ); the facelift must at least keep it when it saves and not show it as text
+- [x] Keyboard shortcuts for a physical keyboard (Classic 12.2: save/open/new/PDF/share/settings, copy-cut-paste-duplicate-delete bars and lines, insert bars/lines, move, widths, line start, chords per bar, repeats, hold/stop/dot/tie/push, B/I/U, transpose, capo, keypad, focus; ⌘/ shows the list)
+- [x] Push mark `_P` (off-beat: chord comes in just before the beat, drawn as ^ ); the facelift must at least keep it when it saves and not show it as text
 - [ ] Gig mode: tap left/right edge to turn pages (facelift has zones; check they match), next-song name in the info strip
 
 ## 2. Reference audio synced to the chart (7C: first version done)

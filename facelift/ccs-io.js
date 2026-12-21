@@ -1,7 +1,7 @@
 /* Chord Chart Studio facelift: text / ChordPro / bundle import and export.
    The functions below are copied from Classic so both versions read and write the same files. */
 (function () {
-    const ccsSlotText = (s) => { const t = String(s || '').trim(); if (!t) return ''; return t.replace(/_H/g, '').replace(/_S/g, '').replace(/_T/g, '~').replace(/\./g, ''); };
+    const ccsSlotText = (s) => { const t = String(s || '').trim(); if (!t) return ''; return t.replace(/_H/g, '').replace(/_S/g, '').replace(/_P/g, '^').replace(/_T/g, '~').replace(/\./g, ''); };
     function songToText(song) {
       const out = [];
       out.push(String(song.title || 'Untitled'));
@@ -127,7 +127,7 @@
   /* ---------- chart -> MIDI (chords as block voicings, bass note, tempo, time signature, section markers) ---------- */
   const PCS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   function chordNotes(raw) {
-    let c = String(raw || '').replace(/_H|_S|_T|\./g, '').trim(); if (!c) return null;
+    let c = String(raw || '').replace(/_H|_S|_T|_P|\./g, '').trim(); if (!c) return null;
     const m = /^([A-G])([#b♯♭]?)(.*)$/.exec(c); if (!m) return null; let root = PCS[m[1]] + (m[2] === '#' || m[2] === '♯' ? 1 : (m[2] === 'b' || m[2] === '♭') ? -1 : 0), q = m[3], bass = null;
     const si = q.indexOf('/'); if (si >= 0) { const bm = /^([A-G])([#b♯♭]?)/.exec(q.slice(si + 1)); if (bm) bass = PCS[bm[1]] + (bm[2] === '#' || bm[2] === '♯' ? 1 : (bm[2] === 'b' || bm[2] === '♭') ? -1 : 0); q = q.slice(0, si); }
     q = q.replace(/\(|\)/g, '').replace('♭', 'b').replace('♯', '#');

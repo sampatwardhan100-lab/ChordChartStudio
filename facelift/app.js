@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.9C';
+  const VERSION = '12.0.0-alpha.10A';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -362,7 +362,7 @@
       else if (v.mode !== 'standard') c = M.chordToStyle(c, song.key, v.mode);
       else if (M.CCS_INSTR[v.instr].st - capo + tr !== 0) c = M.ccsShiftChord(c, M.CCS_INSTR[v.instr].st - capo + tr, song.key);
       if (v.simplify && v.mode === 'standard') {
-        const mods = ['_H', '_S', '_T', '.']; let found = ''; mods.forEach(m => { if (c.includes(m)) { found += m; c = c.replace(m, ''); } });
+        const mods = ['_H', '_S', '_T', '_P', '.']; let found = ''; mods.forEach(m => { if (c.includes(m)) { found += m; c = c.replace(m, ''); } });
         c = c.split('/').map(p => { const m = p.match(/^([A-G][#b♯♭]?)(min|m(?!aj)|dim|aug|sus)?/i); return m ? m[1] + (m[2] ? m[2].toLowerCase().replace('min', 'm') : '') : p; }).join('/') + found;
       }
       if (v.mode === 'standard' && v.style !== 'std') c = M.ccsChordStyle(c, v.style);
@@ -377,12 +377,12 @@
     return '<div class="vwnote"><span>Showing: ' + esc(bits.join(' · ')) + '</span><button data-vw="open">Change</button></div>';
   }
   // slot marks (same codes as Classic): _H hold, _S stop, _T tie to next, '.' dotted
-  function splitMods(ch) { let base = String(ch || ''), mods = ''; ['_H', '_S', '_T'].forEach(m => { if (base.indexOf(m) >= 0) { base = base.replace(m, ''); mods += m; } }); if (base.indexOf('.') >= 0) { base = base.replace('.', ''); mods += '.'; } return { base, mods }; }
+  function splitMods(ch) { let base = String(ch || ''), mods = ''; ['_H', '_S', '_T', '_P'].forEach(m => { if (base.indexOf(m) >= 0) { base = base.replace(m, ''); mods += m; } }); if (base.indexOf('.') >= 0) { base = base.replace('.', ''); mods += '.'; } return { base, mods }; }
   function fmtChord(ch) {
     if (!ch) return '';
     const { base, mods } = splitMods(ch); if (!mods) return fmtBase(base);
     const has = m => mods.indexOf(m) >= 0;
-    return '<span class="cm' + (has('_T') ? ' tie' : '') + '">' + (has('_H') ? '<sup class="mk">H</sup>' : has('_S') ? '<sup class="mk">S</sup>' : '') + fmtBase(base) + (has('.') ? '<b class="dot">.</b>' : '') + '</span>';
+    return '<span class="cm' + (has('_T') ? ' tie' : '') + (has('_P') ? ' push' : '') + '">' + (has('_P') ? '<sup class="mk pu" title="Push: just before the beat">^</sup>' : '') + (has('_H') ? '<sup class="mk">H</sup>' : has('_S') ? '<sup class="mk">S</sup>' : '') + fmtBase(base) + (has('.') ? '<b class="dot">.</b>' : '') + '</span>';
   }
   function fmtBase(ch) {
     if (!ch) return '';
@@ -467,13 +467,20 @@
       h += '<div class="sec">' + (ed ? '<input class="secin" data-secname="' + si + '" value="' + esc(sec.name) + '" aria-label="Section name" autocomplete="off"><button class="secmenu" data-sec="' + si + '" aria-label="Section options">⋯</button>' : '<b>' + esc(sec.name) + '</b>') + '</div>';
       sec.lines.forEach((line, li) => {
         if (line[0] && line[0].pageBreak && (si > 0 || li > 0)) h += '<div class="pgbrk"><span><i class="fas fa-scissors"></i> New page starts here</span></div>';
-        h += '<div class="row" style="grid-template-columns:repeat(' + Math.max(1, line.length) + ',minmax(0,1fr))">' + line.map((b, bi) => { n++; return barHTML(b, line[bi + 1], bi === 0, line[bi - 1]).replace(/<\/div>$/, '<span class="n">' + n + '</span></div>'); }).join('') + '</div>';
+        const cols = rowCols(line);
+        h += '<div class="row' + (rowCut(line) ? ' cut' : '') + '" data-si="' + si + '" data-li="' + li + '" style="grid-template-columns:' + cols + '">' + line.map((b, bi) => { n++; let bh = barHTML(b, line[bi + 1], bi === 0, line[bi - 1]).replace(/<\/div>$/, '<span class="n">' + n + '</span></div>'); if (bi === 0 && b.lead > 0) bh = bh.replace(/^<div /, '<div style="grid-column-start:2" '); return bh; }).join('') + '</div>';
         if (ed && S.lineTools && S.lineTools.si === si && S.lineTools.li === li) h += lineBarHTML(si, li, line.length);
       });
       if (ed) h += '<button class="addline" data-addline="' + si + '">+ ADD LINE</button>';
     });
     if (ed) h += '<button class="addsec" data-addsec="1">+ Add section</button>';
     return h + '</div>';
+  }
+  /* grid columns of a line: equal bars, or bar widths (bar.w) with room before the first bar (lead) and after the last (tail), all in bar-widths */
+  function rowCut(line) { return !!(line[0] && (line[0].lead > 0 || line[line.length - 1].tail > 0)); }
+  function rowCols(line) {
+    const custom = line.some(b => (b.w && b.w !== 1)) || (line[0] && line[0].lead > 0) || (line[line.length - 1] && line[line.length - 1].tail > 0);
+    return custom ? ((line[0].lead > 0 ? 'minmax(0,' + line[0].lead + 'fr) ' : '') + line.map(b => 'minmax(0,' + (b.w || 1) + 'fr)').join(' ') + (line[line.length - 1].tail > 0 ? ' minmax(0,' + line[line.length - 1].tail + 'fr)' : '')) : 'repeat(' + Math.max(1, line.length) + ',minmax(0,1fr))';
   }
   function lineBarHTML(si, li, n) {
     const pb = !!(S.cur.song.sections[si] && S.cur.song.sections[si].lines[li] && S.cur.song.sections[si].lines[li][0] && S.cur.song.sections[si].lines[li][0].pageBreak);
@@ -742,7 +749,7 @@
     const bassRow = '<div class="keys bass"><button class="q' + (!S.kp.bass ? ' on' : '') + '" data-b="">no bass</button>' + R.map(r => '<button class="q' + (r === S.kp.bass ? ' on' : '') + '" data-b="' + r + '">/' + pretty(r) + '</button>').join('') + '</div>';
     const qualRow = '<div class="keys quals">' + (ext ? QUALS_X : QUALS).map(q => '<button class="q' + (q === S.kp.q && S.kp.root ? ' on' : '') + '" data-q="' + q + '">' + (q || 'maj') + '</button>').join('') + '</div>';
     if (ext) h += qualRow + bassRow; else h += S.bassMode ? bassRow : qualRow;
-    { const mm = S.kp.mods || ''; const M = (m, lab, tip) => '<button class="q' + (mm.indexOf(m) >= 0 ? ' on' : '') + '" data-mod="' + m + '" title="' + tip + '">' + lab + '</button>'; h += '<div class="keys marks">' + M('_H', 'Hold', 'Hold this chord') + M('_S', 'Stop', 'Stop (short hit)') + M('.', 'Dot', 'Dotted') + M('_T', 'Tie', 'Tie to the next chord') + '</div>'; }
+    { const mm = S.kp.mods || ''; const M = (m, lab, tip) => '<button class="q' + (mm.indexOf(m) >= 0 ? ' on' : '') + '" data-mod="' + m + '" title="' + tip + '">' + lab + '</button>'; h += '<div class="keys marks">' + M('_H', 'Hold', 'Hold this chord') + M('_S', 'Stop', 'Stop (short hit)') + M('.', 'Dot', 'Dotted') + M('_T', 'Tie', 'Tie to the next chord') + M('_P', 'Push', 'Push: the chord comes in just before the beat (off-beat)') + '</div>'; }
     h += '<div class="krow" style="--kc:' + (ext ? 6 : 7) + '"><button data-k="prev">‹ Bar</button><button data-k="next">Bar ›</button>' + (ext ? '' : '<button data-k="bassmode"' + (S.bassMode ? ' class="on"' : '') + '>/ Bass</button>') + '<button data-k="flat">♯/♭</button><button data-k="same" aria-label="Repeat previous chord">%</button><button data-k="type"' + (S.typeMode ? ' class="on"' : '') + ' aria-label="Type with the device keyboard">⌨</button><button data-k="clear" class="clr">⌫</button></div>';
     return h;
   }
@@ -1521,7 +1528,7 @@
     if (window.ccsFb || window.ccsFbFailed) start(); else { window.addEventListener('ccsfb', start, { once: true }); setTimeout(start, 6500); }
   }
   window.__ccsFacelift = { S, VERSION };
-  window.__fl = Object.assign(window.__fl || {}, { tsMapOf, tsMark, capoShow, subscribeLibrary, openBarSheet, drawTies, backErase, viewTr, setViewTr, capoMode, capoNum, paintLists, allTags, hasPos, beatsOf, slotFrac, vwNote, barEdges, edgeType, S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, vwChord, fmtView, vwActive, vwSave, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
+  window.__fl = Object.assign(window.__fl || {}, { rowCols, rowCut, transposeSong, openSecSheet, showLineTools, hideLineTools, tsMapOf, tsMark, capoShow, subscribeLibrary, openBarSheet, drawTies, backErase, viewTr, setViewTr, capoMode, capoNum, paintLists, allTags, hasPos, beatsOf, slotFrac, vwNote, barEdges, edgeType, S, C, VERSION, $, $$, esc, toast, openSheet, closeSheets, render, paintLists, paintTools, canEdit, mutate, locate, emptyBar, allBids, setSel, selBar, fmtChord, openCloud, openDraft, showView, createSong, flush, clone, tsMs, ago, slotsOf, buzz, HOOKS, youHTML,  setLineCount, vwChord, fmtView, vwActive, vwSave, saveNow, openInfo, resetDraft, selOp, rangeIds, selSummary, loadDraft, DRAFT_KEY, download });
   /* new version check: if the site has a newer version than this page is running, offer a reload (clears the saved copy first) */
   let updShown = false, updAt = 0;
   async function checkUpdate() {

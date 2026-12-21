@@ -1048,3 +1048,69 @@ body.preview #app{grid-template-rows:minmax(0,1fr)!important}body.preview main{g
 .item.wait{opacity:.55}.libwait h3::after{content:"";display:inline-block;width:10px;height:10px;margin-left:8px;border:2px solid var(--ink3);border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite;vertical-align:-1px}@keyframes spin{to{transform:rotate(360deg)}}
 .libwaiting{pointer-events:none}
 body.preview #v-chart .addline,body.preview #v-chart .addsec,body.preview #v-chart .secmenu,body.preview #v-chart .kpick{display:none!important}
+/* ---- 10A: from Classic (ccs-classic.js) ---- */
+/* keypad colour themes */
+html[data-kpt=light]{--kp-bg:#f1f5f9;--kp-fg:#0f172a;--kp-root:#ffffff;--kp-rootfg:#0f172a;--kp-q:#e2e8f0;--kp-qfg:#0f172a;--kp-dim:#475569;--kp-on:#2563eb;--kp-onfg:#fff}
+html[data-kpt=midnight]{--kp-bg:#000;--kp-fg:#fff;--kp-root:#1c1c1e;--kp-rootfg:#fff;--kp-q:#2c2c2e;--kp-qfg:#fff;--kp-dim:#a1a1aa;--kp-on:#0a84ff;--kp-onfg:#fff}
+html[data-kpt=ocean]{--kp-bg:#0b1f3a;--kp-fg:#fff;--kp-root:#123259;--kp-rootfg:#fff;--kp-q:#e0ecff;--kp-qfg:#0b1f3a;--kp-dim:#a9c4ea;--kp-on:#f59e0b;--kp-onfg:#111}
+html[data-kpt=warm]{--kp-bg:#2b1d12;--kp-fg:#fff7ed;--kp-root:#4a3220;--kp-rootfg:#fff7ed;--kp-q:#fde9cf;--kp-qfg:#2b1d12;--kp-dim:#e9c9a8;--kp-on:#ea580c;--kp-onfg:#fff}
+html[data-kpt=forest]{--kp-bg:#0f2a1d;--kp-fg:#fff;--kp-root:#1c4430;--kp-rootfg:#fff;--kp-q:#e3f4e9;--kp-qfg:#0f2a1d;--kp-dim:#a8d5ba;--kp-on:#16a34a;--kp-onfg:#fff}
+html[data-kpt=contrast]{--kp-bg:#000;--kp-fg:#fff;--kp-root:#000;--kp-rootfg:#fff;--kp-q:#fff;--kp-qfg:#000;--kp-dim:#fff;--kp-on:#facc15;--kp-onfg:#000}
+html[data-kpt] #dock,html[data-kpt] .kp.wide,html[data-kpt] #kpWide{background:var(--kp-bg);color:var(--kp-fg)}
+html[data-kpt] .kp .kphead,html[data-kpt] .kp .now,html[data-kpt] .kp .kphist .hl,html[data-kpt] .kp .kphead span{color:var(--kp-fg)}
+html[data-kpt] .kp .keys button{background:var(--kp-root);color:var(--kp-rootfg)}
+html[data-kpt] .kp .keys button.q,html[data-kpt] .kp .keys.marks button{background:var(--kp-q);color:var(--kp-qfg)}
+html[data-kpt] .kp .keys button.on,html[data-kpt] .kp .keys button:active{background:var(--kp-on);color:var(--kp-onfg)}
+html[data-kpt=contrast] .kp .keys button{box-shadow:inset 0 0 0 2px #fff}
+html[data-kpt] .kp .kphist .hs button{background:var(--kp-q);color:var(--kp-qfg);border-color:transparent}
+html[data-kpt] .kp .kphist .hs em,html[data-kpt] .kp small{color:var(--kp-dim)}
+.kpsetbtn{width:34px;height:34px;border-radius:9px;background:var(--bg);color:inherit;flex:0 0 auto}
+html[data-kpt] .kpsetbtn{background:var(--kp-q);color:var(--kp-qfg)}
+.kptgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 8px}
+.kptgrid button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px;border-radius:12px;border:2px solid var(--line);background:var(--surface);font-size:11px;font-weight:700}
+.kptgrid button.on{border-color:var(--accent);background:var(--accent-soft)}
+.kptgrid .sw{display:flex;gap:3px;padding:5px;border-radius:8px;width:100%;box-sizing:border-box;background:var(--bg)}
+.kptgrid .sw i{flex:1;height:14px;border-radius:4px}.kptgrid .sw i.app{background:var(--accent-soft)}.kptgrid .sw i.app2{background:var(--surface)}
+/* chord text style */
+.bar.cfx-reg .slot,.bar.cfx-reg .slot *{font-weight:500!important}
+.bar.cfx-i .slot{font-style:italic}
+.bar.cfx-u .slot:not(.empty){text-decoration:underline;text-decoration-thickness:.08em;text-underline-offset:.18em}
+.sec.secown .secin,.sec.secown>b{color:var(--secc)}
+.secsw{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.secsw .sw{width:28px;height:28px;border-radius:50%;border:0}.secsw .sw.on{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
+/* push mark */
+.cm .mk.pu{font-family:Georgia,serif;font-weight:900}
+/* line tools: widths and start / end */
+.lbx{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
+.lbx span{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--ink3)}
+.lbx .sep{margin-left:8px}
+.lbx .hint{flex:1 0 100%;text-transform:none;letter-spacing:0;font-weight:600}
+.lbx button{padding:6px 10px;border-radius:9px;background:var(--bg);font-size:12px;font-weight:700}
+.lbx button:disabled{opacity:.4}
+.lbx button.fx{width:34px;padding:6px 0}.lbx button.fxb{font-weight:900}.lbx button.fxi{font-style:italic;font-family:Georgia,serif}.lbx button.fxu{text-decoration:underline}
+.lbx button.on{background:var(--ink);color:var(--surface)}
+.linebar{flex-wrap:wrap}
+.row.lt .bar{position:relative}
+.bh{position:absolute;top:30%;bottom:0;width:20px;z-index:6;display:flex;align-items:center;justify-content:center;cursor:col-resize;touch-action:none}
+.bh span{width:6px;height:34px;border-radius:4px;background:var(--accent);box-shadow:0 0 0 2px var(--surface)}
+.bh-mid{right:-10px}.bh-lead{left:-10px}.bh-tail{right:-10px}
+.bh-lead span,.bh-tail span{background:#10b981}
+/* keyboard shortcuts sheet */
+.keysgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:4px 18px;padding:0 2px 8px}
+.krow2{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+.krow2 .kk{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:3px;flex:0 0 auto;align-items:center}
+.krow2 kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:6px;border:1px solid var(--line);border-bottom-width:2px;background:var(--bg);font:800 11px system-ui,sans-serif;color:var(--ink)}
+.krow2 .kk i{font-style:normal;color:var(--ink3);font-size:11px;padding:0 2px}
+/* iPhone / iPad Home Screen: solid bar under the status bar (iOS blurs the top edge otherwise) */
+#ccs-sat{position:fixed;top:0;left:0;right:0;height:calc(var(--sat, env(safe-area-inset-top)) + 1px);background:var(--surface);z-index:2147483000;pointer-events:none}
+body:has(#gig) #ccs-sat{background:#000}
+#moreActs button{font-size:11px;padding:8px 2px;min-height:62px}
+#moreActs button i{font-size:17px}
+.kprow .kpsetbtn{margin-left:auto}
+html[data-kpt] .kp .kphead>span,html[data-kpt] .kp .kphead>span *,html[data-kpt] .kp .kphead .v12pos small{color:var(--kp-fg)!important}
+/* lines that start later / end earlier: draw the frame only around the bars */
+html:not([data-cstyle=open]):not([data-cstyle=cards]) .row.cut{border-top:0;border-bottom:0}
+html:not([data-cstyle=open]):not([data-cstyle=cards]) .row.cut>.bar{border-top:2px solid #0f172a;border-bottom:2px solid #0f172a}
+body.dark .row.cut>.bar{border-color:#fff}
+#gig .row.cut{border-top:0!important;border-bottom:0!important}
+#gig .row.cut>.bar{border-top:2px solid var(--gfg);border-bottom:2px solid var(--gfg)}
