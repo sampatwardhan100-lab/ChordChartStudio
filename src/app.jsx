@@ -202,7 +202,7 @@
     // ============================================================================
     // CCS v8 core: data safety + three-way merge (spreadsheet-style live editing)
     // ============================================================================
-    const CCS_APP_VERSION = "12.2.0";
+    const CCS_APP_VERSION = "12.2.1";
     const ccsRid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
     const ccsEq = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
     const ccsClamp = (n, lo, hi, d) => (Number.isFinite(Number(n)) ? Math.min(hi, Math.max(lo, Number(n))) : d);
@@ -3559,9 +3559,9 @@
     // ---- Keyboard shortcuts (physical keyboard on Mac, PC, iPad). M = ⌘ on Apple devices, Ctrl elsewhere; A = ⌥ / Alt; S = ⇧ Shift.
     const CCS_IS_MAC = /Mac|iPhone|iPad|iPod/.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent);
     const CCS_SHORTCUTS = [
-      ['Song', [['M+S', 'Save (to your library, or this device)'], ['M+S+S', 'Download a backup file (.ccs)'], ['M+O', 'Open a file'], ['A+N', 'New chart (start screen)'], ['M+P', 'Download PDF'], ['M+S+P', 'Download picture (JPG)'], ['M+E', 'Export text / ChordPro'], ['M+K', 'Share'], ['M+G', 'Gig mode'], ['M+,', 'Settings'], ['M+/', 'This list (also ? or F1)']]],
+      ['Song', [['M+S', 'Save (to your library, or this device)'], ['M+S+S', 'Download a backup file (.ccs)', 'M+A+S'], ['M+O', 'Open a file'], ['A+N', 'New chart (start screen)'], ['M+P', 'Download PDF'], ['M+S+P', 'Download picture (JPG)', 'M+A+P'], ['M+E', 'Export text / ChordPro'], ['M+K', 'Share'], ['M+G', 'Gig mode'], ['M+,', 'Settings'], ['M+/', 'This list (also ? or F1)']]],
       ['Edit', [['M+Z', 'Undo'], ['M+S+Z', 'Redo (also M+Y)'], ['M+C', 'Copy bar'], ['M+X', 'Cut bar (also S+Delete)'], ['M+V', 'Paste over this bar'], ['M+A+V', 'Paste as a new bar after'], ['M+D', 'Duplicate bar'], ['M+Backspace', 'Delete bar (also M+Delete)'], ['A+Backspace', 'Clear the chords in this bar'], ['M+Enter', 'Insert an empty bar after'], ['M+S+Enter', 'Insert an empty bar before']]],
-      ['Lines', [['M+S+C', 'Copy line'], ['M+S+X', 'Cut line'], ['M+S+V', 'Paste line below'], ['M+S+D', 'Duplicate line'], ['M+S+Backspace', 'Delete line'], ['A+Enter', 'New empty line below'], ['M+A+Enter', 'Start a new line from this bar'], ['A+↑ / A+↓', 'Move line up / down'], ['M+A+] / M+A+[', 'Start the line a bar later / earlier']]],
+      ['Lines', [['M+S+C', 'Copy line', 'A+S+C'], ['M+S+X', 'Cut line', 'A+S+X'], ['M+S+V', 'Paste line below', 'A+S+V'], ['M+S+D', 'Duplicate line', 'A+S+D'], ['M+S+Backspace', 'Delete line'], ['A+Enter', 'New empty line below'], ['M+A+Enter', 'Start a new line from this bar'], ['A+↑ / A+↓', 'Move line up / down'], ['M+A+] / M+A+[', 'Start the line a bar later / earlier']]],
       ['Bars', [['A+← / A+→', 'Move bar left / right'], ['M+A+→ / M+A+←', 'Make bar wider / narrower'], ['M+A+0', 'Equal bar widths in this line'], ['A+1 … A+4', 'Chords in this bar: 1 (whole bar) to 4'], ['A+[', 'Repeat start |: on / off'], ['A+]', 'Repeat end :| on / off'], ['A+S+T', 'Time signature for this bar'], ['A+M', 'Bar menu (also S+F10)'], ['A+S+M', 'Section settings']]],
       ['Chord', [['Space', 'Another chord in this bar / next chord'], ['Tab / S+Tab', 'Next / previous bar'], ['Enter', 'Next chord'], ['↑ / ↓', 'Line above / below'], ['A+H', 'Hold'], ['A+S', 'Stop (staccato)'], ['A+.', 'Dotted'], ['A+T', 'Tie to next'], ['A+P', 'Push: comes in just before the beat (off-beat)'], ['M+B / M+I / M+U', 'Bold / italic / underline this bar'], ['M+Home / M+End', 'First / last bar']]],
       ['Key & view', [['M+S+↑ / M+S+↓', 'Transpose the song up / down'], ['A+S+↑ / A+S+↓', 'Capo up / down'], ['A+K', 'Show / hide the chord keypad'], ['M+S+F', 'Focus mode'], ['Esc', 'Close a panel, then leave the bar']]],
@@ -3583,9 +3583,9 @@
             <button onClick={onClose} aria-label="Close" className="w-9 h-9 rounded-full hover:bg-gray-100 text-gray-500"><i className="fas fa-xmark"></i></button></div>
           <div className="overflow-y-auto p-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {CCS_SHORTCUTS.map(([g, list]) => { const rows = list.filter(([k, d]) => !lq || d.toLowerCase().includes(lq) || g.toLowerCase().includes(lq)); if (!rows.length) return null; return <div key={g}><div className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1.5">{g}</div>
-              {rows.map(([k, d]) => <div key={k + d} className="flex items-center justify-between gap-3 py-1.5 border-b border-gray-100"><span className="text-[13px] text-gray-800">{d.replace(/\(also ([^)]*)\)/, (m0, x) => '(also ' + x.split('+').map((t, i, arr) => i < arr.length - 1 ? ccsModName(t) : ccsKeyName(t)).join(CCS_IS_MAC ? '' : '+') + ')')}</span><span className="flex flex-wrap justify-end gap-1 shrink-0">{show(k)}</span></div>)}</div>; })}
+              {rows.map(([k0, d, kw]) => { const k = !CCS_IS_MAC && kw ? kw : k0; return <div key={k0 + d} className="flex items-center justify-between gap-3 py-1.5 border-b border-gray-100"><span className="text-[13px] text-gray-800">{d.replace(/\(also ([^)]*)\)/, (m0, x) => '(also ' + x.split('+').map((t, i, arr) => i < arr.length - 1 ? ccsModName(t) : ccsKeyName(t)).join(CCS_IS_MAC ? '' : '+') + ')')}</span><span className="flex flex-wrap justify-end gap-1 shrink-0">{show(k)}</span></div>; })}</div>; })}
           </div>
-          <div className="px-4 py-2 border-t border-gray-100 text-[11px] text-gray-500">Bar and chord shortcuts work on the selected bar. While you type in a chord box, letters type chords; shortcuts with {CCS_IS_MAC ? '⌘ or ⌥' : 'Ctrl or Alt'} still work. Works with iPad keyboards too (⌘).</div>
+          <div className="px-4 py-2 border-t border-gray-100 text-[11px] text-gray-500">{!CCS_IS_MAC && 'Windows: a few keys differ from Mac because Chrome and Edge keep Ctrl+Shift+C (DevTools), Ctrl+Shift+S (Edge web capture) and Ctrl+Shift+P (Firefox private window) for themselves; the Alt versions shown here always work. '}Bar and chord shortcuts work on the selected bar. While you type in a chord box, letters type chords; shortcuts with {CCS_IS_MAC ? '⌘ or ⌥' : 'Ctrl or Alt'} still work. Works with iPad keyboards too (⌘).</div>
         </div></div>, document.body);
     }
     const CCS_KP_THEMES = [
@@ -6492,7 +6492,7 @@
         const go = (fn) => { e.preventDefault(); e.stopPropagation(); fn(); };
         const letter = code.startsWith('Key') ? code.slice(3) : (code.startsWith('Digit') ? code.slice(5) : '');
         // works everywhere, even in text boxes
-        if (mod && !alt && letter === 'S') return go(() => { if (sh) saveJSON(); else if (user) saveToCloud(); else { saveToDevice(); } });
+        if (mod && letter === 'S') return go(() => { if (sh || alt) saveJSON(); else if (user) saveToCloud(); else { saveToDevice(); } });
         if (mod && (code === 'Slash' || key === '/')) return go(() => setShowKeys(v => !v));
         if (mod && !sh && !alt && (code === 'Comma' || key === ',')) return go(() => setShowSettings(true));
         if (key === 'F1') return go(() => setShowKeys(true));
@@ -6502,7 +6502,7 @@
         if (mod && !alt && letter === 'O') return go(() => toolActs.openFile());
         if (alt && !mod && letter === 'N') return go(() => setShowHome(true));
         if (mod && alt && letter === 'N') return go(() => setShowHome(true));
-        if (mod && !alt && letter === 'P') return go(() => sh ? exportJPG() : exportPDF());
+        if (mod && letter === 'P') return go(() => (sh || alt) ? exportJPG() : exportPDF());
         if (mod && !alt && !sh && letter === 'E') return go(() => setShowExport(true));
         if (mod && !alt && !sh && letter === 'K') return go(() => setShowLiveBandModal(true));
         if (mod && !alt && !sh && letter === 'G') return go(() => toolActs.gig());
@@ -6523,7 +6523,8 @@
         const setLine = fn => setLines(L => L.map((l, i) => i === lineIdx ? ccsFixEnds(fn(l)) : l));
         const refocus = (dl = 0, db = 0) => setTimeout(() => { const ins = [...document.querySelectorAll('.chord-input')]; const t = ins.find(el => el.dataset && el.dataset.sec == secId && +el.dataset.line === lineIdx + dl && +el.dataset.bar === Math.max(0, barIdx + db)) || null; if (t) t.focus(); }, 30);
         const hasSel = inChord ? ae.selectionStart !== ae.selectionEnd : !!(window.getSelection && String(window.getSelection()).length > 0);
-        // copy / cut / paste
+        // copy / cut / paste   (lines: ⇧⌘ on Mac; Alt+Shift works everywhere, which Windows needs because Chrome/Edge keep Ctrl+Shift+C)
+        if (alt && sh && !mod && ['C', 'X', 'V', 'D'].includes(letter)) return go(() => { if (letter === 'C') copyLine(secId, lineIdx); else if (letter === 'X') cutLine(secId, lineIdx); else if (letter === 'V') pasteLine(secId, lineIdx, 'after'); else { setLines(L => { const n = [...L]; n.splice(lineIdx + 1, 0, strip(L[lineIdx])); return n; }); showToast('Line duplicated'); } });
         if (mod && !alt && letter === 'C' && !hasSel) return go(() => sh ? copyLine(secId, lineIdx) : copyBar(secId, lineIdx, barIdx));
         if (mod && !alt && letter === 'X' && !hasSel) return go(() => sh ? cutLine(secId, lineIdx) : cutBar(secId, lineIdx, barIdx));
         if (!mod && sh && !alt && key === 'Delete') return go(() => cutBar(secId, lineIdx, barIdx));
