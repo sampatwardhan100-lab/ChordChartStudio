@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.10B';
+  const VERSION = '12.0.0-alpha.10C';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1259,6 +1259,18 @@
   function pvLeave() { const to = S.pvFrom === 'set' ? 'set' : 'lib'; setPreview(false); showView(to); }
   /* the phone's back gesture / browser Back also leaves a song opened in preview */
   window.addEventListener('popstate', () => { if (S.preview) pvLeave(); });
+  /* swipe in from the left edge of the screen = back to the Library / Setlists (Preview and the chart editor).
+     The Home Screen app has no built-in back swipe, so the app does it itself; an arrow follows the finger. */
+  { let sx = 0, sy = 0, on = false, dx = 0, arr = null;
+    const busy = () => S.view !== 'chart' || F_gigOn() || (S.ink && S.ink.on) || document.querySelector('.scrim.on, #scrim.on, .sheet.on') || document.body.classList.contains('kpopen') || ($('#dock') && $('#dock').classList.contains('on'));
+    const F_gigOn = () => !!(window.__fl && window.__fl.gigOn) || !!document.querySelector('#gig.on');
+    const show = p => { if (!arr) { arr = document.createElement('div'); arr.id = 'edgeBack'; arr.innerHTML = '<i class="fas fa-chevron-left"></i>'; document.body.appendChild(arr); } arr.style.opacity = Math.min(1, p * 1.4); arr.style.transform = 'translate(' + Math.round(Math.min(1, p) * 46 - 46) + 'px,-50%) scale(' + (p >= 1 ? 1.12 : 1) + ')'; arr.classList.toggle('go', p >= 1); };
+    const hide = () => { if (arr) { arr.style.opacity = 0; arr.style.transform = 'translate(-46px,-50%)'; } };
+    document.addEventListener('touchstart', e => { on = false; dx = 0; if (e.touches.length !== 1) return; const t = e.touches[0]; if (t.clientX > 28 || busy()) return; sx = t.clientX; sy = t.clientY; on = true; }, { passive: true });
+    document.addEventListener('touchmove', e => { if (!on) return; const t = e.touches[0]; dx = t.clientX - sx; const dy = Math.abs(t.clientY - sy); if (dy > 60 && dy > dx) { on = false; hide(); return; } if (dx > 6) { show(dx / 90); if (e.cancelable) e.preventDefault(); } }, { passive: false });
+    const end = () => { if (!on) return; on = false; const go = dx >= 90; hide(); if (!go) return; try { navigator.vibrate && navigator.vibrate(8); } catch (x) {} if (S.preview) pvLeave(); else { if (typeof clearSel === 'function') clearSel(); showView(S.pvFrom === 'set' ? 'set' : 'lib'); } };
+    document.addEventListener('touchend', end); document.addEventListener('touchcancel', () => { on = false; hide(); });
+  }
   document.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('[data-acc]')) e.preventDefault(); }, true);
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-acc]'); if (!b) return; e.stopPropagation(); const k = b.dataset.acc, t = $('#kpText'); const refocus = () => setTimeout(() => { const x = $('#kpText'); if (x) { x.value = ''; x.focus(); } }, 30);
