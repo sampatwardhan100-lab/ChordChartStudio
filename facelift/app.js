@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.10A';
+  const VERSION = '12.0.0-alpha.10B';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -44,7 +44,7 @@
   }
   function resetDraft() { const c = S.cur; if (c && c.mode === 'draft') { clearTimeout(c.timer); S.cur = null; } try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} if (!S.cur) { openDraft(); } paintLists(); }
   function saveDraftNow() { const c = S.cur; if (!c || c.mode !== 'draft' || !c.song) return; try { localStorage.setItem(DRAFT_KEY, JSON.stringify(C.ccsStrip(c.song))); } catch (e) {} }
-  function openSaved(id) { openCloud(id); try { if (String(window.CCSSET.get().openMode || 'preview') === 'preview') setPreview(true); } catch (e) {} }
+  function openSaved(id) { S.pvFrom = (S.view === 'set' ? 'set' : 'lib'); openCloud(id); try { if (String(window.CCSSET.get().openMode || 'preview') === 'preview') setPreview(true); } catch (e) {} }
   function openCloud(id) {
     const f = fb(); if (!f) return; if (S.preview) setPreview(false);
     stopCur(); const c = newCur('cloud', id); S.cur = c; S.sel = null; S.slot = 0; S.hist = []; S.fut = []; render(); showView('chart');
@@ -1251,8 +1251,14 @@
     S.preview = !!on; document.body.classList.toggle('preview', S.preview); if (S.preview) { clearSel && clearSel(); if (S.view !== 'chart') showView('chart'); const sc = $('#v-chart'); if (sc) sc.scrollTop = 0; }
     let x = $('#pvExit'); if (S.preview && !x) { x = document.createElement('button'); x.id = 'pvExit'; x.className = 'tap'; x.setAttribute('aria-label', 'Leave preview'); x.innerHTML = '<i class="fas fa-pen-to-square"></i> Edit'; document.body.appendChild(x); x.addEventListener('click', ev => { ev.stopPropagation(); setPreview(false); }); }
     if (!S.preview && x) x.remove();
+    /* a way back to where the song was opened from (the top bar and tabs are hidden in preview) */
+    let bk = $('#pvBack'); if (S.preview && !bk) { const to = S.pvFrom === 'set' ? 'set' : 'lib'; bk = document.createElement('button'); bk.id = 'pvBack'; bk.className = 'tap'; bk.setAttribute('aria-label', 'Back to ' + (to === 'set' ? 'Setlists' : 'Library')); bk.innerHTML = '<i class="fas fa-chevron-left"></i> ' + (to === 'set' ? 'Setlists' : 'Library'); document.body.appendChild(bk); bk.addEventListener('click', ev => { ev.stopPropagation(); pvLeave(); }); try { history.pushState({ ccsPv: 1 }, ''); } catch (e) {} }
+    if (!S.preview && bk) bk.remove();
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.preview) setPreview(false); });
+  function pvLeave() { const to = S.pvFrom === 'set' ? 'set' : 'lib'; setPreview(false); showView(to); }
+  /* the phone's back gesture / browser Back also leaves a song opened in preview */
+  window.addEventListener('popstate', () => { if (S.preview) pvLeave(); });
   document.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('[data-acc]')) e.preventDefault(); }, true);
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-acc]'); if (!b) return; e.stopPropagation(); const k = b.dataset.acc, t = $('#kpText'); const refocus = () => setTimeout(() => { const x = $('#kpText'); if (x) { x.value = ''; x.focus(); } }, 30);

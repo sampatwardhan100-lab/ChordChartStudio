@@ -1114,3 +1114,6 @@ html:not([data-cstyle=open]):not([data-cstyle=cards]) .row.cut>.bar{border-top:2
 body.dark .row.cut>.bar{border-color:#fff}
 #gig .row.cut{border-top:0!important;border-bottom:0!important}
 #gig .row.cut>.bar{border-top:2px solid var(--gfg);border-bottom:2px solid var(--gfg)}
+#pvBack{position:fixed;top:calc(var(--sat) + 8px);left:12px;z-index:60;height:38px;padding:0 14px 0 10px;border-radius:99px;background:#ffffffeb;color:#0f172a;font-weight:700;font-size:13px;box-shadow:var(--shadow);display:inline-flex;align-items:center;gap:6px;border:1px solid #e2e8f0}
+body.dark #pvBack{background:#1e293beb;color:#fff;border-color:#334155}
+body.preview #v-chart{padding-top:calc(var(--sat) + 56px)}
