@@ -3749,10 +3749,25 @@
     const ccsTipDone = id => { try { localStorage.setItem('ccs_tip_' + id, '1'); } catch (e) {} };
     function CcsTip({ id, text, className, arrow = 'down', onDone, zoom, inline, side = 'left' }) {
       const [show, setShow] = useState(() => !ccsTipSeen(id));
+      const tipRef = useRef(null);
+      // keep the bubble inside the screen (phones: it was cut off at the edge)
+      React.useEffect(() => {
+        if (!show || inline) return;
+        const fit = () => {
+          const el = tipRef.current; if (!el) return;
+          el.style.translate = '';
+          const r = el.getBoundingClientRect(), W = window.innerWidth; let dx = 0;
+          if (r.left < 6) dx = 6 - r.left; else if (r.right > W - 6) dx = (W - 6) - r.right;
+          if (dx) { const par = el.parentElement, k = par && par.offsetWidth ? par.getBoundingClientRect().width / par.offsetWidth : 1; el.style.translate = (dx / (k || 1)) + 'px 0'; }
+        };
+        fit(); const t1 = setTimeout(fit, 150), t2 = setTimeout(fit, 700);
+        window.addEventListener('resize', fit);
+        return () => { clearTimeout(t1); clearTimeout(t2); window.removeEventListener('resize', fit); };
+      }, [show, zoom]);
       if (!show) return null;
       const close = e => { if (e) { e.stopPropagation(); e.preventDefault(); } ccsTipDone(id); setShow(false); if (onDone) onDone(); };
       if (inline) return <div data-tip={id} className={'no-print flex items-center gap-2 text-[11px] text-amber-200 ' + (className || '')} onPointerDown={close}><i className="fas fa-lightbulb"></i>{text}<button className="ml-auto text-gray-400 font-bold">Got it</button></div>;
-      return <div data-tip={id} className={'no-print absolute z-50 ' + (className || '')} style={zoom && zoom !== 1 ? { transform: `scale(${zoom})`, transformOrigin: side + ' ' + (arrow === 'down' ? 'bottom' : 'top') } : undefined} onPointerDown={close}>
+      return <div ref={tipRef} data-tip={id} className={'no-print absolute z-50 ' + (className || '')} style={zoom && zoom !== 1 ? { transform: `scale(${zoom})`, transformOrigin: side + ' ' + (arrow === 'down' ? 'bottom' : 'top') } : undefined} onPointerDown={close}>
         <div className="relative bg-gray-900 text-white text-[12px] font-bold rounded-xl px-3 py-2 shadow-xl whitespace-nowrap flex items-center gap-2">{text}<span className="text-gray-400 text-[10px] font-semibold">Got it</span>
           <span className={'absolute w-3 h-3 bg-gray-900 rotate-45 ' + (arrow === 'down' ? '-bottom-1.5 ' + (side === 'right' ? 'right-3' : 'left-5') : arrow === 'up' ? '-top-1.5 left-5' : '-right-1.5 top-1/2 -translate-y-1/2')}></span></div>
       </div>;
@@ -5975,7 +5990,10 @@
       const handleTextImport = () => {
           if (!importText.trim()) return;
           if (/irealb(?:ook)?:\/\//i.test(importText)) { const rs = ccsIrealResults(importText, getFreshSong); if (!rs.length) { showToast('No iReal Pro songs found in that text'); return; } setShowImportModal(false); setImportText(''); setBulk({ entries: rs }); return; }
-          const blocks = importText.split(/\n\s*\n+/);
+          // header lines (Title: / Artist: / Key: / Tempo:) are song details, not chords
+          const meta = {};
+          const bodyText = importText.split('\n').filter(l => { const m = l.trim().match(/^(title|song|artist|by|key|tempo|bpm)\s*[:=]\s*(.+)$/i); if (m) { meta[m[1].toLowerCase()] = m[2].trim(); return false; } return true; }).join('\n');
+          const blocks = bodyText.split(/\n\s*\n+/);
           const newSections = [];
           
           blocks.forEach((block, bIdx) => {
@@ -5996,6 +6014,16 @@
               
               const parsedLines = [];
               chordLines.forEach(line => {
+                  if (line.indexOf('|') >= 0) { // | G D | Em | C |  -> one bar per cell
+                      const cells = line.split('|').map(c => c.replace(/[:%]/g, ' ').trim().split(/\s+/).filter(t => /^[A-G][#b♯♭]?\S*$/.test(t)).slice(0, 4)).filter(c => c.length);
+                      if (cells.length) {
+                          for (let i = 0; i < cells.length; i += 4) {
+                              const bars = cells.slice(i, i + 4).map(c => ({ leftBar: '|', rightBar: '', slots: c }));
+                              bars[bars.length - 1].rightBar = '|'; parsedLines.push(bars);
+                          }
+                          return;
+                      }
+                  }
                   const chords = line.match(/(?:^|\s)([A-G][#b♯♭]?(?:m|maj|min|aug|dim|sus|add|m7|7|maj7|9|11|13)?(?:\/[A-G][#b♯♭]?)?)(?=\s|$)/g);
                   if (chords && chords.length > 0) {
                       const cleanChords = chords.map(c => c.trim());
@@ -6021,8 +6049,19 @@
               });
           });
           
-          if (newSections.length > 0) {
-              setSong(prev => ({ ...prev, sections: [...prev.sections, ...newSections] }));
+          if (newSections.length > 0 || Object.keys(meta).length) {
+              setSong(prev => {
+                  const next = { ...prev };
+                  const t = meta.title || meta.song, ar = meta.artist || meta.by;
+                  if (t) next.title = t; if (ar) next.artist = ar;
+                  const k = (meta.key || '').match(/^[A-G][#b♯♭]?m?/); if (k) next.key = k[0];
+                  const bpm = parseInt(meta.tempo || meta.bpm, 10); if (bpm >= 30 && bpm <= 300) next.tempo = String(bpm);
+                  if (newSections.length) {
+                      const blank = (prev.sections || []).every(sec => (sec.lines || []).every(ln => ln.every(b => (b.slots || []).every(x => !x))));
+                      next.sections = blank ? newSections : [...prev.sections, ...newSections];
+                  }
+                  return next;
+              });
           }
           setShowImportModal(false);
           setImportText("");
