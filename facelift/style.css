@@ -1125,3 +1125,5 @@ body.preview #v-chart{padding-top:calc(var(--sat) + 56px)}
 @keyframes pvBump{0%,100%{transform:none}40%{transform:translateX(var(--bump))}}
 body.preview #v-chart.pvin-l .paper{animation:pvInL .22s ease-out}body.preview #v-chart.pvin-r .paper{animation:pvInR .22s ease-out}body.preview #v-chart .paper.pvbump{animation:pvBump .3s ease}
 html:has(body.preview),body.preview{overscroll-behavior-x:none}body.preview #v-chart{touch-action:pan-y}
+
+#gig .gfoot #gnext{opacity:.7}#gig .gfoot #gnext.soon{opacity:1}

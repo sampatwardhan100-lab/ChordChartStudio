@@ -836,7 +836,7 @@
     $('#gpage').textContent = (G.page + 1) + ' / ' + total;
     $('#gsong').textContent = sl ? ('Song ' + (G.idx + 1) + ' / ' + sl.items.length) : '';
     const last = G.page >= total - 1; const nx = sl && sl.items[G.idx + 1];
-    $('#gnext').textContent = last && nx ? 'Next: ' + nx.title : (last && sl && sl.id ? 'End of setlist' : '');
+    $('#gnext').textContent = nx ? 'Next: ' + nx.title : (last && sl && sl.id ? 'End of setlist' : ''); $('#gnext').classList.toggle('soon', !!(last && nx));
     $('#gtheme').textContent = G.theme === 'dark' ? 'Light' : 'Dark';
     $('#gfit').classList.toggle('on', G.fit);
     el.classList.toggle('single', !(sl && sl.items.length > 1));
