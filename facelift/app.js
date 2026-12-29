@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.10G';
+  const VERSION = '12.0.0-alpha.10H';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1396,7 +1396,7 @@
   function ask(msg, yes) { const t = $('#toast'); confirmFn = yes; $('#slT').textContent = msg; $('#libActions').innerHTML = '<button data-lo="no"><i class="fas fa-xmark"></i><span>Cancel</span></button><span></span><button class="d" data-lo="yes"><i class="fas fa-check"></i><span>Yes</span></button>'; openSheet('#sheetLib'); }
 
   document.addEventListener('click', async e => {
-    if (e.target.closest('.ttl') && !e.target.closest('#gig')) { focusTitle(); return; }
+    if (e.target.closest('.ttl') && !e.target.closest('#gig')) { if (S.cur && S.cur.song && canEdit() && S.view === 'chart') { openInfo(); return; } focusTitle(); return; }
     if (!e.target.closest('.linebar')) hideLineTools();
     if (!e.target.closest('.bartools')) $$('.bartools').forEach(x => x.remove());
     if (S.sel && !e.target.closest('.bar,button,input,select,textarea,a,label,.linebar,.bartools,.selbar,#dock,#kpWide,.sheet,.scrim,#gig,.sec') && e.target.closest('#v-chart')) { clearSel(); return; }

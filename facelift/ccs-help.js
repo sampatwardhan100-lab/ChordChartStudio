@@ -7,6 +7,7 @@
   const mk = (id, cls) => F.mkSheet(id, cls);
 
   const NEWS = [
+    ['12.0.0-alpha.10H — tips and song details', ['No more full-screen tour on first run. Short one-time tips appear when they help (first bar you select, first chart with chords); the full tour is still under Settings → App & help','Tap the song title at the top to open Song details (title, artist, key, tempo, capo, transpose)']],
     ['12.0.0-alpha.10G — start screen', ['A new empty draft now opens with a Start card on the Chart tab: Song form, 12-bar blues, 32-bar AABA and ii–V–I templates, Paste chords, Open a song, Import (signed in) and your recent songs','Tap Hide to put it away; it also goes as soon as you add a title or a chord, or switch the pencil on']],
     ['12.0.0-alpha.10F — bar menu and bar lines', ['The bar menu stays open when you do a second action within 15 seconds, with a Done button, so a run of edits is quicker','Adding or removing bars keeps bar lines tidy: the last bar of a line always closes it, and a plain line between bars is stored once (same as the main app)']],
     ['12.0.0-alpha.10E — next song in Gig', ['The footer in Gig mode now shows the next song\'s name on every page (brighter on the last page)']],
@@ -91,9 +92,24 @@
   document.addEventListener('input', e => { if (e.target && e.target.id === 'hlpQ') { const q = e.target.value.trim().toLowerCase(); document.querySelectorAll('#hlpList details').forEach(d => { const m = !q || d.textContent.toLowerCase().includes(q); d.style.display = m ? '' : 'none'; if (q && m) d.open = true; }); } });
   F.help = { tour: () => tourSheet(0), guide: guideSheet, news: newsSheet, paintDot };
 
-  /* first run: show the tour once to brand-new users; for everyone else just flag what's new */
+  /* first run: no blocking tour any more. Small one-time tips show up when they are useful (Settings → App & help → Take the tour still has the full tour) */
   const brandNew = !LS.get('ccs_tour') && !LS.get('ccs_set');
   if (brandNew) LS.set('ccs_seen', VER());
-  let tried = 0; const iv = setInterval(() => { tried++; paintDot(); if (brandNew && !LS.get('ccs_tour') && window.__ccsFacelift && window.__ccsFacelift.S.user) { clearInterval(iv); setTimeout(() => { if (!LS.get('ccs_tour')) tourSheet(0); }, 800); } if (tried > 40) clearInterval(iv); }, 1500);
+  const seenTips = () => { try { return JSON.parse(LS.get('ccs_tips') || '{}') || {}; } catch (e) { return {}; } };
+  const TIPS = [
+    ['bar', 'Type chords on your keyboard, or tap the keyboard button for the chord keypad. Press and hold a bar to select several.', S => !!S.sel && S.view === 'chart' && !S.typing],
+    ['more', 'The ⋯ button (top right) has Gig mode, Share, Download, View options and the chart tools.', S => S.view === 'chart' && !S.sel && !!(S.cur && S.cur.song && S.cur.song.sections.some(sc => sc.lines.some(l => l.some(b => (b.slots || []).some(Boolean)))))]
+  ];
+  function showTip(t) {
+    const old = document.getElementById('tipBubble'); if (old) old.remove();
+    const el = document.createElement('div'); el.id = 'tipBubble'; el.setAttribute('role', 'status'); el.innerHTML = '<span>' + esc(t[1]) + '</span><button type="button" aria-label="Got it">Got it</button>';
+    const done = () => { const m = seenTips(); m[t[0]] = 1; LS.set('ccs_tips', JSON.stringify(m)); el.remove(); };
+    el.querySelector('button').addEventListener('click', done); document.body.appendChild(el); setTimeout(() => { if (el.isConnected) done(); }, 12000);
+  }
+  setInterval(() => {
+    const Sx = window.__ccsFacelift && window.__ccsFacelift.S; if (!Sx || document.getElementById('tipBubble') || document.body.classList.contains('ginggig') || document.querySelector('.sheet.on')) return;
+    const m = seenTips(); const t = TIPS.find(x => !m[x[0]] && x[2](Sx)); if (t) showTip(t);
+  }, 2500);
+  let tried = 0; const iv = setInterval(() => { tried++; paintDot(); if (tried > 40) clearInterval(iv); }, 1500);
   document.addEventListener('DOMContentLoaded', paintDot); setTimeout(paintDot, 600);
 })();

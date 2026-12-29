@@ -20,11 +20,11 @@ Still to do:
 - [x] Menu and Tools at 4 tiles per row
 - [x] Light app colours by default (dark only when picked)
 - [x] Home Screen app on iPhone: solid status-bar area (viewport-fit=cover + safe-area padding; theme colour white) — check the facelift for the same blurred top edge
-- [ ] Song details sheet from the title (title, artist, key, tempo, time, capo)
-- [ ] One-time tips instead of the auto tour; fewer routine pop-ups
+- [x] (10H) Song details sheet from the title (title, artist, key, tempo, time, capo)
+- [x] (10H) One-time tips instead of the auto tour; fewer routine pop-ups
 - [x] Chord text style: Bold / Italic / Underline for all chords (Settings) and per bar (bar.fmt {b,i,u}); the facelift must keep bar.fmt when it saves
 - [x] Section settings by holding a section name (or its ⋯): name chips, colour (section.color), size (section.size px), bold/italic/underline (section.fmt), move, duplicate, delete
-- [ ] Time signature tap opens only a time-signature picker (common meters, other n/d, remove); no second "all options" bar window
+- [x] (already in the facelift) Time signature tap opens only a time-signature picker (common meters, other n/d, remove); no second "all options" bar window
 - [x] Line start/end: green handles on the first bar's left edge and last bar's right edge (bar.lead on the first bar, bar.tail on the last, in bar-widths, snapping to quarters and whole bars); line tools "Start a bar later / earlier" and "Fill the line" — e.g. a 2-bar line that starts under bar 3
 - [x] Bar menu stays open for a run of edits (second action within 15 s), with Done (10F)
 - [x] Space between lines setting (Normal / More / Most), page breaks follow it

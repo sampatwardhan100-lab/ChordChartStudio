@@ -1129,3 +1129,5 @@ html:has(body.preview),body.preview{overscroll-behavior-x:none}body.preview #v-c
 #gig .gfoot #gnext{opacity:.7}#gig .gfoot #gnext.soon{opacity:1}
 
 .startcard{margin:10px 10px 4px;padding:12px;border-radius:14px;background:var(--surface);border:1.5px solid var(--line)}.startcard .sc-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.startcard .sc-h b{font-size:16px}
+
+#tipBubble{position:fixed;left:12px;right:12px;bottom:calc(var(--sab) + 74px);z-index:80;display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:#111827;color:#fff;font-size:14px;line-height:1.35;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:520px;margin:0 auto}#tipBubble button{flex:none;min-height:34px;padding:0 12px;border-radius:9px;background:#fff;color:#111827;font-weight:800}
