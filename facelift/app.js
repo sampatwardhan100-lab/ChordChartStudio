@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CCS;
-  const VERSION = '12.0.0-alpha.10E';
+  const VERSION = '12.0.0-alpha.10F';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -172,9 +172,16 @@
     return { label: ix.length > 1 ? 'Bars ' + (lo + 1) + '–' + (hi + 1) + ' · ' + ix.length : 'Bar ' + (lo + 1), n: ix.length };
   }
   const stripBid = b => { const c = clone(b); delete c.bid; return c; };
+  /* after bars are added/removed/pasted: the last bar of a line closes it, and a plain line between two bars is stored once (same as Classic) */
+  function fixEnds(s) {
+    s.sections.forEach(sc => sc.lines.forEach(l => { const n = l.length; if (!n) return;
+      for (let i = 0; i < n - 1; i++) if (l[i].rightBar === '|' && (!l[i + 1].leftBar || l[i + 1].leftBar === '|')) l[i].rightBar = '';
+      if (!l[n - 1].rightBar) l[n - 1].rightBar = '|'; }));
+  }
   function cleanup(s) {
     s.sections.forEach(sc => { sc.lines = sc.lines.filter(l => l.length); }); s.sections = s.sections.filter(sc => sc.lines.length);
     if (!s.sections.length) s.sections = [{ id: Date.now(), name: 'Section 1', lines: [Array.from({ length: Math.max(1, Math.min(8, s.barsPerLine || 4)) }, emptyBar)] }];
+    fixEnds(s);
   }
   function buildClip(song, idset, kind) {
     const rows = [];
@@ -239,7 +246,7 @@
       if (op === 'insert-before' || op === 'insert-after') {
         if (kind === 'lines') { const r = op === 'insert-before' ? refs[0] : refs[refs.length - 1]; const ln = s.sections[r.si].lines[r.li]; s.sections[r.si].lines.splice(op === 'insert-before' ? r.li : r.li + 1, 0, Array.from({ length: ln.length }, emptyBar)); }
         else if (op === 'insert-before') firstLine.splice(first.bi, 0, emptyBar()); else s.sections[last.si].lines[last.li].splice(last.bi + 1, 0, emptyBar());
-        return;
+        fixEnds(s); return;
       }
       if (op === 'left' || op === 'right') {
         if (first.si !== last.si || first.li !== last.li) { toast('Select bars from one line to move them.'); return false; }
@@ -299,16 +306,21 @@
     if (ok) { S.lineTools = null; render(); toast('New section started here. Tap its name to rename.'); } else if (msg) toast(msg);
   }
   function doOp(op, fromSheet) {
+    if (op === 'sheet-done') { S.sheetRun = false; S.sheetOpAt = 0; closeSheets(); return; }
     if (op === 'split') { closeSheets(); splitSection(); return; }
     if (op === 'note') { closeSheets(); setTimeout(() => window.__fl.notesSheet && window.__fl.notesSheet(), 120); return; }
     if (op === 'desel') { hideLineTools(); clearSel(); return; }
-    if (op === 'more') { openBarSheet(); return; }
+    if (op === 'more') { S.sheetRun = false; openBarSheet(); return; }
     if (op === 'keys') { closeSheets(); setTimeout(openKeypad, 120); return; }
     if (op === 'props') { closeSheets(); if (!S.sel) { toast('Tap a bar first.'); return; } if (window.__fl.barProps) window.__fl.barProps(); return; }
     if (op === 'range') { toggleRange(); if (fromSheet) closeSheets(); return; }
     if (op === 'sel-line' || op === 'sel-sec' || op === 'desel' || op === 'kind-bars' || op === 'kind-lines') { hideLineTools(); selectGroup(op); if (fromSheet) openBarSheet(); return; }
     if (op === 'lb+' || op === 'lb-') { const p = selBar(); if (p) setLineCount(p.si, p.li, op === 'lb+' ? 1 : -1); if (fromSheet) openBarSheet(); return; }
-    selOp(op); if (fromSheet) closeSheets();
+    selOp(op);
+    if (fromSheet) { // a second action within 15 s keeps the menu open for a run of edits (Done closes it)
+      const now = Date.now(), run = S.sheetOpAt && now - S.sheetOpAt < 15000; S.sheetOpAt = now;
+      if (run && selBar()) { S.sheetRun = true; openBarSheet(); } else { S.sheetRun = false; closeSheets(); }
+    }
   }
   function selbarHTML() {
     const sum = selSummary(); if (!S.sel || !(sum.n > 1 || S.selKind === 'lines' || S.rangeMode)) return '';
@@ -490,7 +502,7 @@
   }
   function setLineCount(si, li, delta) {
     const sel = S.sel;
-    mutate(s => { const line = s.sections[si] && s.sections[si].lines[li]; if (!line) return false; if (delta > 0) { if (line.length >= 16) return false; for (let i = 0; i < delta; i++) line.push(emptyBar()); } else { if (line.length <= 1) return false; for (let i = 0; i < -delta && line.length > 1; i++) line.pop(); } });
+    mutate(s => { const line = s.sections[si] && s.sections[si].lines[li]; if (!line) return false; if (delta > 0) { if (line.length >= 16) return false; for (let i = 0; i < delta; i++) line.push(emptyBar()); } else { if (line.length <= 1) return false; for (let i = 0; i < -delta && line.length > 1; i++) line.pop(); } fixEnds({ sections: [{ lines: [line] }] }); });
     const c = S.cur; if (!c || !c.song) return;
     if (sel && !allBids().includes(sel)) { const ln = c.song.sections[si].lines[li]; S.sel = ln[ln.length - 1].bid; S.slot = 0; render(); }
   }
@@ -1347,7 +1359,7 @@
   function openBarSheet() {
     const sb = selBar(); if (!sb) return; $('#sbT').textContent = selSummary().label;
     const first = '<div class="actions c4" style="margin-bottom:8px"><button data-op="keys"><i class="fas fa-keyboard"></i><span>Chords</span></button></div>';
-    $('#barActions').innerHTML = editPanelHTML({ cols: 4, sheet: true }); $('#barActions').className = 'editpanel'; openSheet('#sheetBar');
+    $('#barActions').innerHTML = editPanelHTML({ cols: 4, sheet: true }) + (S.sheetRun ? '<button class="btn" data-op="sheet-done" style="margin-top:10px;width:100%">Done</button>' : ''); $('#barActions').className = 'editpanel'; openSheet('#sheetBar');
   }
   function openInfo() {
     const s = S.cur && S.cur.song; if (!s) return; if (!canEdit()) { toast('View only: you can’t edit this song.'); return; }

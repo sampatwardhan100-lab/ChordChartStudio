@@ -7,6 +7,7 @@
   const mk = (id, cls) => F.mkSheet(id, cls);
 
   const NEWS = [
+    ['12.0.0-alpha.10F — bar menu and bar lines', ['The bar menu stays open when you do a second action within 15 seconds, with a Done button, so a run of edits is quicker','Adding or removing bars keeps bar lines tidy: the last bar of a line always closes it, and a plain line between bars is stored once (same as the main app)']],
     ['12.0.0-alpha.10E — next song in Gig', ['The footer in Gig mode now shows the next song\'s name on every page (brighter on the last page)']],
     ['12.0.0-alpha.10D — swipe between songs', ['In Preview, swipe left for the next song and right for the previous one, in the order of the Library or setlist you opened it from', 'A small pill shows where you are (2 / 12) and the song name', 'On a keyboard: ← → or Page Up / Page Down']],
     ['12.0.0-alpha.10C — going back', ['A song opened from the Library now has ‹ Library at the top (or ‹ Setlists)', 'Swipe in from the left edge of the screen to go back, in Preview and while editing (an arrow follows your finger)', 'The phone back button / browser Back also leave Preview']],

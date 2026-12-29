@@ -14,8 +14,8 @@ Still to do:
 - [x] Keypad settings button on the keypad itself (colours, size, all chord types, auto jump + delay, clear history, MIDI, All settings)
 - [x] Keypad Compact / Full size and a two-column layout on a phone turned sideways
 - [x] Bar widths: drag the handle between two bars to give one more room; "Equal bar widths" in the line tools; saved with the song (bar.w; the facelift must at least keep this field when it saves)
-- [ ] Bar lines after adding or removing bars: the last bar of a line always closes it; a plain line between bars is drawn once (Classic's insert-before/after, delete and "add bar at the end" now do this)
-- [ ] Grouped bar menu with a "Whole line" group: move line up/down, copy, cut, paste below, add a bar at the end, page break, delete line
+- [x] Bar lines after adding or removing bars (10F): the last bar of a line always closes it; a plain line between bars is drawn once (Classic's insert-before/after, delete and "add bar at the end" now do this)
+- [x] (already there as the Bars / Lines switch in the bar menu, page break in line tools) Grouped bar menu with a "Whole line" group: move line up/down, copy, cut, paste below, add a bar at the end, page break, delete line
 - [ ] Start screen (Home) with New chart templates, Open / Paste / Import many and recent songs; "New chart" group at the top of the Menu; "+ New" button in the top bar on iPad/computer
 - [x] Menu and Tools at 4 tiles per row
 - [x] Light app colours by default (dark only when picked)
@@ -26,10 +26,10 @@ Still to do:
 - [x] Section settings by holding a section name (or its ⋯): name chips, colour (section.color), size (section.size px), bold/italic/underline (section.fmt), move, duplicate, delete
 - [ ] Time signature tap opens only a time-signature picker (common meters, other n/d, remove); no second "all options" bar window
 - [x] Line start/end: green handles on the first bar's left edge and last bar's right edge (bar.lead on the first bar, bar.tail on the last, in bar-widths, snapping to quarters and whole bars); line tools "Start a bar later / earlier" and "Fill the line" — e.g. a 2-bar line that starts under bar 3
-- [ ] Bar menu stays open for a run of edits (second action within 15 s), with Done
+- [x] Bar menu stays open for a run of edits (second action within 15 s), with Done (10F)
 - [x] Space between lines setting (Normal / More / Most), page breaks follow it
 - [x] Settings sync across devices for the main app's look/keypad/chord settings (ccs_users/<uid> mainPrefs/mainMs; the facelift now writes its own prefs with merge so both live in one document)
-- [ ] Top bar that fits every width (iPad portrait showed no account button before 12.1); labels drop to icons below 1024 px
+- [x] (checked 320–1180 px, fits) Top bar that fits every width (iPad portrait showed no account button before 12.1); labels drop to icons below 1024 px
 - [x] Keyboard shortcuts for a physical keyboard (Classic 12.2: save/open/new/PDF/share/settings, copy-cut-paste-duplicate-delete bars and lines, insert bars/lines, move, widths, line start, chords per bar, repeats, hold/stop/dot/tie/push, B/I/U, transpose, capo, keypad, focus; ⌘/ shows the list)
 - [x] Push mark `_P` (off-beat: chord comes in just before the beat, drawn as ^ ); the facelift must at least keep it when it saves and not show it as text
 - [ ] Later (left as is on purpose: left/right swipe turns pages in Gig, up/down changes song): swipe left/right between songs in Gig mode too (Preview has it since 10D: list order from the Library or setlist the song was opened from)
