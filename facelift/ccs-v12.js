@@ -221,6 +221,27 @@
     if (has && F.confirmSheet) F.confirmSheet('Replace the draft on this device?', 'Replace', go); else go();
   }
 
+  /* ------------------------------------------------------------ start card: an empty draft offers templates, paste, open and recent songs */
+  F.startCard = function (s) {
+    if (S.startOff || (S.ink && S.ink.on) || !s || ((s.title || '').trim() && !/^untitled/i.test(s.title.trim())) || songChords(s).length) return '';
+    let rec = []; try { const ids = JSON.parse(lsGet('ccs_recent') || '[]'); rec = (ids || []).map(id => (S.songs || []).find(x => x.id === id)).filter(Boolean).slice(0, 4); } catch (e) {}
+    return '<div class="startcard" data-startcard><div class="sc-h"><b>Start a chart</b><button class="mini-btn" data-start="hide" aria-label="Hide">Hide</button></div>' +
+      '<div class="tplgrid">' + TPL.filter(t => t[0] !== 'blank').map(t => '<button type="button" data-start="' + t[0] + '"><i class="fas fa-' + t[3] + '"></i><b>' + t[1] + '</b><small>' + t[2] + '</small></button>').join('') + '</div>' +
+      '<div class="chiprow"><button data-pastesong="1"><i class="fas fa-paste"></i> Paste chords</button><button data-start="lib"><i class="fas fa-folder-open"></i> Open a song</button>' + (S.user ? '<button data-io="imp"><i class="fas fa-file-import"></i> Import</button>' : '<button data-start="signin"><i class="fas fa-user"></i> Sign in</button>') + '</div>' +
+      (rec.length ? '<div class="legend" style="margin:8px 0 4px">Recent</div><div class="chiprow">' + rec.map(x => '<button data-start-open="' + esc(x.id) + '">' + esc(x.title || 'Untitled') + '</button>').join('') + '</div>' : '') +
+      '<div class="legend" style="margin-top:6px">Or just tap a bar below and start typing.</div></div>';
+  };
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-start],[data-start-open]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    if (b.dataset.startOpen) { F.openCloud(b.dataset.startOpen); return; }
+    const k = b.dataset.start;
+    if (k === 'hide') { S.startOff = true; F.render(); return; }
+    if (k === 'lib') { F.showView('lib'); return; }
+    if (k === 'signin') { F.showView('you'); return; }
+    useTplDraft(k);
+  }, true);
+
   /* ------------------------------------------------------------ view links (no sign-in) */
   const b64u = u8 => { let b = ''; for (let i = 0; i < u8.length; i += 0x8000) b += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const unb64u = s => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/')); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };

@@ -1127,3 +1127,5 @@ body.preview #v-chart.pvin-l .paper{animation:pvInL .22s ease-out}body.preview #
 html:has(body.preview),body.preview{overscroll-behavior-x:none}body.preview #v-chart{touch-action:pan-y}
 
 #gig .gfoot #gnext{opacity:.7}#gig .gfoot #gnext.soon{opacity:1}
+
+.startcard{margin:10px 10px 4px;padding:12px;border-radius:14px;background:var(--surface);border:1.5px solid var(--line)}.startcard .sc-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.startcard .sc-h b{font-size:16px}

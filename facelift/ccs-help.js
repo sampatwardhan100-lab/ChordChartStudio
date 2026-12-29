@@ -7,6 +7,7 @@
   const mk = (id, cls) => F.mkSheet(id, cls);
 
   const NEWS = [
+    ['12.0.0-alpha.10G — start screen', ['A new empty draft now opens with a Start card on the Chart tab: Song form, 12-bar blues, 32-bar AABA and ii–V–I templates, Paste chords, Open a song, Import (signed in) and your recent songs','Tap Hide to put it away; it also goes as soon as you add a title or a chord, or switch the pencil on']],
     ['12.0.0-alpha.10F — bar menu and bar lines', ['The bar menu stays open when you do a second action within 15 seconds, with a Done button, so a run of edits is quicker','Adding or removing bars keeps bar lines tidy: the last bar of a line always closes it, and a plain line between bars is stored once (same as the main app)']],
     ['12.0.0-alpha.10E — next song in Gig', ['The footer in Gig mode now shows the next song\'s name on every page (brighter on the last page)']],
     ['12.0.0-alpha.10D — swipe between songs', ['In Preview, swipe left for the next song and right for the previous one, in the order of the Library or setlist you opened it from', 'A small pill shows where you are (2 / 12) and the song name', 'On a keyboard: ← → or Page Up / Page Down']],

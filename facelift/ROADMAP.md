@@ -16,7 +16,7 @@ Still to do:
 - [x] Bar widths: drag the handle between two bars to give one more room; "Equal bar widths" in the line tools; saved with the song (bar.w; the facelift must at least keep this field when it saves)
 - [x] Bar lines after adding or removing bars (10F): the last bar of a line always closes it; a plain line between bars is drawn once (Classic's insert-before/after, delete and "add bar at the end" now do this)
 - [x] (already there as the Bars / Lines switch in the bar menu, page break in line tools) Grouped bar menu with a "Whole line" group: move line up/down, copy, cut, paste below, add a bar at the end, page break, delete line
-- [ ] Start screen (Home) with New chart templates, Open / Paste / Import many and recent songs; "New chart" group at the top of the Menu; "+ New" button in the top bar on iPad/computer
+- [x] (10G: as a Start card on an empty draft; '+ New' already in the library) Start screen (Home) with New chart templates, Open / Paste / Import many and recent songs; "New chart" group at the top of the Menu; "+ New" button in the top bar on iPad/computer
 - [x] Menu and Tools at 4 tiles per row
 - [x] Light app colours by default (dark only when picked)
 - [x] Home Screen app on iPhone: solid status-bar area (viewport-fit=cover + safe-area padding; theme colour white) — check the facelift for the same blurred top edge
